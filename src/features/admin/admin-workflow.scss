@@ -24,9 +24,9 @@ html:not([data-theme=dark]) .admin-root{--theme-success:#2d6c52;--theme-warning:
  .admin-search input{font-size:14px;}
  .admin-select>span:not(.admin-sr-only),.admin-ops-search>span:first-child{font-size:12px;}
  .admin-select .staffly-control{font-size:13px;min-height:44px;}
- .admin-simple-list>div,.admin-panel-footer,.admin-meter-block>div:first-child,.admin-feature-row{font-size:13px;}
+ .admin-simple-list>div,.admin-panel-footer,.admin-meter-block>div:first-child{font-size:13px;}
  .admin-text-button{font-size:13px;min-height:36px;transition:color .18s,background .18s;}
- .admin-feature-row strong{font-size:14px;}.admin-meter-block p{font-size:12px;}
+ .admin-meter-block p{font-size:12px;}
  .admin-ops-connections strong,.admin-ops-node strong{font-size:14px;}
  .admin-ops-connections small,.admin-ops-node small{font-size:12px;}
  .admin-chart{opacity:1;transform:none;}

@@ -1,6 +1,6 @@
-.app-page { min-height: 100dvh; background: var(--theme-surface-muted,#f6f6f6); color: var(--theme-text-strong,#111); }
-.app-topbar { position: sticky; z-index: 20; top: 0; min-height: 82px; border-bottom: 1px solid var(--theme-border,#e2e2e2); background: var(--theme-translucent,rgb(255 255 255 / 92%)); backdrop-filter: blur(12px); }
-.app-topbar__inner { width: min(calc(100% - 48px), 1180px); min-height: 82px; margin-inline: auto; }
+.app-page { --app-topbar-height: 92px; min-height: 100dvh; background: var(--theme-surface-muted,#f6f6f6); color: var(--theme-text-strong,#111); }
+.app-topbar { position: sticky; z-index: 20; top: 0; min-height: var(--app-topbar-height); border-bottom: 1px solid var(--theme-border,#e2e2e2); background: var(--theme-translucent,rgb(255 255 255 / 92%)); backdrop-filter: blur(12px); }
+.app-topbar__inner { width: min(calc(100% - 48px), 1180px); min-height: var(--app-topbar-height); margin-inline: auto; }
 .app-topbar--workspace .app-topbar__inner { width: 100%; padding-inline: clamp(18px, 3vw, 48px); }
 .app-topbar__logo img { width: 124px; }
 .app-topbar__controls { display: flex; align-items: center; gap: 9px; }
@@ -386,8 +386,9 @@
 .sessions-list article > button { padding: 8px 11px; border: 1px solid var(--theme-border,#ddd); border-radius: 8px; cursor: pointer; font-size: 10px; font-weight: 700; }
 
 @media (max-width: 800px) {
-  .app-topbar { min-height: 70px; padding: 0 16px; }
-  .app-topbar__inner, .app-topbar--workspace .app-topbar__inner { width: 100%; min-height: 70px; padding: 0; }
+  .app-page { --app-topbar-height: 74px; }
+  .app-topbar { padding: 0 16px; }
+  .app-topbar__inner, .app-topbar--workspace .app-topbar__inner { width: 100%; padding: 0; }
   .app-topbar__logo img { width: 105px; }
   .organizations-page, .organization-form-page { width: min(calc(100% - 28px), 720px); padding-top: 38px; }
   .organizations-page__heading { align-items: flex-start; flex-direction: column; }
@@ -439,8 +440,7 @@
 }
 
 /* Readability pass for account, organization and team surfaces. */
-.app-topbar { min-height: 92px; }
-.app-topbar__inner { width: min(calc(100% - 56px), 1320px); min-height: 92px; }
+.app-topbar__inner { width: min(calc(100% - 56px), 1320px); }
 .app-topbar__logo img { width: 142px; }
 .topbar-icon-button { width: 48px; height: 48px; border-radius: 14px; }
 .topbar-icon-button svg { width: 22px; height: 22px; }
@@ -493,8 +493,6 @@
 .organization-logo-editor .image-upload { column-gap: 28px; }
 
 @media (max-width: 800px) {
-  .app-topbar { min-height: 74px; }
-  .app-topbar__inner, .app-topbar--workspace .app-topbar__inner { min-height: 74px; }
   .app-topbar__logo img { width: 116px; }
   .topbar-icon-button { width: 42px; height: 42px; }
   .organizations-page { width: min(calc(100% - 28px), 720px); }

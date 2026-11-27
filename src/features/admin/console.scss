@@ -78,7 +78,26 @@
   .admin-console-connections { > div { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; align-items: start; gap: 12px; padding: 15px 0; border-bottom: 1px solid var(--admin-line); &:first-child { padding-top: 0; } &:last-child { border: 0; padding-bottom: 0; } > div { min-width: 0; } } strong { display: block; font-size: 13px; font-weight: 600; line-height: 1.5; } p { font-size: 12px; color: var(--admin-muted); line-height: 1.7; margin-top: 4px; } small { display: block; margin-top: 4px; font-size: 11px; } }
   .admin-console-component-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--admin-accent); background: var(--admin-soft); .admin-icon { width: 15px; height: 15px; } }
   .admin-ops-node { border-radius: 10px; .admin-disclosure-trigger { padding: 14px; } .admin-disclosure-label strong { font-size: 13px; } .admin-disclosure-label small { font-size: 11px; } }
-  .admin-queue-age { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 18px; > div { flex: 1; min-width: 190px; padding: 12px 14px; border: 1px solid var(--admin-line); border-radius: 10px; background: var(--admin-bg); } strong, span, small { font-size: 11px; line-height: 1.7; } }
+  .admin-queue-age {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+
+    > div {
+      min-width: 0;
+      padding: 12px 14px;
+      border: 1px solid var(--admin-line);
+      border-radius: 10px;
+      background: var(--admin-bg);
+    }
+
+    h3 { margin: 0; font-size: 13px; }
+    dl { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0; }
+    dl > div { display: flex; align-items: baseline; gap: 5px; }
+    dt, small { color: var(--admin-muted); font-size: 11px; line-height: 1.6; }
+    dd { margin: 0; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  }
   .admin-list-summary { margin: 0 0 14px; font-size: 12px; color: var(--admin-muted); }
   .admin-access-diagnostic { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; > label:last-of-type, > button { grid-column: 1 / -1; } > button { justify-self: end; } }
   .admin-diagnostic-steps { padding: 0; list-style: none; display: grid; gap: 14px; margin: 0; li { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--admin-line); font-size: 12px; strong { font-weight: 550; } p { color: var(--admin-muted); margin-top: 5px; } } }

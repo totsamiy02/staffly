@@ -10,7 +10,7 @@ import { closeAdminDatabase } from './admin/database.ts'
 import { startOperationsTelemetry } from './admin/operations/telemetry.ts'
 import { createSupportRouter } from './support/routes.ts'
 import { supportResponses } from './support/diagnostics.ts'
-import { recordFeature } from './admin/collection.ts'
+import { collectFeatureUsage } from './admin/feature-usage.ts'
 import { randomUUID } from 'node:crypto'
 import { safeError, safeApiError } from './security/safe-error.ts'
 import { securityContext } from './security/journal.ts'
@@ -136,6 +136,7 @@ app.get('/health/ready', async (_request, response) => {
 })
 app.use('/api/public',publicContentRouter)
 app.use('/api',maintenanceWriteGate)
+app.use('/api/organizations/:organizationId', collectFeatureUsage)
 app.use('/api',selfExitRouter)
 app.use('/api/organizations/:organizationId', (request, response, next) => {
   response.locals.operationsOrganizationId=String(request.params.organizationId)
@@ -144,12 +145,6 @@ app.use('/api/organizations/:organizationId', (request, response, next) => {
 }, requireAuth, organizationServiceGate, selectLocation, subscriptionWritePolicy)
 app.use('/api/support',createSupportRouter())
 app.use('/api/admin', adminRouter)
-app.use('/api/organizations/:organizationId', (request, response, next) => {
-  const id=String(request.params.organizationId)
-  const feature=request.path.startsWith('/statistics/reports')?'reports':request.path.startsWith('/schedule')?'planning':request.path.startsWith('/shifts')?'schedule':request.path.startsWith('/requests')?'requests':request.path.startsWith('/documents')?'documents':null
-  if(feature)response.once('finish',()=>{if(response.statusCode<400)void recordFeature(id,feature).catch(error=>console.warn('Monitoring activity unavailable:',safeError(error)))})
-  next()
-})
 app.use('/api', (_q,s,next)=>{s.set('Cache-Control','no-store');next()}, accessRouter)
 app.use('/api', subscriptionRouter)
 app.use('/api', selfExitWorkRouter)
@@ -213,7 +208,7 @@ server.maxRequestsPerSocket = 1000
 server.maxConnections = positiveInteger('HTTP_MAX_CONNECTIONS', 20000, 100000)
 
 let shuttingDown = false
-const stopOperations=startOperationsTelemetry({role:'api',ready:()=>!shuttingDown&&warmed&&live.connected(),http:metrics.snapshot})
+const stopOperations=startOperationsTelemetry({role:'api',ready:()=>!shuttingDown&&warmed&&live.connected(),http:metrics.snapshot,apiFailures:metrics.apiFailures})
 async function shutdown() {
   if (shuttingDown) return
   shuttingDown = true

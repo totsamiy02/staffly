@@ -5,8 +5,7 @@ import { periodFields,periodSql,validatePeriod } from '../period.ts'
 import { databasePool } from '../../db.ts'
 import { ApiError } from '../../api-error.ts'
 import { safeError } from '../../security/safe-error.ts'
-import { fillHistory } from '../../../shared/monitoring-history.ts'
-import { historyRange } from '../history.ts'
+import { API_FAILURE_RETENTION_DAYS, apiFailureHistory } from './api-failure-history.ts'
 
 const query=z.object({...periodFields,attention:z.enum(['all','yes']).default('all'),assignment:z.enum(['all','assigned','unassigned']).default('all'),level:z.enum(['all','actionable']).default('all'),page:z.coerce.number().int().min(1).max(10000).default(1),search:z.string().trim().max(120).default(''),kind:z.enum(['all','email','report','request']).default('all'),status:z.enum(['all','PENDING','RUNNING','SCHEDULED','RETRY','DONE','FAILED','SKIPPED','CANCELLED']).default('all'),days:z.coerce.number().int().refine(n=>[0,1,7,30].includes(n)).default(30),source:z.preprocess(v=>v==='jobs'?'all':v,z.enum(['all','request','client','email','report','worker']).default('all')),organizationId:z.uuid().optional(),userId:z.uuid().optional()})
 const pageSize=20
@@ -23,14 +22,13 @@ function nodeDto(row:Row){
     snapshot:value?{...value,tasks:value.tasks.filter(t=>Object.hasOwn(taskLabels,t.name)).map(t=>({...t,label:taskLabels[t.name],error:t.error?safeError(t.error):null}))}:null}
 }
 export async function serviceStatus(){
-  const range={...historyRange(1,new Date().toISOString()),stepMs:3600000}
   const start=performance.now();await databasePool.query('SELECT 1');const databaseMs=Math.round((performance.now()-start)*10)/10
   const [nodes,stats,history,backup]=await Promise.all([
     databasePool.query(`SELECT id,role,started_at,heartbeat_at,stopped_at,ready,snapshot FROM platform_runtime_nodes WHERE heartbeat_at>now()-interval '24 hours' ORDER BY stopped_at IS NULL DESC,heartbeat_at DESC LIMIT 50`),
-    databasePool.query(`SELECT (SELECT count(*)::int FROM platform_request_errors WHERE source='request' AND status>=500 AND created_at>now()-interval '24 hours') AS errors,
-      (SELECT count(*)::int FROM email_deliveries WHERE status='FAILED' AND created_at>now()-interval '24 hours') AS email_failed,(SELECT max(delivered_at) FROM email_deliveries WHERE status='SENT' AND delivered_at>now()-interval '24 hours') AS last_delivery_at,
+    databasePool.query(`SELECT (SELECT count(*)::int FROM email_deliveries WHERE status='FAILED' AND created_at>now()-interval '24 hours') AS email_failed,
+      (SELECT max(delivered_at) FROM email_deliveries WHERE status='SENT' AND delivered_at>now()-interval '24 hours') AS last_delivery_at,
       (SELECT count(*)::int FROM report_exports WHERE status='FAILED' AND expires_at>now()) AS report_failed`),
-    databasePool.query(`SELECT date_trunc('hour',created_at) AS at,count(*)::int AS errors FROM platform_request_errors WHERE source='request' AND status>=500 AND created_at>now()-interval '24 hours' GROUP BY 1 ORDER BY 1`),
+    apiFailureHistory(),
     adminPool().query("SELECT r.threshold,b.created_at,b.verified_at FROM staffly_admin.alert_rules r LEFT JOIN LATERAL(SELECT created_at,verified_at FROM staffly_admin.backups WHERE file_state='AVAILABLE' AND verified_at IS NOT NULL AND expires_at>now() ORDER BY created_at DESC LIMIT 1)b ON true WHERE r.key='BACKUP_STALE'"),
   ])
   const items=nodes.rows.map(nodeDto),live=items.filter(v=>!['offline','stopped','unknown'].includes(v.state)),apis=live.filter(v=>v.role==='api'),workers=live.filter(v=>v.role==='worker'||v.snapshot?.config.backgroundWorkers)
@@ -44,7 +42,7 @@ export async function serviceStatus(){
    {key:'files',title:'Файлы',state:missingFiles?'attention':configs.length?'configured':'unknown',label:missingFiles?'Обработка не настроена':configs.length?'Настроены':'Нет снимков',note:'Доступность файлового провайдера отдельно не проверялась',href:'/admin/operations/support?source=worker'},
    {key:'backups',title:'Копия БД',state:freshBackup?'working':'attention',label:freshBackup?'Целостность свежей копии БД проверена':'Нужна свежая копия',note:'Файлы, реестр удалений и восстановление проверяются отдельно',href:'/admin/operations/maintenance?tab=backups'},
   ]
-  return{connections,at:new Date().toISOString(),state:!items.length?'unknown':needsAttention||!apis.length||!workers.length||connections.some(connection=>connection.state==='attention')?'warning':'healthy',databaseMs,nodes:items,totals:{apis:apis.length,workers:workers.length,...stats.rows[0]},history:fillHistory(history.rows.map(r=>({at:iso(r.at),errors:r.errors})),['errors'],range),historyRange:range,retentionDays:30}
+  return{connections,at:new Date().toISOString(),state:!items.length?'unknown':needsAttention||!apis.length||!workers.length||connections.some(connection=>connection.state==='attention')?'warning':'healthy',databaseMs,nodes:items,totals:{apis:apis.length,workers:workers.length,...stats.rows[0],errors:history.total},history:history.points,historyRange:history.range,historyIncomplete:history.incomplete,historyStartedAt:history.startedAt,retentionDays:API_FAILURE_RETENTION_DAYS}
 }
 const emailState=`CASE WHEN e.status='PENDING' AND e.locked_until>now() THEN 'RUNNING' WHEN e.status='PENDING' AND e.available_at>now() THEN CASE WHEN e.attempts>0 THEN 'RETRY' ELSE 'SCHEDULED' END WHEN e.status='SENT' THEN 'DONE' ELSE e.status END`
 const jobSource=`SELECT e.id,'email' AS kind,${emailState} AS status,e.attempts,7 AS max_attempts,e.created_at,e.available_at,e.locked_until AS lease_until,e.delivered_at AS finished_at,e.created_at+interval '1 day' AS expires_at,e.organization_id,e.user_id,e.source_kind AS category,e.last_error_code AS error_code,

@@ -17,7 +17,33 @@ export async function modalScenarios({ page, origin, fixture, capture }) {
     const trigger = page.getByRole('button', { name: button }).first()
     try {
       await trigger.waitFor({ timeout: 10000 }); await trigger.focus(); await page.keyboard.press('Enter')
-      if (inline) { await page.locator(inline).waitFor(); await capture(name, page); continue }
+      if (inline) {
+        const editor = page.locator(inline)
+        await editor.waitFor()
+        await page.waitForFunction(() => {
+          const heading = document.querySelector('.access-editor-heading')
+          const topbar = document.querySelector('.app-topbar')
+          return heading && topbar && document.activeElement === heading && heading.getBoundingClientRect().top >= topbar.getBoundingClientRect().bottom
+        })
+        const picker = editor.getByRole('combobox', { name: 'Модуль разрешений', exact: true })
+        if (page.viewportSize().width <= 700) {
+          await picker.focus()
+          await page.keyboard.press('Enter')
+          const search = page.getByRole('combobox', { name: 'Поиск модуля', exact: true })
+          await search.fill('табе')
+          await page.keyboard.press('Enter')
+          if (!(await picker.innerText()).includes('Табель')) throw new Error('Mobile picker did not keep the selected module visible')
+          await picker.click()
+          await search.waitFor()
+          await page.keyboard.press('Escape')
+          if (!(await picker.evaluate(element => element === document.activeElement))) throw new Error('Module picker did not restore keyboard focus')
+        } else {
+          await editor.getByRole('button', { name: /^Табель/ }).click()
+        }
+        await editor.getByRole('heading', { name: 'Табель', exact: true }).waitFor()
+        await capture(name, page)
+        continue
+      }
       const dialog = page.locator('[aria-modal=true]').last()
       await dialog.waitFor({ timeout: 5000 })
       await capture(name, page)

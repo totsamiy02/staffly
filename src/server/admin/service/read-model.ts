@@ -3,7 +3,7 @@ import { passwordAttemptState } from '../../auth/attempt-limits.ts'
 import { prisma,databasePool } from '../../db.ts'
 import { adminPool } from '../database.ts'
 import { ApiError } from '../../api-error.ts'
-import { effectiveSubscription,plans } from '../../../app/subscriptions/plans.ts'
+import { effectiveSubscription, plans, subscriptionActivation } from '../../../app/subscriptions/plans.ts'
 import { organizationAvailable } from '../../organizations/service-state.ts'
 import { listQuery } from './schemas.ts'
 const iso=(value:Date|null)=>value?.toISOString()??null
@@ -31,7 +31,7 @@ export async function organizationService(id:string){
  return{id,publicId:organization.publicId,name:organization.name,deleted:!!organization.deletedAt,state:organizationAvailable(organization)?'ACTIVE':'SUSPENDED',reason:organization.serviceReason,until:iso(organization.serviceUntil),version:organization.serviceRevision,
   subscription:organization.subscription?effectiveSubscription(organization.subscription):null,subscriptionVersion:organization.subscription?.revision??0,
   resources:{members:organization._count.members,locations:organization._count.locations,files:organization._count.files,storageBytes:Number(organization.resourceBudget?.storageBytes??0),jobs},plans:Object.values(plans).map(({id,name,members,locations,storageBytes,features})=>({id,name,members,locations,storageBytes,features})),
-  history:history.rows.map(h=>({id:h.id,action:h.action,reason:h.reason,actor:h.actor_name??'Администратор',actorId:h.actor_id,before:h.before_value,after:h.after_value,createdAt:iso(h.created_at)})),paymentMode:'manual' as const}
+  history:history.rows.map(h=>({id:h.id,action:h.action,reason:h.reason,actor:h.actor_name??'Администратор',actorId:h.actor_id,before:h.before_value,after:h.after_value,createdAt:iso(h.created_at)})),activation:subscriptionActivation}
 }
 export async function maintenanceState(){
  const db=adminPool(),[schedule,components,checks,windows,delivery,probe,schema,releases,jobs,signals,runner,set]=await Promise.all([
@@ -57,9 +57,40 @@ export async function queueDetails(kind:'email'|'report',id:string){
  const [history,batches]=await Promise.all([adminPool().query('SELECT attempt,status,error_code,occurred_at FROM staffly_admin.queue_history WHERE kind=$1 AND job_id=$2 ORDER BY occurred_at,id LIMIT 200',[kind,id]),adminPool().query("SELECT id,command,reason,created_at,results FROM staffly_admin.queue_batches WHERE results @> $1::jsonb ORDER BY created_at DESC LIMIT 20",[JSON.stringify([{kind,id}])])])
  return{history:history.rows,batches:batches.rows,historyNote:'История попыток записывается с выпуска этой функции; более ранние переходы не восстановлены.'}
 }
-export async function queueState(){
- const [rows]=await Promise.all([databasePool.query(`SELECT 'email' AS kind,count(*)::int AS pending,extract(epoch FROM now()-min(created_at))::int AS oldest_seconds,count(*) FILTER(WHERE available_at<now()-interval '5 minutes' AND (locked_until IS NULL OR locked_until<=now()))::int AS delayed FROM public.email_deliveries WHERE status='PENDING' UNION ALL SELECT 'report',count(*)::int,extract(epoch FROM now()-min(created_at))::int,count(*) FILTER(WHERE created_at<now()-interval '5 minutes' AND status='PENDING')::int FROM public.report_exports WHERE status IN ('PENDING','RUNNING') AND expires_at>now()`)])
- return{queues:rows.rows}
+type QueueReading = {
+  kind: 'email' | 'report'
+  pending: number
+  running: number
+  scheduled: number
+  delayed: number
+  oldest_seconds: number | null
+}
+
+export async function queueState() {
+  const { rows } = await databasePool.query<QueueReading>(`
+    SELECT 'email' AS kind,
+      count(*) FILTER (WHERE waiting)::int AS pending,
+      count(*) FILTER (WHERE running)::int AS running,
+      count(*) FILTER (WHERE NOT running AND available_at > now())::int AS scheduled,
+      count(*) FILTER (WHERE waiting AND available_at < now() - interval '5 minutes')::int AS delayed,
+      extract(epoch FROM now() - min(available_at) FILTER (WHERE waiting))::int AS oldest_seconds
+    FROM (
+      SELECT available_at, COALESCE(locked_until > now(), false) AS running,
+        (locked_until IS NULL OR locked_until <= now()) AND available_at <= now() AS waiting
+      FROM public.email_deliveries WHERE status = 'PENDING'
+    ) mail
+    UNION ALL
+    SELECT 'report',
+      count(*) FILTER (WHERE status = 'PENDING')::int,
+      count(*) FILTER (WHERE status = 'RUNNING' AND lease_until >= now())::int,
+      0::int,
+      count(*) FILTER (WHERE (status = 'PENDING' AND created_at < now() - interval '5 minutes')
+        OR (status = 'RUNNING' AND lease_until < now()))::int,
+      extract(epoch FROM now() - min(created_at) FILTER (WHERE status = 'PENDING'))::int
+    FROM public.report_exports
+    WHERE status IN ('PENDING', 'RUNNING') AND expires_at > now()
+  `)
+  return { queues: rows }
 }
 export async function fileCleanupState(query:unknown){
  const raw=query as Record<string,unknown>,q=listQuery.parse({...raw,page:raw.filePage??1}),pattern='%'+q.search.replace(/[\\%_]/g,'\\$&')+'%',where=`(id::text ILIKE $1 OR organization_id::text ILIKE $1 OR uploaded_by_user_id::text ILIKE $1) AND ($2='all' OR $2='held' AND hold OR $2='failed' AND failed OR $2='pending' AND NOT hold AND NOT failed)`

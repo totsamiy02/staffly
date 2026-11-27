@@ -1,4 +1,5 @@
 import type { Prisma } from '../../../generated/prisma/client.ts'
+import { recordBusinessAction } from '../../admin/business-actions.ts'
 import { prisma } from '../../db.ts'
 import { ApiError } from '../../api-error.ts'
 import { getMembership } from '../../organizations/access/permissions.ts'
@@ -110,6 +111,7 @@ export async function assignReplacement(userId: string, organizationId: string, 
         current: shift, startAt: shift.scheduledStartAt, endAt: shift.scheduledEndAt,
         input: { memberId: input.memberId, startDate: '', endDate: '', startTime: '', endTime: '', positionId: shift.positionId, breakMinutes: shift.breakMinutes, description: shift.description },
       })
+      await recordBusinessAction(db, organizationId, 'shift-replacement')
     })
   }, { isolationLevel: 'ReadCommitted', timeout: 20000 })
 }

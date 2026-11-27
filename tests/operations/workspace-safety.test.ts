@@ -9,6 +9,8 @@ import { eventBody } from '../../src/server/events/schemas.ts'
 import { createRequestTypeBody, updateRequestTypeBody } from '../../src/server/requests/schemas.ts'
 import { enqueueExport, exportForRequest, getExport, expireReportExports } from '../../src/server/schedule/reports/export-jobs.ts'
 import { defaultReportConfig, type ReportInput } from '../../src/app/schedule/reports/reporting.ts'
+import type { Prisma } from '../../src/generated/prisma/client.ts'
+import { setTimeout as delay } from 'node:timers/promises'
 
 let owner: string, stranger: string, org: string, point: string, foreignOrg: string
 const code = (expected: string) => (error: unknown) => !!error && typeof error === 'object' && 'code' in error && error.code === expected
@@ -69,7 +71,21 @@ it('recovers the same export after a lost response, exposes a stable failure ref
   await assert.rejects(exportForRequest(stranger, org, requestKey), code('EXPORT_NOT_FOUND'))
   await assert.rejects(getExport(stranger, org, first.id), code('EXPORT_NOT_FOUND'))
   await prisma.reportExport.update({ where: { id: first.id }, data: { status: 'RUNNING', attempts: 3, leaseUntil: new Date(0) } })
-  await Promise.all([expireReportExports(), expireReportExports()])
+  const original = prisma.$transaction
+  const transaction = original.bind(prisma)
+  let checks = 0
+  Reflect.set(prisma, '$transaction', (run: (tx: Prisma.TransactionClient) => Promise<unknown>) => {
+    if (++checks !== 1) return transaction(run)
+    return transaction(async tx => {
+      const result = await run(tx)
+      await delay(35)
+      return result
+    }, { timeout: 20 })
+  })
+  try {
+    await Promise.all([expireReportExports(), expireReportExports()])
+  } finally { Reflect.set(prisma, '$transaction', original) }
+  assert.equal(checks, 3)
   assert.equal(await prisma.securityEvent.count({ where: { resourceId: first.id, outcome: 'FAILED' } }), 1)
   const failed = (await getExport(owner, org, first.id)).public
   assert.equal(failed.errorId, first.id); assert.equal(failed.status, 'FAILED')

@@ -27,6 +27,8 @@ export async function adminAvatar(request: Request, response: Response) {
   if (!await freshFileAccess(lookup)) throw new ApiError(404, 'MEDIA_NOT_FOUND', 'Изображение не найдено.')
   await requireAdminSession(request)
   await audit(adminPool(), actor.userId, 'MONITOR_VIEWED', 'SUCCEEDED', session.id, 'AVATAR', file.id)
+  await requireAdminSession(request)
+  if (!await freshFileAccess(lookup)) throw new ApiError(404, 'MEDIA_NOT_FOUND', 'Изображение не найдено.')
   response.set({ 'Cache-Control': 'private, no-store', Vary: 'Authorization, Cookie', 'X-Content-Type-Options': 'nosniff', 'Content-Type': file.mimeType, 'Content-Length': String(contents.length) })
   response.end(contents)
 }

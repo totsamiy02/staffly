@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../../db.ts';
 import type { Prisma } from '../../../generated/prisma/client.ts';
 import { ApiError } from '../../api-error.ts';
+import { recordBusinessAction } from '../../admin/business-actions.ts';
 import { getMembership } from '../../organizations/access/permissions.ts';
 import { hasPermission, requirePermission } from '../../organizations/access/access.ts';
 import { scopedLocationId } from '../../organizations/location-context.ts';
@@ -203,6 +204,7 @@ export async function actOnTimesheet(userId: string, organizationId: string, mon
       where: { id: period.id },
       data: { status, version, revision: { increment: 1 } }
     });
+    if (input.action === 'CLOSE') await recordBusinessAction(db, organizationId, 'timesheet-close');
     return updated;
   }, { timeout: 30000 });
 }

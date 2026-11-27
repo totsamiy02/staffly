@@ -54,7 +54,7 @@
 .access-note--protected { border-color: var(--theme-warning-border,#f1e6cd); background: var(--theme-warning-bg,#fffbf2); color: var(--theme-warning,#8a7854); > .access-icon { color: var(--theme-warning,#b29a64); } strong { color: var(--theme-warning,#9e824a); } }
 
 // Full-page role editor, using the same card and field treatments as settings.
-.access-editor-heading { display: grid; gap: 18px; .access-heading > .access-tag { flex-shrink: 0; } }
+.access-editor-heading { display: grid; gap: 18px; scroll-margin-block-start: calc(var(--app-topbar-height) + 16px); .access-heading > .access-tag { flex-shrink: 0; } }
 .access-back { display: inline-flex; width: fit-content; align-items: center; gap: 8px; color: var(--theme-muted,#85858e); font-size: 11px; cursor: pointer; .access-icon { width: 16px; height: 16px; } &:hover { color: var(--theme-text-strong,#222); } }
 .access-editor-card { padding: 26px; }
 .access-editor-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; }
@@ -64,6 +64,7 @@
 .access-permissions-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 26px 0 16px; padding-top: 22px; border-top: 1px solid var(--theme-border,#eeeef1); h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; .access-icon { width: 17px; height: 17px; color: var(--theme-muted,#8e829f); } } p { margin: 5px 0 0; color: var(--theme-muted,#9b9ba3); font-size: 11px; } }
 .access-permission-editor { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 450px; border: 1px solid var(--theme-border,#e7e7ec); border-radius: 12px; overflow: hidden; > nav { display: flex; flex-direction: column; gap: 4px; padding: 16px 10px; border-right: 1px solid var(--theme-border,#e9e9ed); background: var(--theme-surface,#fcfcfd); button { display: flex; min-height: 42px; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; text-align: left; color: var(--theme-muted,#77717f); cursor: pointer; font: inherit; font-size: 12px; transition: background .15s, color .15s; > .access-icon { width: 16px; height: 16px; color: var(--theme-quiet,#a2a2ad); } > span { flex: 1; } > small { color: var(--theme-quiet,#b6b6bf); font-size: 10px; font-variant-numeric: tabular-nums; } > .has-permissions { color: var(--theme-accent,#9281aa); } &:hover { background: var(--theme-surface-muted,#f4f4f7); color: var(--theme-text,#555); } &[aria-pressed=true] { background: var(--theme-raised,#eeedf2); color: var(--theme-text,#4e4659); font-weight: 600; .access-icon { color: var(--theme-accent,#6b527f); } small { color: var(--theme-accent,#6b527f); } } } } }
 .access-nav-caption { padding: 0 10px 9px; color: var(--theme-quiet,#b2b2bb); font-size: 10px; }
+.access-module-picker { display: none; }
 .access-nav-note { display: flex; align-items: flex-start; gap: 7px; margin-top: auto; padding: 20px 10px 0; color: var(--theme-quiet,#aaaab4); font-size: 10px; line-height: 1.7; .access-icon { width: 14px; height: 14px; margin-top: 2px; flex-shrink: 0; } p { margin: 0; } }
 .access-permission-content { display: grid; min-width: 0; max-height: 610px; align-content: start; gap: 22px; overflow-y: auto; padding: 20px 22px; > .access-search { width: 100%; } }
 .access-module { min-width: 0; }
@@ -126,14 +127,19 @@
   .access-heading > .app-primary { margin-left: 55px; }
   .access-toolbar { align-items: stretch; margin-top: 20px; }
   .access-toolbar > .access-search { width: 100%; }
-  .access-roles-card > .access-table-wrap { overflow: visible; }
   .access-roles-table { display: block; min-width: 0; thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } tbody { display: block; } tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; border-bottom: 1px solid var(--theme-border,#ededf0); &:last-child { border-bottom: 0; } } td { height: auto; padding: 6px 12px 14px; border: 0; } td:first-child { grid-column: 1 / -1; padding: 16px 12px 8px; } td:nth-child(3) { padding-inline: 4px; } td:last-child { padding-left: 0; padding-right: 8px; } .access-open-role { min-width: 34px; min-height: 36px; justify-content: center; gap: 0; font-size: 0; .access-icon { width: 17px; height: 17px; } } .access-role-name small { max-width: none; } .access-role-name .access-tile { flex-basis: 34px; width: 34px; height: 34px; } .access-role-name strong { font-size: 13px; } }
   .access-explainer-grid { grid-template-columns: 1fr; gap: 10px; }
   .access-explainer { padding: 16px; }
   .access-editor-fields { grid-template-columns: 1fr; gap: 14px; }
   .access-permissions-heading { align-items: flex-start; flex-wrap: wrap; }
-  .access-permission-editor { grid-template-columns: 1fr; min-height: 0; > nav { flex-direction: row; overflow-x: auto; padding: 8px; border-right: 0; border-bottom: 1px solid var(--theme-border,#e9e9ed); button { flex-shrink: 0; min-height: 38px; } } }
-  .access-nav-caption, .access-nav-note { display: none; }
+  .access-permission-editor { grid-template-columns: minmax(0, 1fr); min-height: 0; > nav { display: none; } }
+  .access-module-picker {
+    display: grid;
+    padding: 12px;
+    border-bottom: 1px solid var(--theme-border, #e9e9ed);
+    .staffly-control { min-height: 44px; }
+    .staffly-control > span { white-space: normal; overflow-wrap: anywhere; }
+  }
   .access-permission-content { max-height: none; gap: 18px; padding: 16px 12px; }
   .access-permission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .access-editor-footer { flex-wrap: wrap; gap: 12px; > .access-actions { width: 100%; } > .access-actions:last-child { justify-content: flex-end; } }

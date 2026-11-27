@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, it } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/server/db.ts';
+import { businessActionMetrics } from '../../src/server/admin/business-actions.ts';
 import { createBusinessOrganization } from '../support/business-organization.ts';
 import { getMembership } from '../../src/server/organizations/access/permissions.ts';
 import { reviewTransferCandidates, transferReview } from '../../src/server/requests/reviewer-transfer.ts';
@@ -130,6 +131,8 @@ it('rejects unauthorized, cross-point, cross-tenant, departed and self-review ta
 
 it('serializes simultaneous transfers and rejects stale cards or resolved requests', async () => {
   const row = await request();
+  const transfers = async () => (await businessActionMetrics(0, org)).find(metric => metric.action === 'review-transfer')!.total;
+  const before = await transfers();
   const attempts = await Promise.allSettled([transferReview(owner, org, row.id, body(row, people.next.id)), transferReview(owner, org, row.id, body(row, ownerMember))]);
   assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1);
   const rejected = attempts.find(result => result.status === 'rejected'); assert.ok(rejected?.status === 'rejected' && code('REQUEST_CHANGED')(rejected.reason));
@@ -149,6 +152,7 @@ it('serializes simultaneous transfers and rejects stale cards or resolved reques
   } finally {
     await prisma.organizationLocation.update({ where: { id: second }, data: { archivedAt: null } });
   }
+  assert.equal(await transfers(), before + 1);
 });
 
 it('enforces an explicitly transferred reviewer for a system request with one decision step', async () => {

@@ -15,7 +15,7 @@ import { buildReport, reportAccess } from './report-service.ts'
 import { reportBody } from './report-schemas.ts'
 import type { ReportInput } from '../../../app/schedule/reports/reporting.ts'
 import type { ReportExport, Prisma } from '../../../generated/prisma/client.ts'
-import { startBackgroundTask } from '../../background-task.ts'
+import { retryExpiredTransaction, startBackgroundTask } from '../../background-task.ts'
 import { stageStoredFile, deletePendingFile } from '../../storage/image-service.ts'
 import { freshFileAccess } from '../../storage/guarded-delivery.ts'
 import { parserArguments } from '../../file-processing/runner.ts'
@@ -92,6 +92,10 @@ async function generate(job: ReportExport, directory: string) {
 }
 
 export async function claimReportExport(token: string) {
+  return retryExpiredTransaction('Report export claim', () => claimReportExportTransaction(token))
+}
+
+function claimReportExportTransaction(token: string) {
   return prisma.$transaction(async tx => {
     await tx.$executeRaw`SET LOCAL TIME ZONE 'UTC'`
     // Serialize only the short claim, not report generation. This enforces one
@@ -138,6 +142,10 @@ export async function processReportExport() {
   return true
 }
 export async function expireReportExports() {
+  return retryExpiredTransaction('Report export expiry', expireReportExportsTransaction)
+}
+
+function expireReportExportsTransaction() {
   return prisma.$transaction(async tx => {
     await tx.$executeRaw`SET LOCAL TIME ZONE 'UTC'`
     const now = new Date()

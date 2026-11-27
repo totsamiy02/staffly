@@ -15,6 +15,8 @@ import { eventBody } from '../../src/server/events/schemas.ts'
 import { locationContext } from '../../src/server/organizations/location-context.ts'
 import { addDays, zonedDateAndTime } from '../../src/app/schedule/date-utils.ts'
 import { EmailDeliveryPausedError } from '../../src/server/mail/delivery-control.ts'
+import type { Prisma } from '../../src/generated/prisma/client.ts'
+import { setTimeout as delay } from 'node:timers/promises'
 
 let owner: string, employee: string, standalone: string, org: string, other: string, location: string, member: string, ownerMember: string
 const ids: string[] = [], orgs: string[] = []
@@ -61,6 +63,33 @@ after(async()=>{
 })
 
 describe('personal email choices and delivery', {concurrency:false},()=>{
+  it('rolls back an expired mail claim and sends the recovered job once', async () => {
+    const sourceKey = 'expired-claim:' + randomUUID()
+    await enqueueEmail(prisma, { userId: standalone, sourceKind: 'MANDATORY', sourceKey, content: passwordChangedEmail() })
+    await ready()
+    const original = prisma.$transaction
+    const transaction = original.bind(prisma)
+    let claims = 0
+    Reflect.set(prisma, '$transaction', (run: (tx: Prisma.TransactionClient) => Promise<unknown>) => {
+      if (++claims !== 1) return transaction(run)
+      return transaction(async tx => {
+        const job = await run(tx)
+        await delay(35)
+        return job
+      }, { timeout: 20 })
+    })
+    let delivered = 0
+    try {
+      assert.equal(await processEmailDeliveries({ limit: 1, send: async () => { delivered++ } }), 1)
+    } finally { Reflect.set(prisma, '$transaction', original) }
+    assert.equal(await processEmailDeliveries({ send: async () => { delivered++ } }), 0)
+    assert.equal(claims, 2)
+    assert.equal(delivered, 1)
+    const job = await prisma.emailDelivery.findUniqueOrThrow({ where: { sourceKey } })
+    assert.equal(job.status, 'SENT')
+    assert.equal(job.attempts, 1)
+  })
+
   it('preserves queued mail and retry budget across an operational pause, including a claimed job',async()=>{
     const previous=process.env.EMAIL_DELIVERY_PAUSED
     try {

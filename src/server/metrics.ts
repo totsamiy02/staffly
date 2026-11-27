@@ -2,15 +2,22 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import type { RequestHandler } from 'express'
 import { performanceSnapshot, recordSlow, recordTiming, runRequestTiming } from './performance.ts'
 import { databasePool } from './db.ts'
+import { createApiFailureRecorder } from './admin/operations/api-failure-history.ts'
 
 const buckets = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10]
 type Series = { count: number; sum: number; buckets: number[] }
 export function createHttpMetrics() {
   const series = new Map<string, Series>()
+  const apiFailures = createApiFailureRecorder()
   let active = 0
+  let requests = 0
+  let errors = 0
+  let durationMs = 0
   const middleware: RequestHandler = (request, response, next) => {
     runRequestTiming(totals => {
       const started = performance.now()
+      const pathname = request.path
+      const measured = pathname !== '/api/live' && !pathname.startsWith('/health/') && pathname !== '/internal/metrics'
       const json = response.json
       response.json = function (...args: Parameters<typeof json>) {
         const start = performance.now()
@@ -23,14 +30,21 @@ export function createHttpMetrics() {
       response.once('close', release)
       response.once('finish', () => {
         release()
-        if (request.path === '/api/live' || request.path.startsWith('/health/') || request.path === '/internal/metrics') return
+        if (!measured) return
+        const elapsedMs = performance.now() - started
+        requests++
+        if (response.statusCode >= 500 && response.statusCode < 600) {
+          errors++
+          if (/^\/api(?:\/|$)/i.test(pathname)) apiFailures.record()
+        }
+        durationMs += elapsedMs
         const path = typeof request.route?.path === 'string' ? request.route.path : 'unmatched'
-        recordSlow(path, response.statusCode, performance.now() - started, totals)
+        recordSlow(path, response.statusCode, elapsedMs, totals)
         const label = `method=${JSON.stringify(request.method)},route=${JSON.stringify(path)},status=${JSON.stringify(String(response.statusCode))}`
         const key = series.has(label) || series.size < 200 ? label : 'method="OTHER",route="other",status="other"'
         let row = series.get(key)
         if (!row) { row = { count: 0, sum: 0, buckets: buckets.map(() => 0) }; series.set(key, row) }
-        const seconds = (performance.now() - started) / 1000
+        const seconds = elapsedMs / 1000
         row.count++; row.sum += seconds
         buckets.forEach((bucket, index) => { if (seconds <= bucket) row.buckets[index]++ })
       })
@@ -59,10 +73,6 @@ export function createHttpMetrics() {
     lines.push(`staffly_db_pool_total ${databasePool.totalCount}`, `staffly_db_pool_idle ${databasePool.idleCount}`, `staffly_db_pool_waiting ${databasePool.waitingCount}`)
     response.set({ 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8', 'Cache-Control': 'no-store' }).send(lines.join('\n') + '\n')
   }
-  const snapshot=()=>{
-    let requests=0,errors=0,seconds=0
-    for(const [labels,row]of series){requests+=row.count;seconds+=row.sum;if(/status="5\d\d"/.test(labels))errors+=row.count}
-    return{requests,errors,active,meanMs:requests?Math.round(seconds*1000/requests*10)/10:0}
-  }
-  return { middleware, handler, snapshot }
+  const snapshot = () => ({ requests, errors, active, meanMs: requests ? Math.round(durationMs / requests * 10) / 10 : 0 })
+  return { middleware, handler, snapshot, apiFailures }
 }

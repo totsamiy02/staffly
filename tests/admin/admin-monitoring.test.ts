@@ -21,18 +21,25 @@ import express from 'express'
 import cookieParser from 'cookie-parser'
 import { ZodError } from 'zod'
 import { prisma, databasePool } from '../../src/server/db.ts'
-import authRouter from '../../src/server/auth.ts'
+import authRouter, { requireAuth, type AuthenticatedRequest } from '../../src/server/auth.ts'
 import profileRouter from '../../src/server/profile/routes.ts'
 import { passwordHash } from '../../src/server/auth/passwords.ts'
 import { createAdminRouter } from '../../src/server/admin/routes.ts'
 import { closeAdminDatabase,adminPool,adminTransaction } from '../../src/server/admin/database.ts'
 import { collectMonitoringSample, collectMonitoringCycle, recordOrganizationPresence, recordFeature } from '../../src/server/admin/collection.ts'
+import { collectFeatureUsage, featureForRoute } from '../../src/server/admin/feature-usage.ts'
+import { createApiFailureRecorder } from '../../src/server/admin/operations/api-failure-history.ts'
+import { recordBusinessAction } from '../../src/server/admin/business-actions.ts'
+import { MINUTE } from '../../src/shared/monitoring-history.ts'
+import { adminRead } from '../../src/server/admin/reads.ts'
+import eventRouter from '../../src/server/events/routes.ts'
 import { safeError } from '../../src/server/security/safe-error.ts'
 import { ApiError } from '../../src/server/api-error.ts'
 import { createBusinessOrganization } from '../support/business-organization.ts'
 import { captureRequestFailure,publishOperationsSnapshot,runtimeNodeId,runtimeConfiguration,startOperationsTelemetry } from '../../src/server/admin/operations/telemetry.ts'
 import { startBackgroundTask } from '../../src/server/background-task.ts'
-import { setImmediate as turn } from 'node:timers/promises'
+import { startAdminAlerts } from '../../src/server/admin/management/collection.ts'
+import { setImmediate as turn, setTimeout as delay } from 'node:timers/promises'
 import { EventEmitter } from 'node:events'
 
 let browserNetwork=0
@@ -62,8 +69,87 @@ describe('Platform administrator boundary and monitoring',()=>{
  before(async()=>{
   hash=await passwordHash(password)
   const app=express();app.set('trust proxy','loopback');app.use(securityContext);app.use(supportResponses);app.use(express.json({limit:'16kb'}));app.use(cookieParser());app.use('/api/public',publicContentRouter);app.use('/api/auth',authRouter);app.use('/api/admin',createAdminRouter({sendCode:async(email,code)=>{codes.set(email,code)},sendManagementCode:async(email,code)=>{codes.set(email,code)}}));app.use('/api',profileRouter);app.use('/api',storageRouter);app.use('/api/support',createSupportRouter());app.get('/api/support-probe/:id',(_q,_s)=>{throw new ApiError(409,'CONCURRENT_UPDATE','Test conflict')})
+  app.get('/api/admin-read-test', requireAuth, adminRead('READ_TEST', async request => {
+    const { sessionId } = (request as AuthenticatedRequest).auth!
+    await databasePool.query('UPDATE auth_sessions SET revoked_at=now() WHERE id=$1', [sessionId])
+    return { privateResult: 'synthetic' }
+  }))
+  app.use('/api/organizations/:organizationId', collectFeatureUsage)
+  app.use('/api', eventRouter)
   app.use((error:unknown,_request:express.Request,response:express.Response,_next:express.NextFunction)=>{response.locals.supportError=error;response.status(error instanceof ApiError?error.status:error instanceof ZodError?400:500).json({code:error instanceof ApiError?error.code:'INTERNAL_ERROR',message:error instanceof ApiError?error.message:'Не удалось выполнить действие.'})})
   server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));const address=server.address();assert(address&&typeof address!=='string');base=`http://127.0.0.1:${address.port}`
+ })
+ it('blocks delivery when the underlying account session is revoked during an admin read', async () => {
+  const browser = await (await account()).ready()
+  const response = await browser.request('/api/admin-read-test')
+  assert.equal(response.status, 401)
+  const data = await response.json()
+  assert.equal(data.code, 'SESSION_EXPIRED')
+  assert.equal(Object.hasOwn(data, 'privateResult'), false)
+ })
+ it('counts successful feature activity once per organization and day and exposes it in the admin summary', async () => {
+  const browser = await (await account()).ready()
+  const owner = await account(false)
+  const org = await createBusinessOrganization(owner.userId, { name: 'Feature usage', description: null, timezone: 'Europe/Moscow' })
+  organizations.push(org.id)
+  const path = `/api/organizations/${org.id}/events`
+  assert.equal((await browser.request(path)).status, 404)
+  const usage = async () => (await databasePool.query('SELECT feature, count(*)::int AS days FROM platform_feature_days WHERE organization_id=$1 GROUP BY feature', [org.id])).rows
+  assert.deepEqual(await usage(), [])
+  assert.equal((await owner.request(path)).status, 200)
+  assert.equal((await owner.request(path)).status, 200)
+  const deadline = Date.now() + 2000
+  while (!(await usage()).length && Date.now() < deadline) await delay(10)
+  assert.deepEqual(await usage(), [{ feature: 'events', days: 1 }])
+
+  const details = await browser.request(`/api/admin/monitoring/organizations/${org.id}`)
+  assert.equal(details.status, 200)
+  assert.deepEqual((await details.json()).features, [{ feature: 'events', days: 1 }])
+  const analytics = await browser.request('/api/admin/monitoring/analytics')
+  assert.equal(analytics.status, 200)
+  assert.ok((await analytics.json()).features.some((row: { feature: string; organizations: number }) => row.feature === 'events' && row.organizations >= 1))
+ })
+ it('reports committed business totals by organization and selected period, including the start date', async () => {
+  const browser = await (await account()).ready()
+  const org = await createBusinessOrganization(browser.userId, { name: 'Business action usage', description: null, timezone: 'Europe/Moscow' })
+  organizations.push(org.id)
+  await prisma.$transaction(async db => {
+    await recordBusinessAction(db, org.id, 'shift-replacement')
+    await recordBusinessAction(db, org.id, 'shift-replacement')
+  })
+  await assert.rejects(prisma.$transaction(async db => {
+    await recordBusinessAction(db, org.id, 'review-transfer')
+    throw new Error('Rollback synthetic action')
+  }), /Rollback synthetic action/)
+  await databasePool.query(`INSERT INTO public.platform_business_action_days (organization_id, day, action, total)
+    VALUES ($1, (now() AT TIME ZONE 'Europe/Moscow')::date-2, 'timesheet-close', 7)`, [org.id])
+
+  const read = async (days: number) => {
+    const response = await browser.request(`/api/admin/monitoring/organizations/${org.id}?days=${days}`)
+    assert.equal(response.status, 200)
+    return (await response.json()).businessActions
+  }
+  const today = await read(1)
+  assert.deepEqual(today.map((row: { total: number }) => row.total), [2, 0, 0])
+  assert.ok(today.every((row: { startedAt: string }) => Number.isFinite(Date.parse(row.startedAt))))
+  assert.deepEqual((await read(7)).map((row: { total: number }) => row.total), [2, 0, 7])
+  const analytics = await (await browser.request('/api/admin/monitoring/analytics?days=7')).json()
+  assert.ok(analytics.businessActions.some((row: { action: string; total: number }) => row.action === 'timesheet-close' && row.total >= 7))
+ })
+ it('classifies the updated modules from their route templates', () => {
+  const root = '/organizations/:organizationId'
+  for (const [route, feature] of [
+    ['/schedule', 'schedule'], ['/shifts/batch', 'schedule'], ['/schedule/drafts/:draftId', 'planning'],
+    ['/schedule/timesheets/:month/versions/:version/content', 'timesheets'], ['/schedule/shifts/:shiftId/time-correction', 'work-time'],
+    ['/availability-shifts/:shiftId/candidates', 'availability'], ['/vacation-balances/:memberId/history', 'vacations'],
+    ['/self-exits/:exitId/:resourceId/candidates', 'departures'], ['/attention', 'attention'],
+    ['/members/:memberId/personnel', 'employees'], ['/document-folders/:folderId', 'documents'],
+  ]) assert.equal(featureForRoute(root + route, 'GET'), feature, route)
+  assert.equal(featureForRoute(root + '/leave', 'POST'), 'departures')
+  assert.equal(featureForRoute(root + '/subscription/select', 'POST'), 'subscription')
+  assert.equal(featureForRoute(root + '/subscription', 'GET'), undefined)
+  assert.equal(featureForRoute(root + '/leave', 'GET'), undefined)
+  assert.equal(featureForRoute(root + '/events', 'OPTIONS'), undefined)
  })
  after(async()=>{
   await new Promise<void>(r=>{server.close(()=>r());server.closeAllConnections()})
@@ -116,6 +202,33 @@ describe('Platform administrator boundary and monitoring',()=>{
    const response=viewer.request('/api/admin/media/avatars/'+replacementId);await began
    await viewer.request('/api/admin/lock',{});release();assert.equal((await response).status,423,'Lock during storage read cannot publish the image')
   }finally{release();storage.read=original}
+ })
+
+ it('allows the local heartbeat to refresh after a sleep gap before opening alerts', async t => {
+  let clock = Date.now()
+  t.mock.method(Date, 'now', () => clock)
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const query = t.mock.method(databasePool, 'query', async () => ({}))
+  const nodeEnv = process.env.NODE_ENV
+  process.env.NODE_ENV = 'development'
+  const stop = startAdminAlerts()
+  process.env.NODE_ENV = nodeEnv
+  try {
+   await turn()
+   assert.equal(query.mock.callCount(), 0)
+   clock += 15_000
+   t.mock.timers.tick(15_000)
+   await turn()
+   assert.equal(query.mock.callCount(), 1)
+   clock += 180_000
+   t.mock.timers.tick(15_000)
+   await turn()
+   assert.equal(query.mock.callCount(), 1)
+   clock += 15_000
+   t.mock.timers.tick(15_000)
+   await turn()
+   assert.equal(query.mock.callCount(), 2)
+  } finally { await stop() }
  })
 
  it('protects every operations route with ordinary authorization, elevation and server PIN lock',async()=>{
@@ -252,9 +365,29 @@ describe('Platform administrator boundary and monitoring',()=>{
   assert.deepEqual(jobs.summary.map((row:{status:string;count:number})=>[row.status,row.count]).sort(),['PENDING','SCHEDULED','RETRY','RUNNING','DONE','SKIPPED','FAILED'].map(status=>[status,1]).sort())
   const id=randomUUID(),nodeId=randomUUID();operationNodes.push(nodeId)
   captureRequestFailure(Object.assign(new Error('private metric body'),{code:'57014'}),{method:'POST',route:{path:'/organizations/:organizationId/events'},auth:{userId:browser.userId}} as unknown as express.Request,503,id,org.id,'DATABASE_BUSY')
-  await publishOperationsSnapshot({role:'api',ready:()=>true,nodeId,http:()=>({requests:19,errors:3,active:2,meanMs:14.5})})
+  const minute = Math.floor(Date.now() / MINUTE) * MINUTE
+  const apiFailures = createApiFailureRecorder(minute - 12 * MINUTE)
+  apiFailures.record(minute - 1000)
+  apiFailures.record(minute - 500)
+  const options = { role: 'api' as const, ready: () => true, nodeId, apiFailures, http: () => ({ requests: 19, errors: 3, active: 2, meanMs: 14.5 }) }
+  await publishOperationsSnapshot(options)
+  await publishOperationsSnapshot(options)
+
+  const peer = randomUUID(), missing = randomUUID()
+  operationNodes.push(peer, missing)
+  const peerFailures = createApiFailureRecorder(minute - 3 * MINUTE)
+  peerFailures.record(minute - 500)
+  await publishOperationsSnapshot({ role: 'api', ready: () => true, nodeId: peer, apiFailures: peerFailures })
+  await publishOperationsSnapshot({ role: 'api', ready: () => true, nodeId: missing })
+  await databasePool.query('UPDATE public.platform_runtime_nodes SET started_at=$2 WHERE id=$1', [missing, new Date(minute - 3 * MINUTE)])
+
   const service=await(await browser.request('/api/admin/operations/service')).json(),node=service.nodes.find((r:{id:string})=>r.id===nodeId)
-  assert(service.databaseMs>=0);assert(service.totals.apis>0);assert(service.totals.workers>0);assert(service.totals.email_failed>0);assert(service.totals.errors>0);assert(service.history.some((r:{errors:number})=>r.errors>0));assert(node.snapshot.rss>0);assert(node.snapshot.heapUsed>0);assert(node.snapshot.uptime>=0);assert(node.snapshot.pool.total>0);assert(node.snapshot.pool.waiting>=0);assert.deepEqual(node.snapshot.http,{requests:19,errors:3,active:2,meanMs:14.5})
+  assert(service.databaseMs>=0);assert(service.totals.apis>0);assert(service.totals.workers>0);assert(service.totals.email_failed>0);assert(node.snapshot.rss>0);assert(node.snapshot.heapUsed>0);assert(node.snapshot.uptime>=0);assert(node.snapshot.pool.total>0);assert(node.snapshot.pool.waiting>=0);assert.deepEqual(node.snapshot.http,{requests:19,errors:3,active:2,meanMs:14.5})
+  assert.equal(service.totals.errors, 3)
+  assert.equal(service.historyIncomplete, true)
+  assert.ok(service.history.some((point: { errors: number | null; incomplete: boolean }) => point.errors === 3 && point.incomplete))
+  assert.ok(service.history.some((point: { errors: number | null; incomplete: boolean }) => point.errors === 0 && !point.incomplete))
+  assert.ok(service.history.some((point: { errors: number | null; incomplete: boolean }) => point.errors === null && point.incomplete))
   const support=await(await browser.request('/api/admin/operations/support?search='+org.id)).json();assert(support.summary.total>=2);assert(support.summary.recent>=2);assert.equal(support.summary.server,1);assert.equal(support.summary.background,1);assert.equal(support.organizations,1)
  })
  it('retries a failed export once under concurrency and preserves expiry, attempts, admission quotas and private audit',async()=>{
@@ -464,6 +597,11 @@ describe('Platform administrator boundary and monitoring',()=>{
   const response=await browser.request('/api/admin/monitoring/organizations?search='+encodeURIComponent('Admin monitoring '+suffix));assert.equal(response.status,200,await response.clone().text());const result=await response.json();assert.equal(result.total,1);assert.equal(result.items[0].id,org.id);assert.equal(result.items[0].members,1)
   const detail=await browser.request('/api/admin/monitoring/organizations/'+org.id);assert.equal(detail.status,200);assert.equal((await detail.json()).ownerName,'Мониторинга Тест')
   const user=await(await browser.request('/api/admin/monitoring/users/'+browser.userId)).json();assert.match(user.email,/•••@/);for(const field of ['passwordHash','refreshTokenHash','ipAddress','userAgent','phone','bio'])assert.equal(field in user,false)
+  await prisma.user.update({ where: { id: browser.userId }, data: { firstName: null, lastName: null } })
+  const unnamed = await (await browser.request('/api/admin/monitoring/users/' + browser.userId)).json()
+  assert.equal(unnamed.displayName, 'Пользователь')
+  assert.equal(unnamed.memberships[0].personnel.accountName, 'Пользователь')
+  assert.ok(!JSON.stringify(unnamed).includes(browser.email.split('@')[0]))
   assert.equal((await browser.request('/api/admin/monitoring/organizations?search='+encodeURIComponent("' OR true --"))).status,200)
   assert.equal((await browser.request('/api/admin/monitoring/organizations?page=0')).status,400)
   assert.equal((await browser.request('/api/admin/monitoring/organizations/'+randomUUID())).status,404)

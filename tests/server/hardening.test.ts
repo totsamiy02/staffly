@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { once } from 'node:events'
+import { EventEmitter, once } from 'node:events'
 import { createServer } from 'node:http'
+import type { Request, Response } from 'express'
 import { createServer as tcpServer } from 'node:net'
 import { spawn } from 'node:child_process'
 import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises'
@@ -18,6 +19,27 @@ import { getSmtpOptions } from '../../src/server/mail/transport.ts'
 import { PrismaClient } from '../../src/generated/prisma/client.ts'
 import { SequentialPrismaPg } from '../../src/server/prisma-pg.ts'
 import { syncSubscriptionStorageLimit } from '../../src/server/subscriptions/storage-limit.ts'
+import { createHttpMetrics } from '../../src/server/metrics.ts'
+
+it('counts all server errors in the runtime summary after the route histogram fills', () => {
+  const metrics = createHttpMetrics()
+  function finish(path: string, statusCode: number) {
+    const request = { method: 'GET', path, route: { path } } as Request
+    const response = Object.assign(new EventEmitter(), { statusCode, locals: {}, json() {} })
+    metrics.middleware(request, response as unknown as Response, () => response.emit('finish'))
+  }
+
+  for (let index = 0; index < 201; index++) finish(`/route-${index}`, 200)
+  finish('/api/server-error', 503)
+  finish('/server-error', 500)
+  finish('/client-error', 404)
+  finish('/health/ready', 503)
+
+  const { active, requests, errors } = metrics.snapshot()
+  assert.deepEqual({ active, requests, errors }, { active: 0, requests: 204, errors: 2 })
+  const { minutes } = metrics.apiFailures.capture(new Date(Date.now() + 1))
+  assert.equal(minutes.reduce((sum, minute) => sum + minute.errors, 0), 1)
+})
 
 it('rejects placeholder secrets, insecure storage and malformed production origins before serving requests', () => {
   const valid = { NODE_ENV: 'production', DB_TIMEZONE: 'UTC', JWT_SECRET: randomBytes(32).toString('hex'), INVITE_CODE_SECRET: randomBytes(32).toString('hex'), METRICS_TOKEN: randomBytes(32).toString('hex'), APP_ORIGIN: 'https://staffly.test', STORAGE_DRIVER: 's3', SMTP_USER: 'test', SMTP_APP_PASSWORD: 'test' }

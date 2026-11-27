@@ -15,9 +15,30 @@ const defaultBin='/Applications/Postgres.app/Contents/Versions/18/bin'
 const pgBin=process.env.PG_BIN||await access(defaultBin).then(()=>defaultBin,()=>'')
 const controller=new AbortController()
 process.once('SIGTERM',()=>controller.abort());process.once('SIGINT',()=>controller.abort())
-do{
- try{const service=await runServiceMaintenance({managementUrl,directory,pgBin,restoreAdminUrl:process.env.RESTORE_ADMIN_DATABASE_URL,filesDirectory:process.env.ADMIN_FILES_BACKUP_DIRECTORY,ledgerDirectory:process.env.ADMIN_DELETION_LEDGER_DIRECTORY,signal:controller.signal});if(service.status==='failed')console.log(JSON.stringify(service));const result=await runBackupMaintenance({managementUrl,backupUrl,directory,pgBin,signal:controller.signal,keepOnline:process.argv.includes('--watch'),filesDirectory:process.env.ADMIN_FILES_BACKUP_DIRECTORY,ledgerDirectory:process.env.ADMIN_DELETION_LEDGER_DIRECTORY});if(result.status!=='idle'&&result.status!=='busy')console.log(JSON.stringify(result))}
- catch{console.error('Backup maintenance unavailable; check operator configuration and migrations');if(!process.argv.includes('--watch'))process.exitCode=1}
- if(!process.argv.includes('--watch')||controller.signal.aborted)break
- await delay(5000,undefined,{signal:controller.signal}).catch(()=>{})
-}while(!controller.signal.aborted)
+const watch = process.argv.includes('--watch')
+const maintenanceOptions = {
+ managementUrl,
+ directory,
+ pgBin,
+ filesDirectory: process.env.ADMIN_FILES_BACKUP_DIRECTORY,
+ ledgerDirectory: process.env.ADMIN_DELETION_LEDGER_DIRECTORY,
+ signal: controller.signal,
+}
+do {
+ let waitedForQueue = false
+ try {
+  const service = await runServiceMaintenance({
+   ...maintenanceOptions,
+   restoreAdminUrl: process.env.RESTORE_ADMIN_DATABASE_URL,
+  })
+  if (service.status === 'failed') console.log(JSON.stringify(service))
+  const result = await runBackupMaintenance({ ...maintenanceOptions, backupUrl, keepOnline: watch })
+  waitedForQueue = result.status === 'idle'
+  if (!waitedForQueue && result.status !== 'busy') console.log(JSON.stringify(result))
+ } catch {
+  console.error('Backup maintenance unavailable; check operator configuration and migrations')
+  if (!watch) process.exitCode = 1
+ }
+ if (!watch || controller.signal.aborted) break
+ if (!waitedForQueue) await delay(5000, undefined, { signal: controller.signal }).catch(() => {})
+} while (!controller.signal.aborted)

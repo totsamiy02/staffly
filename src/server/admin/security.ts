@@ -3,7 +3,7 @@ import type { Request, Response } from 'express'
 import type { PoolClient } from 'pg'
 import { prisma } from '../db.ts'
 import { ApiError } from '../api-error.ts'
-import type { AuthenticatedRequest } from '../auth.ts'
+import { assertActiveSession, type AuthenticatedRequest } from '../auth.ts'
 import { passwordHash, verifyLoginPassword } from '../auth/passwords.ts'
 import { reserveAuthAttempt, clearAuthAttempts } from '../auth/attempt-limits.ts'
 import { adminConfigured, adminPool, adminTransaction, checkAdminDatabase } from './database.ts'
@@ -61,6 +61,7 @@ export async function requireAdminSession(request: Request, unlocked = true) {
   if (!session) throw new ApiError(403,'ADMIN_AUTH_REQUIRED','Подтвердите вход в панель администратора.')
   const state = stateOf(session,actor)
   if (unlocked && state.state !== 'active') throw new ApiError(423,'ADMIN_LOCKED','Панель заблокирована. Введите PIN-код.')
+  await assertActiveSession(auth(request))
   return {actor,session,state}
 }
 export function validateNewPin(value: string) {

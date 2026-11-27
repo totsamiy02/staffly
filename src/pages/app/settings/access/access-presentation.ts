@@ -1,12 +1,15 @@
 import { permissionCatalog, type Permission } from '../../../../app/access/catalog.ts'
 
-export const accessModules: Record<string, { icon: string; description: string }> = {
+type AccessGroup = typeof permissionCatalog[number]['group']
+
+export const accessModules: Record<AccessGroup, { icon: string; description: string }> = {
   'Сотрудники': { icon: 'people', description: 'Состав команды, контактные данные и кадровые действия.' },
   'Расписание': { icon: 'calendar', description: 'Просмотр и планирование смен, учёт рабочего времени.' },
   'Отсутствия': { icon: 'absence', description: 'Отсутствия сотрудников и доступ к их основаниям.' },
   'Заявки': { icon: 'requests', description: 'Личные обращения, входящие заявки и подмены.' },
   'Передача и обмен': { icon: 'exchange', description: 'Передача смен, обмен и согласование предложений.' },
   'Статистика и отчёты': { icon: 'chart', description: 'Показатели работы, отчёты и выгрузка в Excel.' },
+  'Табель': { icon: 'calendar', description: 'Просмотр, сверка и фиксация табеля рабочего времени.' },
   'Документы': { icon: 'document', description: 'Библиотека, личные документы и ознакомления.' },
   'События': { icon: 'calendar', description: 'События для команды и управление публикациями.' },
   'Организация и точки': { icon: 'building', description: 'Сводка, точки и общие настройки организации.' },

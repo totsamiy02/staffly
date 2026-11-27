@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { after, it } from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../../src/server/db.ts'
+import { businessActionMetrics } from '../../src/server/admin/business-actions.ts'
 import { createBusinessOrganization } from '../support/business-organization.ts'
 import { readAvailability, saveAvailability } from '../../src/server/schedule/availability/service.ts'
 import { replacementCandidates, assignReplacement } from '../../src/server/schedule/availability/replacements.ts'
@@ -140,12 +141,15 @@ it('sorts suitable replacement candidates first, rechecks the selection and reco
   const candidates = await f.scope(() => replacementCandidates(f.people[0].id, f.org.id, shift.id, '', 1))
   assert.ok(candidates.candidates.find(person => person.id === f.replacement.id && !person.reason))
   assert.ok(!candidates.candidates.some(person => person.id === f.employee.id))
+  const replacements = async () => (await businessActionMetrics(0, f.org.id)).find(row => row.action === 'shift-replacement')?.total
+  assert.equal(await replacements(), 0)
   const input = { memberId: f.replacement.id, updatedAt: candidates.shift.updatedAt, acknowledgeWorkload: false }
   await f.scope(() => assignReplacement(f.people[0].id, f.org.id, shift.id, input))
   assert.equal((await prisma.workShift.findUniqueOrThrow({ where: { id: shift.id } })).memberId, f.replacement.id)
   assert.equal((await f.state()).conflicts.length, 0)
   await assert.rejects(f.scope(() => assignReplacement(f.people[0].id, f.org.id, shift.id, input)), code('SHIFT_CHANGED'))
   assert.equal(await prisma.workShiftAdjustment.count({ where: { shiftId: shift.id } }), 1)
+  assert.equal(await replacements(), 1)
 })
 
 it('preserves rules after a downgrade while disabling the paid feature consistently', async () => {

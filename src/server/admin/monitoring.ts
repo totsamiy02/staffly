@@ -4,6 +4,7 @@ import { databasePool, prisma } from '../db.ts'
 import { mediaUrl } from '../storage/image-service.ts'
 import { ApiError } from '../api-error.ts'
 import { activePresenceSql } from './collection.ts'
+import { businessActionMetrics } from './business-actions.ts'
 import { adminPool } from './database.ts'
 import { onlineHistory, activityHistory, historyRange, retentionCells } from './history.ts'
 import { plans, effectiveSubscription, type SubscriptionRecord } from '../../app/subscriptions/plans.ts'
@@ -71,23 +72,24 @@ export async function monitoringOrganization(id:string,raw:unknown={}){
  const {rows:[row]}=await databasePool.query(`${organizationSelect()} WHERE o.id=$1 AND o.deleted_at IS NULL`,[id])
  if(!row)throw new ApiError(404,'ADMIN_ORGANIZATION_NOT_FOUND','Организация не найдена.')
  const startedAt=(await monitoringStarted())!
- const [owner,{rows:daily},{rows:features},events,pointProfiles,pointProfilesTotal]=await Promise.all([
+ const [owner,{rows:daily},{rows:features},events,pointProfiles,pointProfilesTotal,businessActions]=await Promise.all([
   prisma.organizationMember.findFirst({where:{organizationId:id,role:'OWNER',leftAt:null,user:{deletedAt:null}},select:{user:{select:{id:true,publicId:true,firstName:true,lastName:true}}}}),
   databasePool.query(`SELECT day::text AS day,count(DISTINCT user_id)::int AS users FROM platform_activity_days WHERE organization_id=$1 AND ($2::int=0 OR day>=(now() AT TIME ZONE 'Europe/Moscow')::date-($2-1)) GROUP BY day ORDER BY day`,[id,days]),
-  databasePool.query(`SELECT feature,count(*)::int AS days FROM platform_feature_days WHERE organization_id=$1 AND ($2::int=0 OR day>=(now() AT TIME ZONE 'Europe/Moscow')::date-($2-1)) GROUP BY feature`,[id,days]),
+  databasePool.query(`SELECT feature,count(*)::int AS days FROM platform_feature_days WHERE organization_id=$1 AND ($2::int=0 OR day>=(now() AT TIME ZONE 'Europe/Moscow')::date-($2-1)) GROUP BY feature ORDER BY days DESC, feature`,[id,days]),
   prisma.securityEvent.findMany({where:{organizationId:id,expiresAt:{gt:new Date()}},select:{action:true,outcome:true,createdAt:true},orderBy:[{createdAt:'desc'},{id:'desc'}],take:12}),
   prisma.organizationLocation.findMany({where:{organizationId:id},orderBy:[{archivedAt:'desc'},{createdAt:'asc'},{id:'asc'}],take:50}),
   prisma.organizationLocation.count({where:{organizationId:id}}),
+  businessActionMetrics(days, id),
  ])
  const dailyHistory=await activityHistory(daily,['users'],days,startedAt)
- return {...organizationDto(row),description:row.description,contactEmail:row.contact_email,phone:row.phone,website:row.website,address:row.address,pointProfiles,pointProfilesTotal,ownerId:owner?.user.id??null,ownerPublicId:owner?.user.publicId??null,ownerName:owner?[owner.user.lastName,owner.user.firstName].filter(Boolean).join(' ')||'Владелец организации':null,daily:dailyHistory.points,dailyRange:dailyHistory.range,features,events,startedAt}
+ return {...organizationDto(row),description:row.description,contactEmail:row.contact_email,phone:row.phone,website:row.website,address:row.address,pointProfiles,pointProfilesTotal,ownerId:owner?.user.id??null,ownerPublicId:owner?.user.publicId??null,ownerName:owner?[owner.user.lastName,owner.user.firstName].filter(Boolean).join(' ')||'Владелец организации':null,daily:dailyHistory.points,dailyRange:dailyHistory.range,features,businessActions,events,startedAt}
 }
 function maskEmail(email:string){const at=email.lastIndexOf('@');return `${email.slice(0,1)}•••${email.slice(at)}`}
 const userSelect=`SELECT u.id,u.public_id,u.avatar_file_id,u.email,u.first_name,u.last_name,u.created_at,u.email_verified_at,u.last_seen_at,
  (SELECT count(*)::int FROM organization_members m JOIN organizations o ON o.id=m.organization_id WHERE m.user_id=u.id AND m.left_at IS NULL AND o.deleted_at IS NULL) AS organizations,
  (SELECT count(*)::int FROM auth_sessions s WHERE s.user_id=u.id AND ${activeSession}) AS sessions,
  EXISTS(SELECT 1 FROM auth_sessions s WHERE s.user_id=u.id AND ${onlineSession}) AS online FROM users u`
-function userDto(row:Row){return {id:String(row.id),publicId:Number(row.public_id),avatarUrl:row.avatar_file_id?`/api/admin/media/avatars/${row.avatar_file_id}`:null,displayName:[row.last_name,row.first_name].filter(Boolean).join(' ')||String(row.email).split('@')[0]||'Пользователь',email:maskEmail(String(row.email)),createdAt:iso(row.created_at as Date),emailVerified:Boolean(row.email_verified_at),lastSeenAt:iso(row.last_seen_at as Date|null),organizations:number(row.organizations),sessions:number(row.sessions),online:Boolean(row.online)}}
+function userDto(row:Row){return {id:String(row.id),publicId:Number(row.public_id),avatarUrl:row.avatar_file_id?`/api/admin/media/avatars/${row.avatar_file_id}`:null,displayName:[row.last_name,row.first_name].filter(Boolean).join(' ')||'Пользователь',email:maskEmail(String(row.email)),createdAt:iso(row.created_at as Date),emailVerified:Boolean(row.email_verified_at),lastSeenAt:iso(row.last_seen_at as Date|null),organizations:number(row.organizations),sessions:number(row.sessions),online:Boolean(row.online)}}
 export async function monitoringUsers(raw:unknown){
  const q=querySchema.parse(raw),search=escapeSearch(q.search)
  const condition=`u.deleted_at IS NULL AND (u.email ILIKE $1 OR concat_ws(' ',u.last_name,u.first_name) ILIKE $1 OR u.id::text ILIKE $1 OR u.public_id::text ILIKE $1)${q.status==='verified'?' AND u.email_verified_at IS NOT NULL':q.status==='pending'?' AND u.email_verified_at IS NULL':q.status==='online'?` AND EXISTS(SELECT 1 FROM auth_sessions s WHERE s.user_id=u.id AND ${onlineSession})`:''}`
@@ -119,12 +121,12 @@ export async function monitoringOnline(raw:unknown){
 export async function monitoringAnalytics(raw:unknown){
  const {days}=rangeSchema.parse({...raw as object,days:(raw as {days?:unknown})?.days??30})
  const startedAt=(await monitoringStarted())!
- const [{rows:[totals]},{rows:daily},{rows:features},{rows:[funnel]},{rows:cohorts},{rows:coverage}]=await Promise.all([
+ const [{rows:[totals]},{rows:daily},{rows:features},{rows:[funnel]},{rows:cohorts},{rows:coverage},businessActions]=await Promise.all([
   databasePool.query(`SELECT count(DISTINCT a.organization_id) FILTER(WHERE a.day=(now() AT TIME ZONE 'Europe/Moscow')::date)::int AS day,
    count(DISTINCT a.organization_id) FILTER(WHERE a.day>=(now() AT TIME ZONE 'Europe/Moscow')::date-6)::int AS week,
    count(DISTINCT a.organization_id)::int AS month FROM platform_activity_days a JOIN organizations o ON o.id=a.organization_id AND o.deleted_at IS NULL WHERE a.day>=(now() AT TIME ZONE 'Europe/Moscow')::date-29`),
   databasePool.query(`SELECT a.day::text AS day,count(DISTINCT a.organization_id)::int AS organizations FROM platform_activity_days a JOIN organizations o ON o.id=a.organization_id AND o.deleted_at IS NULL WHERE ($1::int=0 OR a.day>=(now() AT TIME ZONE 'Europe/Moscow')::date-($1::int-1)) GROUP BY a.day ORDER BY a.day`,[days]),
-  databasePool.query(`SELECT f.feature,count(DISTINCT f.organization_id)::int AS organizations FROM platform_feature_days f JOIN organizations o ON o.id=f.organization_id AND o.deleted_at IS NULL WHERE ($1::int=0 OR f.day>=(now() AT TIME ZONE 'Europe/Moscow')::date-($1::int-1)) GROUP BY f.feature`,[days]),
+  databasePool.query(`SELECT f.feature,count(DISTINCT f.organization_id)::int AS organizations FROM platform_feature_days f JOIN organizations o ON o.id=f.organization_id AND o.deleted_at IS NULL WHERE ($1::int=0 OR f.day>=(now() AT TIME ZONE 'Europe/Moscow')::date-($1::int-1)) GROUP BY f.feature ORDER BY organizations DESC, f.feature`,[days]),
   databasePool.query(`SELECT count(*)::int AS created,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM organization_invites i WHERE i.organization_id=o.id))::int AS invited,
    count(*) FILTER(WHERE EXISTS(SELECT 1 FROM organization_members m WHERE m.organization_id=o.id AND m.left_at IS NULL AND m.role<>'OWNER'))::int AS team,
    count(*) FILTER(WHERE EXISTS(SELECT 1 FROM work_shifts s WHERE s.organization_id=o.id AND s.cancelled_at IS NULL))::int AS schedule FROM organizations o WHERE o.deleted_at IS NULL`),
@@ -136,6 +138,7 @@ export async function monitoringAnalytics(raw:unknown){
    FROM cohorts c JOIN platform_activity_days a ON a.organization_id=c.organization_id JOIN totals t ON t.cohort=c.cohort
    WHERE a.day>=c.cohort AND a.day<c.cohort+42 GROUP BY c.cohort,2,t.total ORDER BY 1,2`),
   databasePool.query(`SELECT (bucket AT TIME ZONE 'Europe/Moscow')::date::text AS day,count(*)::int AS samples FROM platform_online_samples WHERE bucket>=now()-interval '43 days' GROUP BY 1`),
+  businessActionMetrics(days),
  ])
  const [{rows:[baseline]},{rows:deltas},{rows:registrations}]=await Promise.all([
  databasePool.query('SELECT * FROM platform_lifetime_metrics WHERE id=1'),
@@ -147,5 +150,5 @@ export async function monitoringAnalytics(raw:unknown){
  const registrationRange={...historyRange(days,startedAt),stepMs:days===0||days>90?32*86400000:86400000}
  if(!days&&registrations.length)registrationRange.from=new Date(String(registrations[0].day)+'T00:00:00+03:00').toISOString()
  const registrationPoints=registrations.map(row=>{const time=Date.parse(String(row.day)+'T00:00:00+03:00');return {...row,at:new Date(Math.max(time,Date.parse(registrationRange.from))).toISOString(),incomplete:time<Date.parse(registrationRange.from)}})
- return {totals,daily:dailyHistory.points,dailyRange:dailyHistory.range,features,funnel,cohorts:retentionCells(cohorts,new Map(coverage.map(row=>[row.day,row.samples]))),startedAt,days,timezone:'Europe/Moscow',lifetime,lifetimeStartedAt:iso(baseline.counted_from),registrations:registrationPoints,registrationRange}
+ return {totals,daily:dailyHistory.points,dailyRange:dailyHistory.range,features,businessActions,funnel,cohorts:retentionCells(cohorts,new Map(coverage.map(row=>[row.day,row.samples]))),startedAt,days,timezone:'Europe/Moscow',lifetime,lifetimeStartedAt:iso(baseline.counted_from),registrations:registrationPoints,registrationRange}
 }

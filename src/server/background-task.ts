@@ -16,7 +16,20 @@ export function backgroundTasksHealthy(now = Date.now()) {
   return [...states].every(state => state.failures < 3 && now - (state.running ? state.startedAt : state.finishedAt) < Math.max(300000, state.intervalMs * 3))
 }
 
-export function startBackgroundTask({ name, intervalMs, run, retryExpiredTransaction = false }: Options) {
+export async function retryExpiredTransaction<T>(name: string, run: () => Promise<T>, canRetry = () => true): Promise<T> {
+  try {
+    return await run()
+  } catch (error) {
+    // P2028 also covers closed or unknown transactions with no safe retry guarantee.
+    if (!(error instanceof Error) || !('code' in error) || error.code !== 'P2028' || !canRetry()) throw error
+    if (!error.message.includes('cannot be executed on an expired transaction.') &&
+      !error.message.includes('Unable to start a transaction in the given time.')) throw error
+    console.warn(`${name}: transaction timed out; retrying with a fresh transaction.`)
+    return run()
+  }
+}
+
+export function startBackgroundTask({ name, intervalMs, run, retryExpiredTransaction: retryCycle = false }: Options) {
   let stopped = false
   const state:TaskState = { name,intervalMs,startedAt:Date.now(),runStartedAt:Date.now(),finishedAt:Date.now(),lastSuccessAt:null,failures:0,runs:0,running:false,error:null }
   states.add(state)
@@ -27,13 +40,8 @@ export function startBackgroundTask({ name, intervalMs, run, retryExpiredTransac
     current = Promise.resolve().then(async () => {
       if (stopped) return
       const shouldContinue = () => { state.startedAt = Date.now(); return !stopped }
-      try { await run(shouldContinue) }
-      catch (error) {
-        if (!stopped && retryExpiredTransaction && typeof error === 'object' && error && 'code' in error && error.code === 'P2028') {
-          console.warn(`${name}: transaction expired; retrying with a fresh transaction.`)
-          await run(shouldContinue)
-        } else throw error
-      }
+      if (retryCycle) await retryExpiredTransaction(name, () => run(shouldContinue), () => !stopped)
+      else await run(shouldContinue)
     }).then(() => { state.failures = 0; state.error=null; state.lastSuccessAt=Date.now() }).catch(error => { state.failures++;state.error=safeError(error);if(name!=='Operations telemetry')captureWorkerFailure(name,error);console.error(`${name} failed:`, state.error) }).finally(() => { state.running = false; state.finishedAt = Date.now();state.runs++;current = undefined })
   }
   const timer = setInterval(tick, intervalMs)

@@ -88,22 +88,28 @@
   line-height: 1.6;
   padding: 12px;
 }
-.is-negative {
+.vacation-balance-numbers .is-negative,
+.vacation-balance-table .is-negative {
   color: var(--theme-warning, #805c25);
 }
-.vacation-balances-dialog.request-modal.document-dialog {
-  width: min(1120px, 100%);
+.vacation-balances-dialog.request-modal.document-dialog,
+.vacation-balance-editor.request-modal.document-dialog {
   .document-dialog__body {
     padding: 0 24px 20px;
   }
-  footer {
+  > footer {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
     gap: 10px;
-    margin-top: 20px;
-    padding-top: 18px;
+    margin: 0;
+    padding: 16px 24px;
     border-top: 1px solid var(--theme-border, #e1dfe6);
+    background: var(--theme-surface, #fff);
   }
+}
+.vacation-balances-dialog.request-modal.document-dialog {
+  width: min(1120px, 100%);
   &.vacation-balances-dialog--history {
     width: min(780px, 100%);
   }
@@ -114,19 +120,9 @@
     display: grid;
     gap: 18px;
   }
-  .document-dialog__body {
-    padding: 0 24px 20px;
-  }
   .vacation-balance-numbers {
     margin: 0;
     padding: 16px 0;
-  }
-  footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    padding-top: 18px;
-    border-top: 1px solid var(--theme-border, #e1dfe6);
   }
   label {
     display: grid;
@@ -367,8 +363,14 @@
       flex: 1;
     }
   }
-  .vacation-balances-dialog.request-modal.document-dialog .document-dialog__body, .vacation-balance-editor.request-modal.document-dialog .document-dialog__body {
-    padding: 0 16px 16px;
+  .vacation-balances-dialog.request-modal.document-dialog,
+  .vacation-balance-editor.request-modal.document-dialog {
+    .document-dialog__body { padding: 0 16px 16px; }
+    > footer {
+      padding: 14px 16px;
+      flex-wrap: wrap;
+      > button { flex: 1; min-width: 0; }
+    }
   }
 }
 @media (max-width: 380px) {
@@ -382,27 +384,6 @@
     }
     dd {
       font-size: 19px;
-    }
-  }
-}
-.vacation-balances-dialog.request-modal.document-dialog >footer,
-.vacation-balance-editor.request-modal.document-dialog >footer {
-  margin: 0;
-  padding: 16px 24px;
-  border-top: 1px solid var(--theme-border, #e1dfe6);
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  background: var(--theme-surface, #fff);
-}
-@media (max-width: 767px) {
-  .vacation-balances-dialog.request-modal.document-dialog >footer,
-  .vacation-balance-editor.request-modal.document-dialog >footer {
-    padding: 14px 16px;
-    flex-wrap: wrap;
-    >button {
-      flex: 1;
     }
   }
 }

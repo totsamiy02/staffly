@@ -42,6 +42,7 @@ export function createServiceRouter(){
  router.get('/reports',accountRateLimit('admin-service-report',5),async(r,s)=>{
   const {actor,session}=await requireAdminSession(r),report=await serviceReport(r.query);await requireAdminSession(r)
   await audit(adminPool(),actor.userId,'SERVICE_REPORT_EXPORTED','SUCCEEDED',session.id,'SERVICE_REPORT')
+  await requireAdminSession(r)
   if(r.query.format==='csv')s.type('text/csv; charset=utf-8').attachment('staffly-service-report.csv').send(reportCsv(report));else s.json(report)
  })
  return router

@@ -55,7 +55,7 @@ export default function AccessSettings({ organization }: { organization: Organiz
     <section className="access-card access-roles-card">
       <div className="access-heading">
         <div className="access-heading__identity"><span className="access-tile"><AccessIcon name="shield" /></span><div><h2>Роли и доступ</h2><p>Настройте возможности сотрудников и области их действия.</p></div></div>
-        <button className="app-primary" onClick={() => openEditor('new')}><AccessIcon name="plus" />Создать роль{!subscription.available('customRoles') && <LockBadge plan="BUSINESS" />}</button>
+        <button className="app-primary" disabled={subscription.pending && !subscription.subscription} onClick={() => openEditor('new')}><AccessIcon name="plus" />Создать роль{subscription.subscription && !subscription.available('customRoles') && <LockBadge plan="BUSINESS" />}</button>
       </div>
       <div className="access-toolbar">
         <div className="access-role-totals"><span>Все роли <b>{allRoles.length}</b></span><span>Свои роли <b>{allRoles.filter(role => !role.systemCode).length}</b></span></div>

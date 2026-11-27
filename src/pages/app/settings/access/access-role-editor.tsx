@@ -19,11 +19,14 @@ export default function RoleEditor({ org, role, onClose }: { org: string; role?:
   const toast = useToast()
   const roles = useAccessRoles(org)
   const heading = useRef<HTMLDivElement>(null)
-  useEffect(() => { heading.current?.scrollIntoView({ block: 'start', behavior: 'instant' }) }, [])
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [])
   const [name, setName] = useState(role?.name ?? '')
   const [description, setDescription] = useState(role?.description ?? '')
   const [permissions, setPermissions] = useState<string[]>(role?.permissions ?? [])
-  const [group, setGroup] = useState<string>(groups[0])
+  const [group, setGroup] = useState(groups[0])
   const [confirm, setConfirm] = useState(false)
   const [copy, setCopy] = useState(false)
   const [template, setTemplate] = useState('')
@@ -48,6 +51,11 @@ export default function RoleEditor({ org, role, onClose }: { org: string; role?:
   const visible = permissionCatalog.filter(permission => searchTerm ? `${permission.group} ${permission.label} ${permissionHints[permission.key] ?? ''}`.toLocaleLowerCase('ru').includes(searchTerm) : permission.group === group)
   const visibleGroups = searchTerm ? groups.filter(value => visible.some(permission => permission.group === value)) : [group]
 
+  function selectGroup(value: (typeof groups)[number]) {
+    setGroup(value)
+    setSearch('')
+  }
+
   function createCopy() {
     setCopy(true)
     setName(role!.name + ' — копия')
@@ -58,14 +66,14 @@ export default function RoleEditor({ org, role, onClose }: { org: string; role?:
 
   return <div className="access-settings access-role-page">
     <FormDraftNotice form={safety} />
-    <div ref={heading} className="access-editor-heading">
+    <div ref={heading} className="access-editor-heading" tabIndex={-1} role="group" aria-labelledby="access-role-editor-title">
       <button className="access-back" disabled={mutation.isPending} onClick={() => void safety.close(onClose)}><AccessIcon name="back" />К списку ролей</button>
-      <div className="access-heading"><div className="access-heading__identity"><span className={`access-tile${protectedRole ? ' access-tile--owner' : ''}`}><AccessIcon name={protectedRole ? 'crown' : 'shield'} /></span><div><h2>{protectedRole ? 'Роль владельца' : existing ? name : 'Новая роль'}</h2><p>{protectedRole ? 'Полный доступ к организации и всем её точкам.' : 'Выберите, что сотрудник с этой ролью сможет делать в Staffly.'}</p></div></div><span className={`access-tag${protectedRole ? ' access-tag--owner' : ''}`}>{protectedRole ? 'Защищённая роль' : role?.systemCode && !copy ? 'Стандартная роль' : 'Своя роль'}</span></div>
+      <div className="access-heading"><div className="access-heading__identity"><span className={`access-tile${protectedRole ? ' access-tile--owner' : ''}`}><AccessIcon name={protectedRole ? 'crown' : 'shield'} /></span><div><h2 id="access-role-editor-title">{protectedRole ? 'Роль владельца' : existing ? name : 'Новая роль'}</h2><p>{protectedRole ? 'Полный доступ к организации и всем её точкам.' : 'Выберите, что сотрудник с этой ролью сможет делать в Staffly.'}</p></div></div><span className={`access-tag${protectedRole ? ' access-tag--owner' : ''}`}>{protectedRole ? 'Защищённая роль' : role?.systemCode && !copy ? 'Стандартная роль' : 'Своя роль'}</span></div>
     </div>
 
     <section className="access-card access-editor-card">
       <div className="access-editor-fields">
-        <label className="access-field"><span>Название роли</span><input autoFocus={!role} value={name} placeholder="Например, Бухгалтер" disabled={protectedRole || !!role?.systemCode && !copy || mutation.isPending} maxLength={80} onChange={event => setName(event.target.value)} /></label>
+        <label className="access-field"><span>Название роли</span><input value={name} placeholder="Например, Бухгалтер" disabled={protectedRole || !!role?.systemCode && !copy || mutation.isPending} maxLength={80} onChange={event => setName(event.target.value)} /></label>
         <label className="access-field"><span>Описание <small>необязательно</small></span><input value={description} placeholder="Для чего нужна эта роль" disabled={protectedRole || mutation.isPending} maxLength={500} onChange={event => setDescription(event.target.value)} /></label>
         {!existing && <label className="access-field access-template"><span>Взять за основу</span><Select value={template} disabled={mutation.isPending} onChange={event => { setTemplate(event.target.value); setPermissions(roles.data?.roles.find(value => value.id === event.target.value)?.permissions ?? []) }}><option value="">Пустая роль — настроить с нуля</option>{roles.data?.roles.filter(value => value.systemCode !== 'OWNER').map(value => <option key={value.id} value={value.id}>{value.name}</option>)}</Select><small>Копируются только права, без назначенных сотрудников.</small></label>}
       </div>
@@ -78,10 +86,26 @@ export default function RoleEditor({ org, role, onClose }: { org: string; role?:
         <nav aria-label="Модули разрешений"><span className="access-nav-caption">Модули</span>{groups.map(value => {
           const total = permissionCatalog.filter(permission => permission.group === value).length
           const count = permissionCatalog.filter(permission => permission.group === value && permissions.includes(permission.key)).length
-          return <button type="button" aria-pressed={!searchTerm && group === value} key={value} onClick={() => { setGroup(value); setSearch('') }}><AccessIcon name={accessModules[value].icon} /><span>{value}</span><small className={count ? 'has-permissions' : ''}>{count}/{total}</small></button>
+          return <button type="button" aria-pressed={!searchTerm && group === value} key={value} onClick={() => selectGroup(value)}><AccessIcon name={accessModules[value].icon} /><span>{value}</span><small className={count ? 'has-permissions' : ''}>{count}/{total}</small></button>
         })}<div className="access-nav-note"><AccessIcon name="info" /><p>Новые возможности выключены по умолчанию.</p></div></nav>
+        <label className="access-field access-module-picker">
+          <span>Модуль разрешений</span>
+          <Select
+            aria-label="Модуль разрешений"
+            value={group}
+            searchable
+            searchLabel="Поиск модуля"
+            searchPlaceholder="Название модуля"
+            onChange={event => {
+              const selected = groups.find(value => value === event.target.value)
+              if (selected) selectGroup(selected)
+            }}
+          >
+            {groups.map(value => <option value={value} key={value}>{value}</option>)}
+          </Select>
+        </label>
         <div className="access-permission-content">
-          <label className="access-search"><AccessIcon name="search" /><input type="search" aria-label="Поиск разрешений" placeholder="Поиск по разрешениям" value={search} onChange={event => setSearch(event.target.value)} /></label>
+          <label className="access-search"><AccessIcon name="search" /><input type="search" aria-label="Поиск разрешений" placeholder="Найти разрешение" value={search} onChange={event => setSearch(event.target.value)} /></label>
           {visibleGroups.map(value => <section className="access-module" key={value}>
             <div className="access-module__heading"><span className="access-tile access-tile--neutral"><AccessIcon name={accessModules[value].icon} /></span><div><h3>{value}</h3><p>{accessModules[value].description}</p></div></div>
             {(['location', 'organization'] as const).map(scope => {

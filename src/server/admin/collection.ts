@@ -1,5 +1,6 @@
 import { databasePool } from '../db.ts'
 import { startBackgroundTask } from '../background-task.ts'
+import type { MonitoredFeature } from '../../shared/monitored-features.ts'
 
 export async function recordOrganizationPresence(userId: string, sessionId: string, organizationId: string) {
   await recordOrganizationPresences([{userId,sessionId,organizationId}])
@@ -24,8 +25,10 @@ export async function recordOrganizationPresences(items:Array<{userId:string;ses
   }
 }
 const featureWrites=new Map<string,Promise<void>>()
-export async function recordFeature(organizationId: string, feature: string) {
-  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow'}).format(new Date()),key=`${organizationId}:${feature}:${day}`
+const featureDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' })
+export async function recordFeature(organizationId: string, feature: MonitoredFeature) {
+  const day = featureDay.format(new Date())
+  const key = `${organizationId}:${feature}:${day}`
   let pending=featureWrites.get(key)
   if(!pending){
     if(featureWrites.size>=10000)featureWrites.delete(featureWrites.keys().next().value!)

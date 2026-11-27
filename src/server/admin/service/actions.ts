@@ -43,7 +43,7 @@ export async function previewServiceAction(spec:ServiceAction,_actorId:string,au
   title=spec.payload.revoke?'Снять временный тариф':'Предоставить временный тариф «'+(selected?.name??'')+'»'
   consequences=['Корректировка доступа не меняет покупки, реальные списания или возвраты.','После окончания действует обычная подписка на тот момент. Данные сверх квот сохранятся, добавление новых ресурсов ограничится.']
   if(selected)consequences.push(`Квоты: ${selected.members} участников, ${selected.locations} точек, ${Math.round(selected.storageBytes/1024**2)} МБ.`,`Сейчас: ${org.resources.members} участников, ${org.resources.locations} точек, ${Math.ceil(org.resources.storageBytes/1024**2)} МБ.`)
-  details={resources:org.resources,limits:selected??null,paymentMode:'test'}
+  details={resources:org.resources,limits:selected??null,activation:org.activation}
  }else if(spec.action==='USER_SESSION_REVOKE'){
   const session=await prisma.authSession.findUnique({where:{id:spec.targetId},select:{userId:true,lastUsedAt:true,revokedAt:true,idleExpiresAt:true,absoluteExpiresAt:true}})
   allowed=!!session&&session.userId===spec.payload.userId&&!session.revokedAt&&session.lastUsedAt.toISOString()===spec.payload.lastUsedAt&&session.idleExpiresAt>new Date()&&session.absoluteExpiresAt>new Date()&&spec.targetId!==authSessionId

@@ -2,6 +2,7 @@ import { jobLabels } from '../operations/presentation.ts'
 import { AdminLink } from '../admin-link.tsx'
 import { useEffect,useState } from 'react'
 import { useAdmin,useAdminData } from '../admin-data.tsx'
+import { ReadError } from '../admin-feedback.tsx'
 import { AdminBadge,Panel,Empty,date } from '../admin-elements.tsx'
 import AdminTable from '../admin-table.tsx'
 import AdminDisclosure from '../admin-disclosure.tsx'
@@ -22,7 +23,28 @@ function BatchResult({id}:{id:string}){
  const {data,error,refresh}=useAdminData<{results:Array<Ref&{reason:string;result:string;currentStatus:string|null;attempts:number|null}>}>('/service/batches/'+id)
  return <div className="admin-service-preview" role="status"><h3>Результат обработки группы</h3>{error&&<p role="alert"><RequestErrorMessage error={error}/><button className="admin-btn" onClick={refresh}>Обновить</button></p>}{data?<ul>{data.results.map((row,index)=><li key={row.id+index}><AdminBadge tone={row.result==='OK'?'green':'amber'}>{row.result==='OK'?'Запрос применён':'Пропущено'}</AdminBadge> <AdminLink to={'/admin/operations/jobs/'+row.kind+'/'+row.id}>{row.kind==='email'?'Письмо':'Выгрузка'} · {row.id}</AdminLink><span>{row.reason}</span>{row.currentStatus&&<small>Сейчас: {row.currentStatus==='SENT'?'Доставлено':row.currentStatus==='READY'?'Готово':jobLabels[row.currentStatus as keyof typeof jobLabels]??row.currentStatus} · попыток: {row.attempts}</small>}</li>)}</ul>:!error&&<p>Получаем результат…</p>}</div>
 }
-export function QueueAge(){const {data}=useAdminData<Awaited<ReturnType<typeof queueState>>>('/service/queues');return data?<div className="admin-queue-age" aria-label="Задержка очередей">{data.queues.map(q=><div key={q.kind}><strong>{q.kind==='email'?'Письма':'Выгрузки'}</strong><span>{q.pending} ожидают · {q.delayed} задержаны</span><small>Возраст старейшей: {q.oldest_seconds===null?'нет задач':Math.max(0,Math.round(q.oldest_seconds/60))+' мин.'}</small></div>)}</div>:null}
+export function QueueAge() {
+  const { data, error, readState } = useAdminData<Awaited<ReturnType<typeof queueState>>>('/service/queues')
+  return <>
+    {error && <ReadError state={readState} />}
+    {data && <section className="admin-queue-age" aria-label="Сводка очередей">
+      {data.queues.map(queue => (
+        <div key={queue.kind}>
+          <h3>{queue.kind === 'email' ? 'Письма' : 'Выгрузки'}</h3>
+          <dl>
+            <div><dt>Ожидают</dt><dd>{queue.pending}</dd></div>
+            <div><dt>В работе</dt><dd>{queue.running}</dd></div>
+            {queue.kind === 'email' && <div><dt>Запланированы</dt><dd>{queue.scheduled}</dd></div>}
+            <div><dt>Задержаны</dt><dd>{queue.delayed}</dd></div>
+          </dl>
+          <small>{queue.oldest_seconds === null
+            ? 'Нет ожидающих задач'
+            : `Дольше всего в очереди ${Math.max(0, Math.round(queue.oldest_seconds / 60))} мин.`}</small>
+        </div>
+      ))}
+    </section>}
+  </>
+}
 export function QueueHistory({kind,id,refresh,hideRetry=false}:{kind:'email'|'report';id:string;refresh:()=>void;hideRetry?:boolean}){
  const {request}=useAdmin(),{data,error,readState,refresh:refreshHistory}=useAdminData<Awaited<ReturnType<typeof queueDetails>>>('/service/queues/'+kind+'/'+id),[eligibility,setEligibility]=useState<Preview|null>(null)
  useEffect(()=>{const controller=new AbortController();void request<Preview>('/service/queues/preview',{method:'POST',body:{jobs:[{kind,id}],command:'retry'},signal:controller.signal}).then(setEligibility).catch(()=>{});return()=>controller.abort()},[kind,id,request,data?.history.length])

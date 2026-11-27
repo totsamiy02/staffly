@@ -45,7 +45,7 @@ it('bounds a hung readiness request and rejects unrelated HTML on the API port',
   }
 })
 
-it('keeps the API available on generated Prisma changes and still reloads server code', { timeout: 20_000 }, async () => {
+it('prepares Prisma before launch and reloads, waits for repaired migrations and ignores generated code', { timeout: 25_000 }, async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url))
   const { scripts } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   // Run the actual npm command against a disposable module graph, with no DB or mail worker.
@@ -57,18 +57,39 @@ it('keeps the API available on generated Prisma changes and still reloads server
     await mkdir(join(fixture, 'src/server'), { recursive: true })
     await mkdir(join(fixture, 'scripts'), { recursive: true })
     await copyFile(join(root, 'scripts/dev-server.mjs'), join(fixture, 'scripts/dev-server.mjs'))
-    await symlink(join(root, 'node_modules'), join(fixture, 'node_modules'), 'dir')
+    await mkdir(join(fixture, 'node_modules/prisma/build'), { recursive: true })
+    await symlink(join(root, 'node_modules/tsx'), join(fixture, 'node_modules/tsx'), 'dir')
     await mkdir(join(fixture, 'src/generated/prisma'), { recursive: true })
+    await mkdir(join(fixture, 'prisma/migrations/example'), { recursive: true })
+    const schema = join(fixture, 'prisma/schema.prisma')
+    const migration = join(fixture, 'prisma/migrations/example/migration.sql')
     await writeFile(join(fixture, 'package.json'), '{"type":"module"}')
-    await writeFile(join(fixture, 'src/server/.env'), 'PORT=0\nHTTP_SHUTDOWN_TIMEOUT_MS=6500\n')
+    await writeFile(join(fixture, 'src/server/.env'), 'DATABASE_URL=postgresql://localhost/fixture\nPORT=0\nHTTP_SHUTDOWN_TIMEOUT_MS=6500\n')
+    await writeFile(schema, 'before')
+    await writeFile(migration, 'initial')
+    await writeFile(join(fixture, 'node_modules/prisma/build/index.js'), `
+      import { readFileSync, writeFileSync } from 'node:fs'
+      if (process.argv[2] === 'migrate') {
+        const migration = readFileSync('prisma/migrations/example/migration.sql', 'utf8')
+        if (migration === 'blocked') process.exit(1)
+        writeFileSync('prepared-database', migration)
+        console.log('MIGRATED')
+      } else {
+        const schema = readFileSync('prisma/schema.prisma', 'utf8')
+        writeFileSync('src/generated/prisma/enums.ts', 'export const marker = ' + JSON.stringify(schema))
+        console.log('GENERATED')
+      }
+    `)
     await writeFile(join(fixture, 'src/generated/prisma/enums.ts'), "export const marker = 'before'\n")
     await writeFile(join(fixture, 'src/generated/prisma/client.ts'), "import { marker } from './enums.ts'; export const client = marker\n")
     await writeFile(join(fixture, 'src/server/service.ts'), "export const service = 'before'\n")
     await writeFile(join(fixture, 'src/server/index.ts'), `
+      import { readFileSync } from 'node:fs'
       import { createServer } from 'node:http'
       import { client } from '../generated/prisma/client.ts'
       import { service } from './service.ts'
-      const server = createServer((_request, response) => response.end(JSON.stringify({ pid: process.pid, service, client, shutdownTimeout: process.env.HTTP_SHUTDOWN_TIMEOUT_MS })))
+      const database = readFileSync('prepared-database', 'utf8')
+      const server = createServer((_request, response) => response.end(JSON.stringify({ pid: process.pid, service, client, database, shutdownTimeout: process.env.HTTP_SHUTDOWN_TIMEOUT_MS })))
       server.listen(0, '127.0.0.1', () => console.log('READY ' + JSON.stringify({ pid: process.pid, port: server.address().port, service })))
       process.once('SIGTERM', () => server.close())
       process.once('SIGINT', () => server.close())
@@ -89,6 +110,7 @@ it('keeps the API available on generated Prisma changes and still reloads server
       return starts.at(-1)!
     }
     const first = await waitForStart(1)
+    assert.match(log, /MIGRATED\s+GENERATED\s+READY /)
     for (const [name, content] of [
       ['client.ts', "import { marker } from './enums.ts'; export const client = 'updated-' + marker\n"],
       ['enums.ts', "export const marker = 'after'\n"],
@@ -110,7 +132,27 @@ it('keeps the API available on generated Prisma changes and still reloads server
     assert.equal(starts.length, 2, `One burst must produce one restart: ${log}`)
     assert.notEqual(next.pid, first.pid)
     const response = await fetch(`http://127.0.0.1:${next.port}`, { signal: AbortSignal.timeout(1000) })
-    const body=await response.json();assert.equal(body.service, 'after');assert.equal(body.shutdownTimeout,'6500')
+    const body = await response.json()
+    assert.equal(body.service, 'after')
+    assert.equal(body.client, 'updated-after')
+    assert.equal(body.shutdownTimeout, '6500')
+    assert.equal((log.match(/^MIGRATED$/gm) ?? []).length, 2)
+    assert.equal((log.match(/^GENERATED$/gm) ?? []).length, 1)
+
+    await writeFile(migration, 'blocked')
+    const deadline = Date.now() + 7000
+    while (!log.includes('API ожидает успешной подготовки базы') && Date.now() < deadline) await delay(25)
+    assert.match(log, /prisma migrate deploy завершилась с ошибкой/)
+    assert.equal(starts.length, 2)
+    await assert.rejects(fetch(`http://127.0.0.1:${next.port}`, { signal: AbortSignal.timeout(1000) }))
+
+    await writeFile(migration, 'repaired')
+    await writeFile(schema, 'new-schema')
+    const repaired = await waitForStart(3)
+    const ready = await fetch(`http://127.0.0.1:${repaired.port}`, { signal: AbortSignal.timeout(1000) })
+    const state = await ready.json()
+    assert.equal(state.database, 'repaired')
+    assert.equal(state.client, 'updated-new-schema')
   } finally {
     if (child?.pid) {
       const signal = (value: NodeJS.Signals) => { try { process.kill(-child!.pid!, value) } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error } }

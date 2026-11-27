@@ -3,6 +3,7 @@ import { describe, it, after } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import { prisma } from '../../src/server/db.ts';
+import { businessActionMetrics } from '../../src/server/admin/business-actions.ts';
 import { createBusinessOrganization } from '../support/business-organization.ts';
 import { locationContext } from '../../src/server/organizations/location-context.ts';
 import { timesheetMutationContext } from '../../src/server/schedule/timesheets/mutation-context.ts';
@@ -305,6 +306,7 @@ describe('monthly timesheet reconciliation and direct closure', () => {
     const results = await Promise.allSettled([f.act('CLOSE', undefined, revision), f.act('CLOSE', undefined, revision)]);
     assert.equal(results.filter(item => item.status === 'fulfilled').length, 1);
     assert.equal(await prisma.timesheetVersion.count({ where: { periodId: (await f.read()).period!.id } }), 1);
+    assert.equal((await businessActionMetrics(0, f.org.id)).find(metric => metric.action === 'timesheet-close')?.total, 1);
   });
   it('lets an accountant fix and reopen directly with existing export rights, without a reviewer or fact-edit permission', async () => {
     const f = await fixture();

@@ -1,13 +1,15 @@
 import { maintainAttention } from '../attention/reminders.ts'
 import { prisma } from '../db.ts'
-import { startBackgroundTask } from '../background-task.ts'
+import { retryExpiredTransaction, startBackgroundTask } from '../background-task.ts'
 import { enqueueEmail, processEmailDeliveries } from './email-outbox.ts'
 import { emailDeliveryPaused } from './delivery-control.ts'
 
 export async function scheduleEmailReminders(now = new Date()) {
   const soon = new Date(+now + 86400_000)
   const organizations = await prisma.organization.findMany({where:{deletedAt:null,OR:[{serviceState:'ACTIVE'},{serviceUntil:{lte:now}}]},select:{id:true}})
-  for (const org of organizations) await maintainAttention(org.id, now, () => true, 'documents')
+  for (const org of organizations) {
+    await retryExpiredTransaction('Email reminders', () => maintainAttention(org.id, now, () => true, 'documents'))
+  }
   const draftIds = await prisma.$queryRaw<Array<{draftId:string;memberId:string}>>`
     WITH eligible AS (
       SELECT r.draft_id AS "draftId",r.member_id AS "memberId",row_number() OVER(PARTITION BY r.organization_id ORDER BY r.draft_id,r.member_id) AS turn

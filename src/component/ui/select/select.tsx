@@ -1,10 +1,19 @@
 import { createPortal } from 'react-dom'
 import { Children, isValidElement, useEffect, useLayoutEffect, useId, useRef, useState, useCallback, type SelectHTMLAttributes, type ReactNode, type ChangeEvent, type KeyboardEvent, type CSSProperties } from 'react'
 
-type Props = SelectHTMLAttributes<HTMLSelectElement> & { searchable?: boolean; onOpenPerson?: (value: string) => void; canOpenPerson?: (value: string) => boolean }
+type Props = SelectHTMLAttributes<HTMLSelectElement> & {
+  searchable?: boolean
+  searchLabel?: string
+  searchPlaceholder?: string
+  onOpenPerson?: (value: string) => void
+  canOpenPerson?: (value: string) => boolean
+}
 type Option = { value: string; label: ReactNode; disabled: boolean; search: string }
 
-export default function Select({ children, value, onChange, disabled, required, id, searchable = false, onOpenPerson, canOpenPerson, ...props }: Props) {
+export default function Select({
+  children, value, onChange, disabled, required, id, searchable = false,
+  searchLabel = 'Поиск сотрудника', searchPlaceholder = 'ФИО или почта', onOpenPerson, canOpenPerson, ...props
+}: Props) {
   const listId = useId()
   const host = useRef<HTMLDivElement>(null)
   const popup = useRef<HTMLDivElement>(null)
@@ -48,6 +57,10 @@ export default function Select({ children, value, onChange, disabled, required, 
     function position() {
       const rect = trigger.current?.getBoundingClientRect()
       if (!rect) return
+      if (!rect.width || !rect.height) {
+        setOpenState(false)
+        return
+      }
       const gap = 6, inset = 12, below = window.innerHeight - rect.bottom - inset - gap, above = rect.top - inset - gap
       const upward = below < 240 && above > below
       const height = Math.max(80, Math.min(320, upward ? above : below))
@@ -59,7 +72,7 @@ export default function Select({ children, value, onChange, disabled, required, 
     function scroll(event: Event) { if (!popup.current?.contains(event.target as Node)) position() }
     window.addEventListener('scroll', scroll, true)
     return () => { window.removeEventListener('resize', position); window.removeEventListener('scroll', scroll, true) }
-  }, [open])
+  }, [open, setOpenState])
   useLayoutEffect(() => {
     const list = popup.current, option = list?.querySelector<HTMLElement>(`[data-index="${active}"]`)
     if (!open || !list || !option) return
@@ -110,7 +123,7 @@ export default function Select({ children, value, onChange, disabled, required, 
     </button>
     {canOpen(String(value ?? '')) && <button type="button" className="staffly-select__profile" onClick={event => { event.preventDefault(); event.stopPropagation(); openPerson(String(value)) }}>Профиль сотрудника</button>}
     {open && createPortal(<div ref={popup} style={popupStyle} className="staffly-select__options staffly-select__options--floating">
-      {searchable && <input type="search" role="combobox" aria-label="Поиск сотрудника" aria-expanded="true" aria-controls={listId} aria-activedescendant={available.some(option => option.index === active) ? `${listId}-${active}` : undefined} placeholder="ФИО или почта" value={search} onChange={event => { setSearch(event.target.value); const terms = event.target.value.trim().toLocaleLowerCase().split(/\s+/); setActive(options.findIndex(option => !option.disabled && terms.every(term => option.search.toLocaleLowerCase().includes(term)))) }} onKeyDown={event => navigate(event, true)} />}
+      {searchable && <input type="search" role="combobox" aria-label={searchLabel} aria-expanded="true" aria-controls={listId} aria-activedescendant={available.some(option => option.index === active) ? `${listId}-${active}` : undefined} placeholder={searchPlaceholder} value={search} onChange={event => { setSearch(event.target.value); const terms = event.target.value.trim().toLocaleLowerCase().split(/\s+/); setActive(options.findIndex(option => !option.disabled && terms.every(term => option.search.toLocaleLowerCase().includes(term)))) }} onKeyDown={event => navigate(event, true)} />}
       <div id={listId} role="listbox" aria-label={accessibleLabel}>
         {!matches.length && <p className="staffly-select__empty">Ничего не найдено</p>}
         {matches.map(({ index, ...option }) => <div role="option" id={`${listId}-${index}`} data-index={index} key={`${option.value}-${index}`} aria-selected={index === selected} aria-disabled={option.disabled} className={index === active ? 'is-active' : ''} onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={event => { if ((event.target as HTMLElement).closest('.media-avatar') && canOpen(option.value)) { event.stopPropagation(); openPerson(option.value) } else choose(index) }}>{option.label}{index === selected && <span aria-hidden="true">✓</span>}</div>)}

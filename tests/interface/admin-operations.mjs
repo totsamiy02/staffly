@@ -5,6 +5,10 @@ export async function checkOperations({page,nav,check,expect,org,user,pin,contex
   const shot=async name=>{await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));const file=`operations-${tag}-${name}.png`;await page.screenshot({path:path.join(output,file),fullPage:true});result.screenshots.push(file)}
   await check('operations service shows real process and task snapshots without private configuration',async()=>{
     await nav('Состояние сервиса');await expect(page.getByRole('heading',{name:'Состояние сервиса',exact:true})).toBeVisible();await expect(page.locator('.admin-ops-banner')).toContainText('Есть сигналы для проверки')
+    const failures = page.locator('.admin-panel').filter({ has: page.getByRole('heading', { name: 'Сбои API за 24 часа', exact: true }) })
+    await expect(failures).toContainText('Неполная история')
+    await expect(failures).toContainText(/Учтено [1-9]\d* сбо/)
+    await expect(failures.getByRole('img', { name: 'График: Ответы 5xx' })).toBeVisible()
     await page.locator('.admin-ops-node>.admin-disclosure-trigger').first().click();await expect(page.locator('.admin-ops-node.is-open')).toContainText('Подготовка отчётов');await expect(page.locator('.admin-ops-node.is-open')).toContainText('Средний ответ')
     await noOverflow();assert(!(await page.locator('.admin-main').innerText()).includes('private-operations-ui-marker'));await shot('service')
   })

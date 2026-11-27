@@ -3,7 +3,7 @@ import { syncSubscriptionNotices } from './notifications.ts'
 import { syncSubscriptionStorageLimit } from './storage-limit.ts'
 import { ApiError } from '../api-error.ts'
 import { getMembership } from '../organizations/access/permissions.ts'
-import { effectiveSubscription, nextMonth, plans, PLAN_VERSION, TRIAL_DAYS, type PlanId, type PaidPlanId } from '../../app/subscriptions/plans.ts'
+import { effectiveSubscription, nextMonth, plans, PLAN_VERSION, subscriptionActivation, TRIAL_DAYS, type PlanId, type PaidPlanId } from '../../app/subscriptions/plans.ts'
 import type { Prisma } from '../../generated/prisma/client.ts'
 type DB = Prisma.TransactionClient
 async function lockedOwner(db: DB, userId: string, organizationId: string) {
@@ -33,7 +33,7 @@ export async function subscriptionDetails(userId: string, organizationId: string
   const actor = await getMembership(userId, organizationId)
   const [record, current] = await Promise.all([prisma.organizationSubscription.findUniqueOrThrow({ where: { organizationId } }), usage(prisma, organizationId)])
   const purchases = actor.owner ? await prisma.subscriptionPurchase.findMany({ where: { organizationId, status: 'SUCCEEDED' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 30, select: { id: true, plan: true, amountMinor: true, activatedAt: true, periodStart: true, periodEnd: true, kind: true } }) : []
-  return { subscription: effectiveSubscription(record), usage: current, purchases, canManage: actor.owner, organization: { id: organizationId, name: actor.organization.name }, revision: record.revision, mode: 'self-service' as const, selfService: true as const, paymentRequired: false as const }
+  return { subscription: effectiveSubscription(record), usage: current, purchases, canManage: actor.owner, organization: { id: organizationId, name: actor.organization.name }, revision: record.revision, ...subscriptionActivation }
 }
 export async function startBusinessTrial(userId: string, organizationId: string) {
   return prisma.$transaction(async db => {

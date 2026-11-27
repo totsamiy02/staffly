@@ -29,6 +29,7 @@ export default function ServiceStatusPage() {
   if (!data) return <ConsoleLayout><PageHead title={details ? 'Детальные проверки' : 'Состояние сервиса'}/><Loading error={error} retry={refresh}/></ConsoleLayout>
   const live = data.nodes.filter(node => node.state !== 'offline' && node.state !== 'stopped' && node.snapshot)
   const rss = live.reduce((total, node) => total + (node.snapshot?.rss ?? 0), 0)
+  const apiErrors = data.totals.errors
   return <ConsoleLayout className={details ? 'admin-console--checks' : 'admin-console--status'} section="Операции / Состояние сервиса">
     {details && <div className="admin-breadcrumb"><Link className="admin-back" to="/admin/operations/service">← К состоянию сервиса</Link></div>}
     <PageHead title={details ? 'Детальные проверки' : 'Состояние сервиса'} subtitle={details ? 'Подробные результаты компонентов и текущий снимок процессов' : 'Доступность компонентов, нагрузка и работа фоновых процессов'} actions={details ? <button type="button" className="admin-btn" disabled={busy} onClick={refresh}><AdminIcon name="refresh"/>{busy ? 'Проверяем…' : 'Повторить проверку'}</button> : <Link className="admin-btn" to="/admin/operations/maintenance">Обслуживание сервиса</Link>}/>
@@ -46,8 +47,16 @@ export default function ServiceStatusPage() {
     </>}
     <div className="admin-console-split">
       <Panel title="Сервисы и подключения" subtitle="Фактические результаты и конфигурация компонентов" action={!details && <Link className="admin-text-link" to="/admin/operations/service?view=checks">Детальные проверки →</Link>}><ServiceConnections data={data}/></Panel>
-      <Panel title="Сбои API за 24 часа" subtitle="По сохранённым замерам сервиса" action={<AdminBadge tone={data.totals.errors ? 'amber' : 'green'}>{count(data.totals.errors)} {word(data.totals.errors, 'сбой', 'сбоя', 'сбоев')}</AdminBadge>}>
-        {data.history.length ? <LineChart data={data.history} range={data.historyRange} series={[{ key: 'errors', label: 'Сбои API' }]}/> : <Empty>За этот период зарегистрированных сбоев API нет.</Empty>}
+      <Panel title="Сбои API за 24 часа" subtitle={`Ответы 5xx по репликам · до ${date(data.historyRange.to, true)} МСК`} action={
+        <AdminBadge tone={apiErrors === null ? 'gray' : data.historyIncomplete || apiErrors > 0 ? 'amber' : 'green'}>
+          {apiErrors === null ? 'Нет замеров' : `${data.historyIncomplete ? 'Учтено ' : ''}${count(apiErrors)} ${word(apiErrors, 'сбой', 'сбоя', 'сбоев')}`}
+        </AdminBadge>
+      }>
+        {apiErrors === null ? <Empty>За этот период ещё нет замеров ответов API.</Empty> : <>
+          <LineChart data={data.history} range={data.historyRange} series={[{ key: 'errors', label: 'Ответы 5xx' }]} />
+          {data.historyIncomplete && <p className="admin-note">Итог учитывает полученные замеры. За часть интервалов замеры отсутствуют или поступили не от всех реплик.</p>}
+        </>}
+        {data.historyStartedAt && <p className="admin-note">Сбор замеров с <time dateTime={data.historyStartedAt}>{date(data.historyStartedAt, true)}</time> МСК.</p>}
       </Panel>
     </div>
     {details && <Panel title="Результаты текущей проверки" subtitle={`Снимок ${date(data.at, true)} · МСК`}><AdminTable primary={[0, 1]}><table><thead><tr><th>Компонент</th><th>Результат</th><th>Подробности</th></tr></thead><tbody>{data.connections.map(connection => <tr key={connection.key}><td>{connection.title}</td><td><AdminBadge tone={connection.state === 'working' ? 'green' : connection.state === 'attention' ? 'amber' : 'gray'}>{connection.label}</AdminBadge></td><td>{connection.note}</td></tr>)}</tbody></table></AdminTable></Panel>}

@@ -5,6 +5,7 @@ export type PlanFeature = 'reports' | 'customRoles' | 'planning' | 'timesheets' 
 export const PLAN_VERSION = '2026-10-v1'
 export const GRACE_DAYS = 7
 export const TRIAL_DAYS = 14
+export const subscriptionActivation = { mode: 'self-service', selfService: true, paymentRequired: false } as const
 const MB = 1024 ** 2
 export const plans = {
   FREE: { id: 'FREE', name: 'Бесплатный', description: 'Для небольшой команды', priceMinor: 0, members: 5, locations: 1, storageBytes: 250 * MB, storageLabel: '250 МБ', features: [] as PlanFeature[] },

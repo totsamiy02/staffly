@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { setImmediate as turn } from 'node:timers/promises'
-import { startBackgroundTask, backgroundTasksHealthy } from '../../src/server/background-task.ts'
+import { startBackgroundTask, backgroundTasksHealthy, retryExpiredTransaction } from '../../src/server/background-task.ts'
+
+const expiredTransaction = () => Object.assign(
+  new Error('A query cannot be executed on an expired transaction.'),
+  { code: 'P2028' },
+)
 
 it('keeps a long progressing queue healthy while detecting a stalled task', async t => {
   let clock = Date.now(), checkpoint!: () => boolean, finish!: () => void
@@ -56,7 +61,7 @@ it('retries an expired maintenance transaction once in a fresh run and recovers'
   const warning = t.mock.method(console, 'warn', () => {})
   const error = t.mock.method(console, 'error', () => {})
   let attempts = 0
-  const stop = startBackgroundTask({ name: 'test', intervalMs: 60_000, retryExpiredTransaction: true, run: async () => { if (++attempts === 1) throw Object.assign(new Error('expired'), { code: 'P2028' }) } })
+  const stop = startBackgroundTask({ name: 'test', intervalMs: 60_000, retryExpiredTransaction: true, run: async () => { if (++attempts === 1) throw expiredTransaction() } })
   await turn(); await stop()
   assert.equal(attempts, 2); assert.equal(warning.mock.callCount(), 1); assert.equal(error.mock.callCount(), 0)
 })
@@ -65,12 +70,28 @@ it('reports a failed recovery and never retries an expired transaction indefinit
   t.mock.method(console, 'warn', () => {})
   const error = t.mock.method(console, 'error', () => {})
   let attempts = 0
-  const failure = Object.assign(new Error('expired'), { code: 'P2028' })
+  const failure = expiredTransaction()
   const stop = startBackgroundTask({ name: 'test', intervalMs: 60_000, retryExpiredTransaction: true, run: async () => { attempts++; throw failure } })
   await turn(); await stop()
   assert.equal(attempts, 2); assert.equal(error.mock.callCount(), 1)
   assert.deepEqual(error.mock.calls[0].arguments[1], { name: 'Error', code: 'P2028' })
   assert.doesNotMatch(JSON.stringify(error.mock.calls[0].arguments), /expired/)
+})
+
+it('returns the recovered result and keeps other transaction states outside the retry', async t => {
+  const warning = t.mock.method(console, 'warn', () => {})
+  const startTimeout = Object.assign(new Error('Unable to start a transaction in the given time.'), { code: 'P2028' })
+  let attempts = 0
+  const result = await retryExpiredTransaction('claim', async () => {
+    if (++attempts === 1) throw startTimeout
+    return 'claimed'
+  })
+  assert.equal(result, 'claimed')
+  assert.equal(warning.mock.callCount(), 1)
+  const closed = Object.assign(new Error('Transaction is already closed: Could not perform operation.'), { code: 'P2028' })
+  await assert.rejects(retryExpiredTransaction('claim', async () => { attempts++; throw closed }), error => error === closed)
+  assert.equal(attempts, 3)
+  assert.equal(warning.mock.callCount(), 1)
 })
 
 it('does not retry unrelated failures or begin work after an immediate stop', async t => {

@@ -2,6 +2,7 @@
 import { Pool,type PoolClient } from 'pg'
 import { spawn } from 'node:child_process'
 import { createHash,randomUUID } from 'node:crypto'
+import { once } from 'node:events'
 import { createReadStream } from 'node:fs'
 import { mkdir,lstat,readFile,realpath,chmod } from 'node:fs/promises'
 import path from 'node:path'
@@ -13,6 +14,7 @@ type Options={managementUrl:string;backupUrl:string;directory:string;pgBin?:stri
 class BackupFailure extends Error{readonly code:string;constructor(code:string){super(code);this.code=code}}
 const failure=(code:string):never=>{throw new BackupFailure(code)}
 const DAY=86400000
+const BACKUP_QUEUE_WAIT_MS = 5_000
 async function digest(file:string){const hash=createHash('sha256');for await(const chunk of createReadStream(file))hash.update(chunk);return hash.digest('hex')}
 async function inspect(file:string,pgBin:string,signal?:AbortSignal){
  const stat=await lstat(file).catch(()=>failure('BACKUP_MISSING'))
@@ -23,6 +25,46 @@ async function inspect(file:string,pgBin:string,signal?:AbortSignal){
  return{size:stat.size,sha256:await digest(file)}
 }
 async function transaction<T>(db:PoolClient,work:()=>Promise<T>){await db.query('BEGIN');try{const result=await work();await db.query('COMMIT');return result}catch(error){await db.query('ROLLBACK');throw error}}
+
+async function claimBackupJob(db: PoolClient) {
+ const { rows: [job] } = await db.query<Record<string, unknown>>(`
+  UPDATE staffly_admin.backup_jobs
+  SET status = 'RUNNING', attempts = attempts + 1, started_at = COALESCE(started_at, now()),
+      lease_token = gen_random_uuid(), lease_until = now() + interval '45 seconds'
+  WHERE id = (
+   SELECT id FROM staffly_admin.backup_jobs
+   WHERE status = 'PENDING' AND expires_at > now() AND attempts < 3
+   ORDER BY created_at, id
+   FOR UPDATE SKIP LOCKED
+   LIMIT 1
+  )
+  RETURNING *
+ `)
+ return job
+}
+
+async function claimWhenQueued(db: PoolClient, signal: AbortSignal) {
+ // Subscribe before checking the queue so a commit during the claim cannot be missed.
+ await db.query('LISTEN staffly_backup_queue')
+ const cancelWait = new AbortController()
+ const waitSignal = AbortSignal.any([signal, cancelWait.signal, AbortSignal.timeout(BACKUP_QUEUE_WAIT_MS)])
+ const wakeup = once(db, 'notification', { signal: waitSignal }).then(
+  () => null,
+  (error: unknown) => waitSignal.aborted ? null : { error },
+ )
+ try {
+  if (signal.aborted) return
+  const job = await claimBackupJob(db)
+  if (job) return job
+  const notificationFailure = await wakeup
+  if (notificationFailure) throw notificationFailure.error
+  // The table is authoritative even if the connection missed the notification.
+  if (!signal.aborted) return await claimBackupJob(db)
+ } finally {
+  cancelWait.abort()
+ }
+}
+
 export async function runBackupMaintenance(options:Options){
  const pool=new Pool({connectionString:options.managementUrl,max:1,connectionTimeoutMillis:10000,statement_timeout:15000}),db=await pool.connect()
  let locked=false,job:Record<string,unknown>|undefined,timer:ReturnType<typeof setInterval>|undefined,stage='CLAIM'
@@ -34,7 +76,7 @@ export async function runBackupMaintenance(options:Options){
   await db.query('UPDATE staffly_admin.management_state SET maintenance_heartbeat=now(),maintenance_stopped_at=NULL WHERE id=1')
   // Recover a crashed lease. The session advisory lock ensures no live operator is replaced.
   await db.query("UPDATE staffly_admin.backup_jobs SET status='PENDING',lease_token=NULL,lease_until=NULL WHERE status='RUNNING' AND expires_at>now() AND attempts<3")
-  job=(await db.query("UPDATE staffly_admin.backup_jobs SET status='RUNNING',attempts=attempts+1,started_at=COALESCE(started_at,now()),lease_token=gen_random_uuid(),lease_until=now()+interval '45 seconds' WHERE id=(SELECT id FROM staffly_admin.backup_jobs WHERE status='PENDING' AND expires_at>now() AND attempts<3 ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *")).rows[0]
+  job=await claimWhenQueued(db,controller.signal)
   if(!job)return{status:'idle'}
   const current=job
   let heartbeatPending=false

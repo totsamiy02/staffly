@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Prisma } from '../../generated/prisma/client.ts';
 import { definitionOf } from '../../shared/request-workflow.ts';
 import { ApiError } from '../api-error.ts';
+import { recordBusinessAction } from '../admin/business-actions.ts';
 import { prisma } from '../db.ts';
 import { requestReadSql } from '../access/request-policy.ts';
 import { getMembership } from '../organizations/access/permissions.ts';
@@ -111,6 +112,7 @@ export async function transferReview(userId: string, organizationId: string, req
           AND n.type::text IN ('REQUEST_CREATED','REQUEST_REMINDER','REQUEST_BLOCKED'))`;
     await db.requestRead.deleteMany({ where: { requestId } });
     await notifyStage(db, next, [{ id: target.id, userId: target.userId }]);
+    await recordBusinessAction(db, organizationId, 'review-transfer');
     return next;
   });
 }

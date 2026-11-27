@@ -3,27 +3,47 @@ import { databasePool } from '../../db.ts'
 import { backgroundTaskSnapshot, startBackgroundTask } from '../../background-task.ts'
 import { safeError } from '../../security/safe-error.ts'
 import { nativeTransaction } from '../database.ts'
+import { API_FAILURE_RETENTION_DAYS, persistApiFailureMinutes, type ApiFailureRecorder } from './api-failure-history.ts'
 
 export { runtimeNodeId,captureRequestFailure } from '../../support/diagnostics.ts'
 import { runtimeNodeId,takeDiagnostics,restoreDiagnostics,diagnosticsDropped,diagnosticsPending,setDiagnosticsWakeup,type Incident } from '../../support/diagnostics.ts'
 const startedAt=new Date()
 let lastCleanup=0
-export type RuntimeOptions={role:'api'|'worker';ready:()=>boolean;http?:()=>{requests:number;errors:number;active:number;meanMs:number};nodeId?:string}
+export type RuntimeOptions = {
+  role: 'api' | 'worker'
+  ready: () => boolean
+  http?: () => { requests: number; errors: number; active: number; meanMs: number }
+  nodeId?: string
+  apiFailures?: ApiFailureRecorder
+}
 export function runtimeConfiguration(role:RuntimeOptions['role']){
   return{backgroundWorkers:role==='worker'||process.env.RUN_BACKGROUND_WORKERS!=='false',emailConfigured:Boolean(process.env.SMTP_USER&&process.env.SMTP_APP_PASSWORD),emailPaused:process.env.EMAIL_DELIVERY_PAUSED==='true',storage:process.env.STORAGE_DRIVER==='s3'?'s3':'local',fileProcessing:process.env.FILE_PROCESSOR_SOCKET?'service':role==='api'&&process.env.NODE_ENV==='production'?'unconfigured':'process'}
 }
 export async function publishOperationsSnapshot(options:RuntimeOptions,stopped=false){
   const memory=process.memoryUsage(),batch=takeDiagnostics(stopped?200:50),now=new Date(),cleanup=Date.now()-lastCleanup>=3600_000
+  const nodeId = options.nodeId ?? runtimeNodeId
+  const failures = options.apiFailures?.capture(now)
   const snapshot={rss:memory.rss,heapUsed:memory.heapUsed,heapTotal:memory.heapTotal,uptime:Math.floor(process.uptime()),pool:{total:databasePool.totalCount,idle:databasePool.idleCount,waiting:databasePool.waitingCount},http:options.http?.()??null,tasks:backgroundTaskSnapshot(),droppedErrors:diagnosticsDropped(),
     config:runtimeConfiguration(options.role)}
   try{
     await nativeTransaction(databasePool,async db=>{
-    await db.query("SET LOCAL statement_timeout='2000ms'")
-    await db.query(`INSERT INTO platform_runtime_nodes(id,role,started_at,heartbeat_at,stopped_at,ready,snapshot) VALUES($1,$2,$3,$4,$5,$6,$7)
-      ON CONFLICT(id) DO UPDATE SET heartbeat_at=EXCLUDED.heartbeat_at,stopped_at=EXCLUDED.stopped_at,ready=EXCLUDED.ready,snapshot=EXCLUDED.snapshot`,[options.nodeId??runtimeNodeId,options.role,startedAt,now,stopped?now:null,!stopped&&options.ready(),JSON.stringify(snapshot)])
-    await writeDiagnostics(db,batch)
-    if(cleanup)await db.query('SELECT public.platform_cleanup_diagnostics()')
-    });if(cleanup)lastCleanup=Date.now()
+      await db.query("SET LOCAL statement_timeout='2000ms'")
+      await db.query(`INSERT INTO platform_runtime_nodes(id,role,started_at,heartbeat_at,stopped_at,ready,snapshot) VALUES($1,$2,$3,$4,$5,$6,$7)
+        ON CONFLICT(id) DO UPDATE SET heartbeat_at=EXCLUDED.heartbeat_at,stopped_at=EXCLUDED.stopped_at,ready=EXCLUDED.ready,snapshot=EXCLUDED.snapshot`,[nodeId,options.role,options.apiFailures?.startedAt??startedAt,now,stopped?now:null,!stopped&&options.ready(),JSON.stringify(snapshot)])
+      if (failures) await persistApiFailureMinutes(db, nodeId, failures.minutes)
+    })
+    failures?.acknowledge()
+    if (batch.length || cleanup) {
+      await nativeTransaction(databasePool, async db => {
+        await db.query("SET LOCAL statement_timeout='2000ms'")
+        await writeDiagnostics(db, batch)
+        if (cleanup) {
+          await db.query('SELECT public.platform_cleanup_diagnostics()')
+          await db.query("DELETE FROM public.platform_api_failure_minutes WHERE bucket < now() - $1::int * interval '1 day'", [API_FAILURE_RETENTION_DAYS])
+        }
+      })
+      if (cleanup) lastCleanup = Date.now()
+    }
   }catch(error){restoreDiagnostics(batch);throw error}
 }
 async function writeDiagnostics(db:PoolClient,batch:Incident[]){

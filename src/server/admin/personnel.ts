@@ -6,7 +6,7 @@ import type { Prisma } from '../../generated/prisma/client.ts'
 
 const include = {
   organization: { select: { id: true, name: true, logoFileId: true } },
-  user: { select: { id: true, email: true, firstName: true, lastName: true } },
+  user: { select: { firstName: true, lastName: true } },
   teamMemberships: { include: { team: { select: { name: true } } } },
   positions: { where: { position: { isActive: true } }, include: { position: { select: { name: true } } } },
   locationMemberships: { include: { location: { select: { name: true } } } },
@@ -19,8 +19,7 @@ export function adminPersonnelDto(member: Prisma.OrganizationMemberGetPayload<{ 
     id: member.id,
     organizationId: member.organizationId,
     userId: member.userId,
-    accountName: [member.user.lastName, member.user.firstName].filter(Boolean).join(' ')
-      || member.user.email.split('@')[0] || 'Пользователь',
+    accountName: [member.user.lastName, member.user.firstName].filter(Boolean).join(' ') || 'Пользователь',
     organizationName: member.organization.name,
     leftAt: member.leftAt,
     role: member.role,

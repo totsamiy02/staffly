@@ -30,6 +30,48 @@ export function serviceLifecycleScenarios({account,db,codes,password,organizatio
   assert.equal((await target.request('/api/auth/me')).status,401);assert.equal((await admin.request('/api/auth/me')).status,200)
   assert.equal((await json(admin,root+'/service/accounts/'+target.userId)).total,0)
  })
+ it('summarizes waiting, scheduled and running jobs and detects interrupted exports', async () => {
+  const admin = await account()
+  await admin.ready()
+  const organization = await org(admin)
+  const queues = async () => (await json(admin, root + '/service/queues')).queues as Array<{
+   kind: string; pending: number; running: number; scheduled: number; delayed: number; oldest_seconds: number | null
+  }>
+  const before = await queues()
+  const now = Date.now()
+  const past = new Date(now - 10 * 60_000)
+  const future = new Date(now + 10 * 60_000)
+  const email = { userId: admin.userId, sourceKind: 'DOCUMENT' as const, status: 'PENDING' as const }
+  const report = { organizationId: organization.id, userId: admin.userId, input: {}, inputHash: 'a'.repeat(64), expiresAt: future }
+  const ids = Array.from({ length: 7 }, () => randomUUID())
+  try {
+   await prisma.emailDelivery.createMany({ data: [
+    { ...email, sourceKey: ids[0], availableAt: past },
+    { ...email, sourceKey: ids[1], availableAt: future, createdAt: past },
+    { ...email, sourceKey: ids[2], availableAt: past, lockedUntil: future },
+   ] })
+   await prisma.reportExport.createMany({ data: [
+    { ...report, id: ids[3], status: 'PENDING', createdAt: past },
+    { ...report, id: ids[4], status: 'RUNNING', leaseUntil: future },
+    { ...report, id: ids[5], status: 'RUNNING', leaseUntil: past },
+    { ...report, id: ids[6], status: 'RUNNING', leaseUntil: past, expiresAt: past },
+   ] })
+   const after = await queues()
+   for (const [kind, expected] of [['email', [1, 1, 1, 1]], ['report', [1, 1, 0, 2]]] as const) {
+    const previous = before.find(row => row.kind === kind)!
+    const current = after.find(row => row.kind === kind)!
+    assert.deepEqual(
+     [current.pending - previous.pending, current.running - previous.running, current.scheduled - previous.scheduled, current.delayed - previous.delayed],
+     expected,
+     kind,
+    )
+    assert.ok(current.oldest_seconds !== null && current.oldest_seconds >= 599, kind)
+   }
+  } finally {
+   await prisma.emailDelivery.deleteMany({ where: { sourceKey: { in: ids.slice(0, 3) } } })
+   await prisma.reportExport.deleteMany({ where: { id: { in: ids.slice(3) } } })
+  }
+ })
  it('rejects a session from another account and a stale session preview',async()=>{
   const admin=await account(),target=await account(false);await admin.ready();const state=await json(admin,root+'/service/accounts/'+target.userId),session=state.sessions[0]
   await json(admin,root+'/management/actions',{password,spec:{action:'USER_SESSION_REVOKE',targetId:session.id,payload:{reason:'Wrong account must not revoke',userId:admin.userId,lastUsedAt:session.lastUsedAt}}},409)
@@ -45,6 +87,7 @@ export function serviceLifecycleScenarios({account,db,codes,password,organizatio
  })
  it('previews suspension consequences, enforces tenant writes and resumes without changing subscription dates',async()=>{
   const admin=await account();await admin.ready();const organization=await org(admin),initial=await json(admin,root+'/service/organizations/'+organization.id),before=await prisma.organizationSubscription.findUniqueOrThrow({where:{organizationId:organization.id}})
+  assert.deepEqual(initial.activation, { mode: 'self-service', selfService: true, paymentRequired: false })
   const spec={action:'ORG_STATE',targetId:organization.id,payload:{reason:'Investigating an organization incident',version:initial.version,state:'SUSPENDED',until:new Date(Date.now()+3600000).toISOString()}},preview=await json(admin,root+'/service/preview',spec);assert(preview.allowed);assert(preview.consequences.some((v:string)=>v.includes('Файлы')))
   await act(admin,spec);await assert.rejects(getMembership(admin.userId,organization.id),{code:'ORGANIZATION_SUSPENDED'})
   await assert.rejects(prisma.documentFolder.create({data:{organizationId:organization.id,name:'Must be blocked'}}))

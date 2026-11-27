@@ -7,6 +7,7 @@ import { prisma } from '../db.ts'
 import { normalizeEmailCategories, type EmailCategory } from '../../app/notifications/email-preferences.ts'
 import { renderEmail, sendPreparedMail, type EmailContent } from './transport.ts'
 import { emailDeliveryPaused, EmailDeliveryPausedError } from './delivery-control.ts'
+import { retryExpiredTransaction } from '../background-task.ts'
 
 export async function enqueueEmail(tx: Prisma.TransactionClient | typeof prisma, data: { userId: string; organizationId?: string; sourceKey: string; sourceKind: string; sourceId?: string; category?: EmailCategory; content?: EmailContent; availableAt?: Date; recipientEmail?: string }) {
   if (data.recipientEmail && (data.sourceKind !== 'MANDATORY' || data.category)) throw new Error('A fixed recipient is only allowed for mandatory security mail')
@@ -40,7 +41,11 @@ export async function queueAccountSecurityEvent(tx: Prisma.TransactionClient, us
   for (const recipientEmail of recipients) await enqueueEmail(tx, { userId, sourceKind: 'MANDATORY', sourceKey: `security:${event}:${randomUUID()}`, recipientEmail, content: { ...messages[event], eyebrow: 'Безопасность', ...(details ? { fields: [['Прежняя почта', details.oldEmail], ['Новая почта', details.newEmail]] } : {}), action: { label: 'Проверить способы входа', path: '/app/settings?section=security' }, footer: 'Если это сделали не вы, проверьте способы входа и завершите чужие сеансы в настройках безопасности.' } })
 }
 
-export async function claimEmailDelivery(now = new Date()) {
+export async function claimEmailDelivery(now?: Date) {
+  return retryExpiredTransaction('Email claim', () => claimEmailDeliveryTransaction(now ?? new Date()))
+}
+
+function claimEmailDeliveryTransaction(now: Date) {
   return prisma.$transaction(async tx => {
     await tx.$executeRaw`SET LOCAL TIME ZONE 'UTC'`
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(781234568::bigint)::text`
@@ -70,10 +75,10 @@ export async function processEmailDeliveries(options: { now?: Date; send?: typeo
   // Reclaim leases after a worker crash; SKIP LOCKED prevents simultaneous workers claiming a row.
   let processed = 0
   while (!emailDeliveryPaused() && processed < (options.limit ?? 100) && (options.shouldContinue?.() ?? true)) {
-    const now = options.now ?? new Date()
-    const job = await claimEmailDelivery(now)
+    const job = await claimEmailDelivery(options.now)
     const jobs = job ? [job] : []
     if (!jobs.length) break
+    const now = options.now ?? new Date()
     processed += jobs.length
     for (const job of jobs) {
       try {
@@ -81,7 +86,7 @@ export async function processEmailDeliveries(options: { now?: Date; send?: typeo
         const user = await prisma.user.findUnique({ where: { id: job.userId }, select: { email:true,deletedAt:true,emailVerifiedAt:true,emailNotificationsEnabled:true,emailNotificationCategories:true } })
         if (!user || user.deletedAt || !user.emailVerifiedAt || job.category && (!user.emailNotificationsEnabled || !normalizeEmailCategories(user.emailNotificationCategories)[job.category as EmailCategory])) { await finish(job, 'SKIPPED'); continue }
         const { buildDeliveryContent } = await import('./email-content.ts')
-        const content = await buildDeliveryContent(job, now)
+        const content = await retryExpiredTransaction('Email content', () => buildDeliveryContent(job, now))
         if (!content) { await finish(job, 'SKIPPED'); continue }
         // An opt-out in another tab also cancels already claimed work before SMTP starts.
         const current = await prisma.emailDelivery.findUnique({ where: { id: job.id }, select: { status: true } })

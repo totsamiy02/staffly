@@ -15,7 +15,6 @@
  .admin-service-review{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:20px;}
  .admin-service-receipt{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin-top:20px;}
  .admin-diagnostic-steps{list-style:none;display:grid;gap:16px;padding:0;>li{display:flex;align-items:start;gap:12px;line-height:1.6;}p{color:var(--admin-muted);margin-top:5px;}}
- .admin-queue-age{display:flex;flex-wrap:wrap;gap:14px;margin:16px 0;>div{flex:1 1 240px;border:1px solid var(--admin-line);background:var(--admin-surface);border-radius:12px;padding:16px;display:grid;gap:5px;}span,small{color:var(--admin-muted);}}
  .admin-job-select{display:inline-flex;align-items:center;gap:9px;input{width:18px;height:18px;accent-color:var(--admin-accent);}}
  .admin-content-form>.admin-grid{margin-bottom:0;}.admin-service-owner .admin-management-field{margin:0;}
  .admin-service-dialog .admin-service-fields>label>textarea,.admin-content-form textarea{font-family:inherit;font-size:14px;}
