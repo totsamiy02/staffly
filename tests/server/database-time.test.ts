@@ -170,7 +170,13 @@ it('converts a restored legacy copy atomically, preserves business dates/JSON an
     assert.equal((await source.query('SELECT version FROM app_time_model')).rows[0].version, 'legacy-v0', 'The source database remains untouched')
   } finally {
     await old?.$disconnect(); await canonical?.$disconnect(); await source?.end(); await target?.end()
-    for (const db of [copy, name]) await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`)
-    await admin.end(); await rm(directory, { recursive: true, force: true })
+    try {
+      // pg's pool can finish before the last socket closes. PostgreSQL waits
+      // for normal disconnects on DROP DATABASE without sending SIGTERM.
+      for (const db of [copy, name]) await admin.query(`DROP DATABASE IF EXISTS ${db}`)
+    } finally {
+      await admin.end()
+      await rm(directory, { recursive: true, force: true })
+    }
   }
 })

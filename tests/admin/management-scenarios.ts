@@ -125,7 +125,7 @@ export function managementScenarios({account,db,codes,password}:{account:(admin?
    try{
     const restored=await checkDatabaseRestore({targetUrl:targetUrl.toString(),directory,backupId:jobId,sha256:backup.sha256,pgBin:options.pgBin});assert.equal(restored.restored,true);assert(restored.users>0);assert(restored.organizations>0)
     await assert.rejects(checkDatabaseRestore({targetUrl:targetUrl.toString(),directory,backupId:jobId,sha256:backup.sha256,pgBin:options.pgBin}),/not empty/)
-   }finally{await db.query('DROP DATABASE '+targetName+' WITH (FORCE)')}
+   }finally{await db.query('DROP DATABASE '+targetName)}
    const verify=await browser.request(root+'/backups/'+jobId+'/verify',{confirm:true,sha256:backup.sha256});assert.equal(verify.status,200,await verify.clone().text());assert.equal((await runBackupMaintenance(options)).status,'succeeded')
    await writeFile(file,Buffer.concat([content,Buffer.from('tampered')]),{mode:0o600})
    const badId=randomUUID();await db.query("INSERT INTO staffly_admin.backup_jobs(id,kind,backup_id,requested_by) VALUES($1,'VERIFY',$2,$3)",[badId,jobId,browser.userId])

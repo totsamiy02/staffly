@@ -231,8 +231,8 @@ it('runs real migrations as a schema owner, grants runtime CRUD and denies DDL, 
     assert.ok((await restored.query('SELECT count(*) FROM public._prisma_migrations')).rows[0].count >= 48)
   } finally {
     await client?.$disconnect(); await app?.end(); await migrated?.end(); await restored?.end()
-    await admin.query(`DROP DATABASE IF EXISTS ${restoredDb} WITH (FORCE)`)
-    await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`)
+    await admin.query(`DROP DATABASE IF EXISTS ${restoredDb}`)
+    await admin.query(`DROP DATABASE IF EXISTS ${db}`)
     await admin.query('DROP ROLE IF EXISTS staffly_app, staffly_migrator')
     await admin.end(); await rm(directory, { recursive: true, force: true })
   }
