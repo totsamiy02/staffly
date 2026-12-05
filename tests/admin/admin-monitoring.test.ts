@@ -45,6 +45,7 @@ import { EventEmitter } from 'node:events'
 let browserNetwork=0
 const browserReference=()=>{const id=randomUUID();return id.slice(0,14)+'8'+id.slice(15)}
 const suffix=randomUUID(),password='StafflyAdminTesting-72!',pin='628491',users:string[]=[],organizations:string[]=[],codes=new Map<string,string>()
+const failAdminMail = new Set<string>()
 const operationJobs:string[]=[],operationNodes:string[]=[]
 let server:Server,base:string,hash:string
 const origin=process.env.APP_ORIGIN??'http://localhost:5173'
@@ -68,7 +69,15 @@ async function expireIdle(browser:Browser){await databasePool.query("UPDATE staf
 describe('Platform administrator boundary and monitoring',()=>{
  before(async()=>{
   hash=await passwordHash(password)
-  const app=express();app.set('trust proxy','loopback');app.use(securityContext);app.use(supportResponses);app.use(express.json({limit:'16kb'}));app.use(cookieParser());app.use('/api/public',publicContentRouter);app.use('/api/auth',authRouter);app.use('/api/admin',createAdminRouter({sendCode:async(email,code)=>{codes.set(email,code)},sendManagementCode:async(email,code)=>{codes.set(email,code)}}));app.use('/api',profileRouter);app.use('/api',storageRouter);app.use('/api/support',createSupportRouter());app.get('/api/support-probe/:id',(_q,_s)=>{throw new ApiError(409,'CONCURRENT_UPDATE','Test conflict')})
+  const app=express();app.set('trust proxy','loopback');app.use(securityContext);app.use(supportResponses);app.use(express.json({limit:'16kb'}));app.use(cookieParser());app.use('/api/public',publicContentRouter);app.use('/api/auth',authRouter)
+  app.use('/api/admin', createAdminRouter({
+   sendCode: async (email, code) => {
+    if (failAdminMail.delete(email)) throw Object.assign(new Error('SMTP connection timed out'), { code: 'ETIMEDOUT' })
+    codes.set(email, code)
+   },
+   sendManagementCode: async (email, code) => { codes.set(email, code) },
+  }))
+  app.use('/api',profileRouter);app.use('/api',storageRouter);app.use('/api/support',createSupportRouter());app.get('/api/support-probe/:id',(_q,_s)=>{throw new ApiError(409,'CONCURRENT_UPDATE','Test conflict')})
   app.get('/api/admin-read-test', requireAuth, adminRead('READ_TEST', async request => {
     const { sessionId } = (request as AuthenticatedRequest).auth!
     await databasePool.query('UPDATE auth_sessions SET revoked_at=now() WHERE id=$1', [sessionId])
@@ -76,7 +85,14 @@ describe('Platform administrator boundary and monitoring',()=>{
   }))
   app.use('/api/organizations/:organizationId', collectFeatureUsage)
   app.use('/api', eventRouter)
-  app.use((error:unknown,_request:express.Request,response:express.Response,_next:express.NextFunction)=>{response.locals.supportError=error;response.status(error instanceof ApiError?error.status:error instanceof ZodError?400:500).json({code:error instanceof ApiError?error.code:'INTERNAL_ERROR',message:error instanceof ApiError?error.message:'Не удалось выполнить действие.'})})
+  app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
+   response.locals.supportError = error
+   if (error instanceof ApiError) {
+    response.status(error.status).json({ code: error.code, message: error.message, ...(error.details ? { errors: error.details } : {}) })
+    return
+   }
+   response.status(error instanceof ZodError ? 400 : 500).json({ code: 'INTERNAL_ERROR', message: 'Не удалось выполнить действие.' })
+  })
   server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));const address=server.address();assert(address&&typeof address!=='string');base=`http://127.0.0.1:${address.port}`
  })
  it('blocks delivery when the underlying account session is revoked during an admin read', async () => {
@@ -531,6 +547,51 @@ describe('Platform administrator boundary and monitoring',()=>{
   assert.equal((await browser.request('/api/admin/pin',{pin,confirmPin:pin})).status,200)
   assert.equal((await browser.request('/api/admin/monitoring/overview')).status,200)
   const {rows:[credential]}=await databasePool.query('SELECT pin_hash FROM staffly_admin.credentials WHERE user_id=$1',[browser.userId]);assert.match(credential.pin_hash,/^\$argon2id\$/);assert.ok(!credential.pin_hash.includes(pin))
+ })
+ it('allows immediate retry after SMTP failure and preserves the account budget and cooldown for delivered email', async () => {
+  const browser = await account()
+  failAdminMail.add(browser.email)
+  const failed = await browser.request('/api/admin/challenge', { password, purpose: 'LOGIN' })
+  assert.equal(failed.status, 502)
+  assert.equal((await failed.json()).code, 'SECURITY_EMAIL_UNAVAILABLE')
+  assert.equal(browser.cookies.has('staffly_admin_challenge'), false)
+
+  const sent = await browser.challenge()
+  const { rows } = await databasePool.query('SELECT sent_at, used_at FROM staffly_admin.challenges WHERE user_id = $1 ORDER BY created_at', [browser.userId])
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].sent_at, null)
+  assert.ok(rows[0].used_at)
+  assert.ok(rows[1].sent_at)
+
+  for (let i = 0; i < 5; i++) {
+   const refused = await browser.request('/api/admin/challenge', { password, purpose: 'LOGIN' })
+   assert.equal(refused.status, 429)
+   const error = await refused.json()
+   assert.equal(error.code, 'ADMIN_EMAIL_COOLDOWN')
+   const seconds = Number(refused.headers.get('retry-after'))
+   assert.ok(seconds > 0 && seconds <= 60)
+   assert.equal(error.errors.retryAfterSeconds, seconds)
+  }
+  await databasePool.query("UPDATE staffly_admin.challenges SET created_at = now() - interval '61 seconds' WHERE id = $1", [sent.challengeId])
+  assert.notEqual((await browser.challenge()).challengeId, sent.challengeId)
+ })
+ it('resumes a delivered email challenge only for the matching browser and account session', async () => {
+  const browser = await account()
+  const sent = await browser.challenge()
+  const access = await (await browser.request('/api/admin/access')).json()
+  assert.equal(access.state, 'authenticate')
+  assert.equal(access.pendingChallenge.challengeId, sent.challengeId)
+  assert.equal(access.pendingChallenge.retryAt, sent.retryAt)
+  assert.equal(access.pendingChallenge.expiresAt, sent.expiresAt)
+  assert.equal('code' in access.pendingChallenge, false)
+
+  const newBrowser = new Browser()
+  newBrowser.email = browser.email
+  await newBrowser.signIn()
+  assert.equal((await (await newBrowser.request('/api/admin/access')).json()).pendingChallenge, undefined)
+  const verified = await browser.request('/api/admin/verify', { challengeId: sent.challengeId, code: codes.get(browser.email) })
+  assert.equal(verified.status, 200)
+  assert.equal((await (await browser.request('/api/admin/access')).json()).pendingChallenge, undefined)
  })
  it('binds confirmation to the authenticated session and an independent HttpOnly browser cookie',async()=>{
   const browser=await account(),challenge=await browser.challenge(),stolen=new Browser();stolen.token=browser.token

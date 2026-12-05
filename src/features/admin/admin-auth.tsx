@@ -1,6 +1,8 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../../app/auth/auth-context.tsx'
+import type { RequestFailure } from '../../app/auth/request-errors.ts'
+import type { AdminEmailChallenge } from '../../shared/admin-email-challenge.ts'
 import type { AdminAccess } from './contracts.ts'
 import RequestErrorMessage from '../../component/ui/request-error-message.tsx'
 import Avatar from '../../component/ui/avatar/avatar.tsx'
@@ -10,16 +12,110 @@ import { AdminIcon } from './admin-elements.tsx'
 import PinField from './pin-field.tsx'
 
 export function AdminAuthForm({reset=false,onCancel}:{reset?:boolean;onCancel?:()=>void}){
- const {user}=useAuth(),{access,request,accept}=useAdmin()
- const [challenge,setChallenge]=useState<string|null>(null),[password,setPassword]=useState(''),[code,setCode]=useState(''),[newPin,setNewPin]=useState(''),[pin,setPin]=useState(''),[stage,setStage]=useState<'code'|'pin'|'confirm'>('code'),[busy,setBusy]=useState(false),[error,setError]=useState<Error|null>(null),[notice,setNotice]=useState(access.reset?'PIN-код изменён. Подтвердите административный вход заново.':'')
- async function submit(event:FormEvent){
-  event.preventDefault();setError(null);setBusy(true)
-  try{
-   if(!challenge){const data=await request<{challengeId:string}>('/challenge',{method:'POST',body:{password,purpose:reset?'RESET_PIN':'LOGIN'}});setPassword('');setChallenge(data.challengeId)}
-   else if(reset&&stage==='code'){setStage('pin')}
-   else if(reset&&stage==='pin'){setNewPin(pin);setPin('');setStage('confirm')}
-   else{if(reset&&newPin!==pin)throw new Error('PIN-коды не совпадают. Повторите новый код.');const result=await request<AdminAccess>('/verify',{method:'POST',body:{challengeId:challenge,code,...(reset?{newPin,confirmPin:pin}:{})}});setCode('');setPin('');setNewPin('');setChallenge(null);setStage('code');accept(result);if(result.reset)setNotice('PIN-код изменён. Все административные сеансы завершены. Подтвердите вход заново.')}
-  }catch(e){setError(e instanceof Error?e:new Error('Не удалось подтвердить вход.'))}finally{setBusy(false)}
+ const { user } = useAuth()
+ const { access, request, accept } = useAdmin()
+ const purpose = reset ? 'RESET_PIN' : 'LOGIN'
+ const existingChallenge = access.pendingChallenge?.purpose === purpose ? access.pendingChallenge : null
+ const [challenge, setChallenge] = useState<AdminEmailChallenge | null>(existingChallenge)
+ const [retryAt, setRetryAt] = useState(() => existingChallenge ? Date.parse(existingChallenge.retryAt) : 0)
+ const [now, setNow] = useState(Date.now)
+ const [password, setPassword] = useState('')
+ const [code, setCode] = useState('')
+ const [newPin, setNewPin] = useState('')
+ const [pin, setPin] = useState('')
+ const [stage, setStage] = useState<'code' | 'pin' | 'confirm'>('code')
+ const [busy, setBusy] = useState(false)
+ const [error, setError] = useState<Error | null>(null)
+ const [notice, setNotice] = useState(access.reset ? 'PIN-код изменён. Подтвердите административный вход заново.' : '')
+ const pending = useRef(false)
+ const expiresAt = challenge ? Date.parse(challenge.expiresAt) : 0
+ const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000))
+
+ const clearChallenge = useCallback(() => {
+  setChallenge(null)
+  setCode('')
+  setPin('')
+  setNewPin('')
+  setStage('code')
+  setError(null)
+ }, [])
+ const expireChallenge = useCallback(() => {
+  clearChallenge()
+  setRetryAt(0)
+  setNotice('Срок действия кода истёк. Запросите новый код.')
+ }, [clearChallenge])
+
+ useEffect(() => {
+  if (!expiresAt && !retryAt) return
+  const updateClock = () => {
+   const current = Date.now()
+   setNow(current)
+   if (expiresAt && current >= expiresAt) expireChallenge()
+   if (current >= Math.max(expiresAt, retryAt)) window.clearInterval(timer)
+  }
+  const timer = window.setInterval(updateClock, 1000)
+  document.addEventListener('visibilitychange', updateClock)
+  window.addEventListener('pageshow', updateClock)
+  return () => {
+   window.clearInterval(timer)
+   document.removeEventListener('visibilitychange', updateClock)
+   window.removeEventListener('pageshow', updateClock)
+  }
+ }, [expiresAt, retryAt, expireChallenge])
+
+ async function submit(event: FormEvent) {
+  event.preventDefault()
+  if (pending.current || !challenge && Date.now() < retryAt) return
+  if (expiresAt && Date.now() >= expiresAt) {
+   expireChallenge()
+   return
+  }
+  pending.current = true
+  setError(null)
+  setBusy(true)
+  try {
+   if (!challenge) {
+    // Let SMTP report its own connection failure before the browser times out.
+    const sent = await request<AdminEmailChallenge>('/challenge', { method: 'POST', body: { password, purpose }, timeoutMs: 60_000 })
+    setPassword('')
+    setChallenge(sent)
+    setNotice('')
+    setNow(Date.now())
+    setRetryAt(Date.parse(sent.retryAt))
+   } else if (reset && stage === 'code') {
+    setStage('pin')
+   } else if (reset && stage === 'pin') {
+    setNewPin(pin)
+    setPin('')
+    setStage('confirm')
+   } else {
+    if (reset && newPin !== pin) throw new Error('PIN-коды не совпадают. Повторите новый код.')
+    const result = await request<AdminAccess>('/verify', {
+     method: 'POST',
+     body: { challengeId: challenge.challengeId, code, ...(reset ? { newPin, confirmPin: pin } : {}) },
+    })
+    clearChallenge()
+    setRetryAt(0)
+    accept(result)
+    if (result.reset) setNotice('PIN-код изменён. Все административные сеансы завершены. Подтвердите вход заново.')
+   }
+  } catch (error) {
+   const failure: RequestFailure = error instanceof Error ? error : new Error('Не удалось подтвердить вход.')
+   if (failure.code === 'ADMIN_EMAIL_COOLDOWN') {
+    const seconds = (failure.errors as { retryAfterSeconds?: number } | undefined)?.retryAfterSeconds
+    const remainingMs = seconds !== undefined && Number.isInteger(seconds) && seconds > 0 && seconds <= 60
+     ? seconds * 1000
+     : failure.retryAfterMs ?? 60_000
+    const current = Date.now()
+    setNow(current)
+    setRetryAt(current + remainingMs)
+   } else {
+    setError(failure)
+   }
+  } finally {
+   pending.current = false
+   setBusy(false)
+  }
  }
  const pinStep=reset&&challenge&&stage!=='code'
  return <form className="admin-auth-card" onSubmit={event=>void submit(event)} autoComplete={pinStep?'off':undefined}>
@@ -32,14 +128,16 @@ export function AdminAuthForm({reset=false,onCancel}:{reset?:boolean;onCancel?:(
   {challenge&&!pinStep&&<PinField label="Код из письма" value={code} onChange={setCode} masked={false} autoFocus/>}
   {pinStep&&<PinField key={stage} label={stage==='confirm'?'Повторите PIN-код':'Новый PIN-код'} value={pin} onChange={setPin} invalid={Boolean(error)} autoFocus/>}
   {error&&<div role="alert"><RequestErrorMessage error={error}/></div>}
-  <button type="submit" className="admin-btn admin-btn--primary admin-full" disabled={busy}>{busy?'Проверяем…':pinStep?stage==='confirm'?'Изменить PIN-код':'Продолжить':challenge?reset?'Продолжить':'Подтвердить код':'Получить код на почту'}</button>
-  {challenge&&!pinStep&&<button className="admin-text-button" type="button" disabled={busy} onClick={()=>{setChallenge(null);setCode('');setError(null)}}>Запросить новый код</button>}
+  <button type="submit" className="admin-btn admin-btn--primary admin-full" disabled={busy || !challenge && remaining > 0}>{busy?challenge?'Проверяем…':'Отправляем код…':pinStep?stage==='confirm'?'Изменить PIN-код':'Продолжить':challenge?reset?'Продолжить':'Подтвердить код':'Получить код на почту'}</button>
+  {challenge&&!pinStep&&<button className="admin-text-button" type="button" disabled={busy || remaining > 0} onClick={clearChallenge}>Запросить новый код</button>}
+  {!pinStep && remaining > 0 && <p role="status">Новый код можно запросить через {remaining} с.</p>}
   {pinStep&&stage==='confirm'&&<button className="admin-text-button" type="button" onClick={()=>{setStage('pin');setPin('');setError(null)}}>Изменить новый PIN</button>}
   {onCancel?<button className="admin-text-button" type="button" onClick={onCancel}>Вернуться к разблокировке</button>:<a className="admin-text-link" href="/app">К выбору организации</a>}
  </form>
 }
 export function AdminLock({setup=false}:{setup?:boolean}){
- const {access,request,accept,leave}=useAdmin(),[pin,setPin]=useState(''),[firstPin,setFirstPin]=useState(''),[confirm,setConfirm]=useState(false),[error,setError]=useState<Error|null>(null),[busy,setBusy]=useState(false),[reset,setReset]=useState(false)
+ const {access,request,accept,leave}=useAdmin(),[pin,setPin]=useState(''),[firstPin,setFirstPin]=useState(''),[confirm,setConfirm]=useState(false),[error,setError]=useState<Error|null>(null),[busy,setBusy]=useState(false)
+ const [reset, setReset] = useState(() => !setup && access.pendingChallenge?.purpose === 'RESET_PIN')
  const ref=useRef<HTMLDivElement>(null),pending=useRef(false);useDialogFocus(ref)
  // The dialog focus trap runs first; keep the PIN ready for typing afterwards.
  useLayoutEffect(()=>{if(!reset&&!busy)ref.current?.querySelector<HTMLInputElement>('input[name="staffly-unlock-code"]')?.focus({preventScroll:true})},[reset,busy,confirm])

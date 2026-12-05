@@ -113,7 +113,31 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
       })
       await check('organization picker opens a new admin tab with the shared avatar and PIN modal',async()=>{
        await page.goto(origin+'/');await expect(page.getByRole('button',{name:'Открыть профиль',exact:true}).locator('.media-avatar')).toBeVisible();assert.equal(await page.getByRole('link',{name:'Администрирование',exact:true}).count(),0);await page.goto(origin+'/app');await expect(page.getByRole('heading',{name:'Ваши организации',exact:true})).toBeVisible();await expect(page.getByRole('banner').getByRole('link',{name:'Администрирование',exact:true})).toBeVisible();assert.equal(await page.locator('.organizations-page').getByRole('link',{name:'Администрирование',exact:true}).count(),0);await noOverflow();const parent=page;parentPage=parent;const popup=parent.waitForEvent('popup');await parent.getByRole('link',{name:'Администрирование',exact:true}).click();page=await popup;await page.setViewportSize(viewport==='mobile'?{width:320,height:568}:{width:1600,height:1100});page.on('pageerror',error=>recordBrowserError(error,{tag,check:activeCheck,url:page.url()}));assert.equal(new URL(parent.url()).pathname,'/app');assert.equal(await page.evaluate(()=>window.opener),null);await expect(page.getByRole('heading',{name:'Подтвердите вход',exact:true})).toBeVisible()
-       await expect(page.locator('.admin-auth-account .admin-avatar img')).toBeVisible();await shot('login');await page.getByLabel('Пароль аккаунта',{exact:true}).fill(password);await page.getByRole('button',{name:'Получить код на почту',exact:true}).click();await expect(page.getByRole('heading',{name:'Проверьте почту',exact:true})).toBeVisible();assert(codes.get(email));await page.getByLabel('Код из письма',{exact:false}).fill(codes.get(email));await page.getByRole('button',{name:'Подтвердить код',exact:true}).click()
+       await expect(page.locator('.admin-auth-account .admin-avatar img')).toBeVisible();await shot('login');await page.getByLabel('Пароль аккаунта',{exact:true}).fill(password);await page.getByRole('button',{name:'Получить код на почту',exact:true}).click()
+       await expect(page.getByRole('heading',{name:'Проверьте почту',exact:true})).toBeVisible()
+       await page.reload()
+       await expect(page.getByRole('heading',{name:'Проверьте почту',exact:true})).toBeVisible()
+       await expect(page.getByRole('button',{name:'Запросить новый код',exact:true})).toBeDisabled()
+       await expect(page.locator('.admin-auth-card').getByRole('status')).toContainText('Новый код можно запросить через')
+       const { rows: [emailChallenge] } = await databasePool.query('SELECT count(*)::int AS count FROM staffly_admin.challenges WHERE user_id = $1 AND sent_at IS NOT NULL', [user.id])
+       assert.equal(emailChallenge.count, 1)
+       if (suite === 'monitoring' && name === 'chrome' && viewport === 'desktop') {
+        await databasePool.query("UPDATE staffly_admin.challenges SET created_at = now() - interval '31 days', expires_at = now() - interval '1 second' WHERE user_id = $1", [user.id])
+        await page.evaluate(() => {
+         const now = Date.now
+         Date.now = () => now() + 31 * 86400_000
+         try { window.dispatchEvent(new Event('pageshow')) } finally { Date.now = now }
+        })
+        await expect(page.getByRole('heading', { name: 'Подтвердите вход', exact: true })).toBeVisible()
+        await expect(page.locator('.admin-auth-card')).toContainText('Срок действия кода истёк')
+        await expect(page.getByRole('button', { name: 'Подтвердить код', exact: true })).toHaveCount(0)
+        await page.getByLabel('Пароль аккаунта', { exact: true }).fill(password)
+        await page.getByRole('button', { name: 'Получить код на почту', exact: true }).click()
+        await expect(page.getByRole('heading', { name: 'Проверьте почту', exact: true })).toBeVisible()
+       }
+       assert(codes.get(email))
+       await page.getByLabel('Код из письма',{exact:false}).fill(codes.get(email))
+       await page.getByRole('button',{name:'Подтвердить код',exact:true}).click()
        await expect(page.getByRole('heading',{name:'Создайте PIN-код',exact:true})).toBeVisible();await expect(page.getByRole('dialog',{name:'Создайте PIN-код',exact:true})).toBeVisible();assert(await page.getByRole('dialog',{name:'Создайте PIN-код',exact:true}).evaluate(node=>node.scrollHeight<=node.clientHeight+1),'First PIN setup fits without a scrollbar');assert.equal(await page.getByLabel('PIN-код из 6 цифр',{exact:false}).getAttribute('type'),'text');await expect(page.getByLabel('PIN-код из 6 цифр',{exact:false})).toBeFocused();await page.keyboard.type(pin);await page.getByRole('button',{name:'Продолжить',exact:true}).click();await expect(page.getByRole('textbox',{name:'Повторите PIN-код',exact:true})).toBeFocused();await page.keyboard.type(pin);await page.getByRole('button',{name:'Создать PIN и открыть панель',exact:true}).click();await expect(page.getByRole('heading',{name:'Обзор сервиса',exact:true})).toBeVisible()
        // The heading appears before overview data, which then mounts two more
        // readers. Wait for their rendered results before any suite can navigate.

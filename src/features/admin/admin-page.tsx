@@ -49,7 +49,22 @@ export default function AdminPage(){
   }
  },[apiRequest,lockLocally,apply])
  const reload=useCallback(async()=>{const version=generation.current;try{const result=await request<AdminAccess>('/access');if(generation.current===version){apply(result);setError(null)}}catch(e){setError(e instanceof Error?e:new Error('Не удалось проверить доступ.'))}},[request,apply])
- useEffect(()=>{void reload();const timer=setInterval(()=>{if(document.visibilityState==='visible')void reload()},15000);const visible=()=>{if(document.visibilityState==='visible')void reload()};document.addEventListener('visibilitychange',visible);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visible)}},[reload])
+ useEffect(() => {
+  const checkAccess = () => {
+   if (document.visibilityState !== 'visible') return
+   if (stateRef.current?.state === 'active' && deadline.current && Date.now() >= deadline.current) lockLocally()
+   if (navigator.onLine !== false) void reload()
+  }
+  void reload()
+  const timer = setInterval(checkAccess, 15_000)
+  document.addEventListener('visibilitychange', checkAccess)
+  window.addEventListener('online', checkAccess)
+  return () => {
+   clearInterval(timer)
+   document.removeEventListener('visibilitychange', checkAccess)
+   window.removeEventListener('online', checkAccess)
+  }
+ }, [reload, lockLocally])
  useEffect(()=>{
   if(access?.state!=='active')return
   let pending=false,lastSent=0

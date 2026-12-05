@@ -7,10 +7,13 @@ import { assertActiveSession, type AuthenticatedRequest } from '../auth.ts'
 import { passwordHash, verifyLoginPassword } from '../auth/passwords.ts'
 import { reserveAuthAttempt, clearAuthAttempts } from '../auth/attempt-limits.ts'
 import { adminConfigured, adminPool, adminTransaction, checkAdminDatabase } from './database.ts'
+import { safeError } from '../security/safe-error.ts'
+import type { AdminChallengePurpose, AdminEmailChallenge } from '../../shared/admin-email-challenge.ts'
 
 export const ADMIN_IDLE_MS = 5 * 60_000
 export const ADMIN_ABSOLUTE_MS = 4 * 60 * 60_000
 export const ADMIN_CODE_MS = 5 * 60_000
+const adminEmailCooldownSeconds = 60
 const cookieName = () => process.env.NODE_ENV === 'production' ? '__Host-staffly_admin' : 'staffly_admin'
 const challengeCookie = () => process.env.NODE_ENV === 'production' ? '__Host-staffly_admin_challenge' : 'staffly_admin_challenge'
 const hashToken = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -21,7 +24,7 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
 const auth = (request: Request) => (request as AuthenticatedRequest).auth!
 type Principal = { userId: string; authSessionId: string; email: string; version: number; userVersion: number; pinSet: boolean }
 export type AdminSession = { token_hash:string; id: string; user_id: string; auth_session_id: string; grant_version: number; user_version: number; created_at:Date; expires_at: Date; activity_at: Date; locked_at: Date | null; revoked_at: Date | null; setup_allowed: boolean; pin_attempts: number }
-export type AdminState = { eligible: boolean; state: 'authenticate' | 'setup-pin' | 'locked' | 'active'; expiresAt?: string; lockAt?: string; pinSet?: boolean; attemptsRemaining?: number }
+export type AdminState = { eligible: boolean; state: 'authenticate' | 'setup-pin' | 'locked' | 'active'; expiresAt?: string; lockAt?: string; pinSet?: boolean; attemptsRemaining?: number; pendingChallenge?: AdminEmailChallenge }
 type AuditAction = 'SERVICE_REPORT_EXPORTED' | 'CHALLENGE_SENT' | 'CHALLENGE_DENIED' | 'LOGIN' | 'PIN_CREATED' | 'PIN_RESET' | 'PIN_DENIED' | 'UNLOCK' | 'LOCK' | 'LOGOUT' | 'MONITOR_VIEWED' | 'OPERATIONS_VIEWED' | 'MANAGEMENT_VIEWED' | 'MANAGEMENT_CHALLENGE_SENT' | 'MANAGEMENT_CHALLENGE_DENIED' | 'EXPORT_RETRY' | 'ACCESS_DENIED'
 export async function audit(db: Pick<PoolClient,'query'>, userId: string, action: AuditAction, outcome: 'SUCCEEDED' | 'DENIED' | 'FAILED' = 'SUCCEEDED', sessionId?: string, resource?: string, resourceId?: string) {
   await db.query('INSERT INTO staffly_admin.audit_events(id,user_id,session_id,action,outcome,resource,resource_id) VALUES ($1,$2,$3,$4,$5,$6,$7)',[randomUUID(),userId,sessionId ?? null,action,outcome,resource ?? null,resourceId ?? null])
@@ -50,11 +53,40 @@ function stateOf(session: AdminSession | null, actor: Principal): AdminState {
   const state = session.setup_allowed && !actor.pinSet ? 'setup-pin' : session.locked_at || session.activity_at.getTime() + ADMIN_IDLE_MS <= Date.now() ? 'locked' : 'active'
   return {eligible:true,state,expiresAt:session.expires_at.toISOString(),lockAt:new Date(session.activity_at.getTime()+ADMIN_IDLE_MS).toISOString(),pinSet:actor.pinSet,attemptsRemaining:Math.max(0,5-session.pin_attempts)}
 }
+type ChallengeRow = { id: string; purpose: AdminChallengePurpose; created_at: Date; expires_at: Date }
+
+function challengeDetails(row: ChallengeRow): AdminEmailChallenge {
+  return {
+    challengeId: row.id,
+    purpose: row.purpose,
+    expiresAt: row.expires_at.toISOString(),
+    retryAt: new Date(+row.created_at + adminEmailCooldownSeconds * 1000).toISOString(),
+  }
+}
+
+async function pendingEmailChallenge(request: Request, actor: Principal, purpose: AdminChallengePurpose) {
+  const browser = request.cookies?.[challengeCookie()]
+  if (typeof browser !== 'string' || !/^[a-zA-Z0-9_-]{43}$/.test(browser)) return undefined
+  const { rows: [row] } = await adminPool().query<ChallengeRow>(`
+    SELECT id, purpose, created_at, expires_at FROM staffly_admin.challenges
+    WHERE user_id = $1 AND auth_session_id = $2 AND grant_version = $3 AND user_version = $4
+      AND purpose = $5 AND browser_hash = $6 AND sent_at IS NOT NULL AND used_at IS NULL
+      AND attempts < 5 AND expires_at > now()
+    ORDER BY created_at DESC LIMIT 1
+  `, [actor.userId, actor.authSessionId, actor.version, actor.userVersion, purpose, hashToken(browser)])
+  return row ? challengeDetails(row) : undefined
+}
+
 export async function accessState(request: Request): Promise<AdminState> {
   if (!adminConfigured()) return {eligible:false,state:'authenticate'}
   let actor: Principal
   try { actor = await principal(request) } catch (error) { if (error instanceof ApiError && error.code==='ADMIN_FORBIDDEN') return {eligible:false,state:'authenticate'}; throw error }
-  return stateOf(await sessionFor(request,actor),actor)
+  const access = stateOf(await sessionFor(request, actor), actor)
+  if (access.state === 'authenticate' || access.state === 'locked') {
+    const purpose = access.state === 'authenticate' ? 'LOGIN' : 'RESET_PIN'
+    access.pendingChallenge = await pendingEmailChallenge(request, actor, purpose)
+  }
+  return access
 }
 export async function requireAdminSession(request: Request, unlocked = true) {
   const actor = await principal(request), session = await sessionFor(request,actor)
@@ -68,29 +100,48 @@ export function validateNewPin(value: string) {
   if (!/^\d{6}$/.test(value) || /^(\d)\1{5}$/.test(value) || ['123456','654321','012345','543210','121212','123123'].includes(value)) throw new ApiError(400,'ADMIN_WEAK_PIN','Используйте 6 цифр без простых последовательностей и повторов.')
 }
 const pinSecret = (pin: string) => digest('admin-lock-pin',pin)
-export type AdminMailer = (email: string, code: string, purpose: 'LOGIN' | 'RESET_PIN') => Promise<void>
-export async function createChallenge(request: Request, response: Response, password: string, purpose: 'LOGIN' | 'RESET_PIN', sendCode: AdminMailer) {
+export type AdminMailer = (email: string, code: string, purpose: AdminChallengePurpose) => Promise<void>
+export async function createChallenge(request: Request, response: Response, password: string, purpose: AdminChallengePurpose, sendCode: AdminMailer) {
   const actor = await principal(request)
   const passwordBucket=await reserveAuthAttempt('admin-password',actor.userId,5)
   const user = await prisma.user.findUniqueOrThrow({where:{id:actor.userId},select:{passwordHash:true}})
   if (!await verifyLoginPassword(user.passwordHash,password)) { await audit(adminPool(),actor.userId,'CHALLENGE_DENIED','DENIED'); throw new ApiError(400,'ADMIN_CONFIRMATION_INVALID','Не удалось подтвердить пароль.') }
   await clearAuthAttempts(passwordBucket)
-  await reserveAuthAttempt('admin-send-code',actor.userId,5)
   const id=randomUUID(), code=String(randomInt(1000000)).padStart(6,'0'), browser=randomBytes(32).toString('base64url')
   await adminTransaction(async db=>{
     const {rows:[grant]}=await db.query('SELECT * FROM staffly_admin.lock_account($1)',[actor.userId])
     if(!grant?.enabled||grant.version!==actor.version)throw new ApiError(403,'ADMIN_FORBIDDEN','Административный доступ не предоставлен.')
-    const {rows:[recent]}=await db.query('SELECT 1 FROM staffly_admin.challenges WHERE user_id=$1 AND created_at>now()-interval \'60 seconds\' LIMIT 1',[actor.userId])
-    if(recent)throw new ApiError(429,'ADMIN_EMAIL_COOLDOWN','Повторный код можно запросить через минуту.')
+    const { rows: [recent] } = await db.query<{ retry_after: number }>(`
+      SELECT ceil(extract(epoch FROM created_at - statement_timestamp()))::int + $2::int AS retry_after
+      FROM staffly_admin.challenges
+      WHERE user_id = $1 AND created_at > statement_timestamp() - $2::int * interval '1 second'
+        AND (sent_at IS NOT NULL OR used_at IS NULL)
+      ORDER BY created_at DESC LIMIT 1
+    `, [actor.userId, adminEmailCooldownSeconds])
+    if (recent) {
+      response.set('Retry-After', String(recent.retry_after))
+      throw new ApiError(429, 'ADMIN_EMAIL_COOLDOWN', `Повторная отправка будет доступна через ${recent.retry_after} с.`, { retryAfterSeconds: recent.retry_after })
+    }
+    // Reserve delivery capacity only when the request can create a new code.
+    await reserveAuthAttempt('admin-send-code', actor.userId, 5)
     await db.query('UPDATE staffly_admin.challenges SET used_at=now() WHERE user_id=$1 AND used_at IS NULL',[actor.userId])
     await db.query('INSERT INTO staffly_admin.challenges(id,user_id,auth_session_id,grant_version,user_version,purpose,code_hash,browser_hash,expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',[id,actor.userId,actor.authSessionId,actor.version,actor.userVersion,purpose,digest('email-code',`${id}:${code}`),hashToken(browser),new Date(Date.now()+ADMIN_CODE_MS)])
   })
   try { await sendCode(actor.email,code,purpose) }
-  catch(error) { await adminPool().query('UPDATE staffly_admin.challenges SET used_at=now() WHERE id=$1',[id]); throw new ApiError(502,'SECURITY_EMAIL_UNAVAILABLE','Не удалось отправить код. Попробуйте позже.',undefined,error) }
-  await adminPool().query('UPDATE staffly_admin.challenges SET sent_at=now() WHERE id=$1 AND used_at IS NULL',[id])
+  catch (error) {
+    await adminPool().query('UPDATE staffly_admin.challenges SET used_at = now() WHERE id = $1 AND used_at IS NULL', [id])
+    if (response.destroyed) console.warn('Admin confirmation email unavailable:', safeError(error))
+    throw new ApiError(502, 'SECURITY_EMAIL_UNAVAILABLE', 'Не удалось отправить код. Попробуйте позже.', undefined, error)
+  }
+  const { rows: [sent] } = await adminPool().query<ChallengeRow>(`
+    UPDATE staffly_admin.challenges SET sent_at = now()
+    WHERE id = $1 AND used_at IS NULL AND expires_at > now()
+    RETURNING id, purpose, created_at, expires_at
+  `, [id])
+  if (!sent) throw new ApiError(409, 'ADMIN_CODE_REPLACED', 'Этот запрос кода уже недействителен. Запросите новый код.')
   await audit(adminPool(),actor.userId,'CHALLENGE_SENT')
   cookie(response,challengeCookie(),browser,ADMIN_CODE_MS)
-  return {challengeId:id,purpose,expiresIn:ADMIN_CODE_MS/1000}
+  return { ...challengeDetails(sent), expiresIn: ADMIN_CODE_MS / 1000 }
 }
 export async function verifyChallenge(request: Request,response: Response,id: string,code: string,newPin?: string) {
   const actor=await principal(request)

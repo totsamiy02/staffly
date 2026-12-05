@@ -16,7 +16,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 export type AuthUser = { id: string; publicId?:number; email: string; displayName: string; firstName: string | null; lastName: string | null; middleName: string | null; phone: string | null; bio: string | null; avatarUrl: string | null }
 type VerifyEmailBody = { email: string; code: string; password: string; confirmPassword: string; consentData: boolean; consentTerms: boolean }
 type AuthResult = { user: AuthUser; accessToken: string }
-type ApiOptions = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; signal?: AbortSignal; notifySubscription?: boolean }
+type ApiOptions = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; signal?: AbortSignal; timeoutMs?: number; notifySubscription?: boolean }
 type AuthContextValue = {
   user: AuthUser | null
   loading: boolean
@@ -138,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: options.method ?? 'GET',
       credentials: 'same-origin',
       cache: 'no-store',
-      signal: requestSignal(options.signal),
+      signal: requestSignal(options.signal, options.timeoutMs),
       headers: { ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
     })
@@ -218,12 +218,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [presenceUserId, liveOrganizationId, queryClient, refresh, liveEnabled, apiRequest])
   useEffect(() => {
     if (!presenceUserId) return
-    const heartbeat = () => { if (document.visibilityState === 'visible' && !isLiveConnected()) void apiRequest('/profile/presence', { method: 'POST', body: { visible: true, ...(liveOrganizationId ? {organizationId:liveOrganizationId} : {}) } }).catch(() => undefined) }
+    const heartbeat = () => {
+      if (document.visibilityState !== 'visible' || navigator.onLine === false || isLiveConnected()) return
+      void apiRequest('/profile/presence', {
+        method: 'POST', body: { visible: true, ...(liveOrganizationId ? { organizationId: liveOrganizationId } : {}) },
+      }).catch(() => undefined)
+    }
     heartbeat()
     const timer = window.setInterval(heartbeat, 30_000)
     document.addEventListener('visibilitychange', heartbeat)
+    window.addEventListener('online', heartbeat)
     // A hidden/closed tab expires by TTL. It cannot mark another visible tab of this session offline.
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', heartbeat) }
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', heartbeat)
+      window.removeEventListener('online', heartbeat)
+    }
   }, [presenceUserId, liveOrganizationId, apiRequest])
 
   const updateUser = useCallback((nextUser: AuthUser) => {

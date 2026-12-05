@@ -21,16 +21,25 @@ export function startLiveStream(options: {
   onChange: (hints: Array<{ topic: string; organizationId?: string }>) => void
   onOffline: () => void
 }) {
-  let stopped = false, controller: AbortController | undefined, retry: ReturnType<typeof setTimeout> | undefined
+  const staleAfterMs = 45_000
+  let stopped = false, suspended = false
+  let controller: AbortController | undefined, retry: ReturnType<typeof setTimeout> | undefined
   let attempts = 0, lastMessage = Date.now()
-  const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden'
+  const available = () => !stopped && !suspended &&
+    (typeof document === 'undefined' || document.visibilityState !== 'hidden') &&
+    (typeof navigator === 'undefined' || navigator.onLine !== false)
+
   async function connect() {
-    if (stopped || !visible()) return
+    if (controller || !available()) return
     lastMessage = Date.now()
-    const current = new AbortController(); controller = current
+    const current = new AbortController()
+    controller = current
     try {
       const response = await options.open(current.signal)
-      if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream') || !response.body) throw new Error('Live stream unavailable')
+      if (current.signal.aborted || !response.ok || !response.headers.get('content-type')?.includes('text/event-stream') || !response.body) {
+        await response.body?.cancel()
+        return
+      }
       const parse = eventParser(({ event, data }) => {
         lastMessage = Date.now()
         if (event === 'ready' || event === 'reset') { attempts = 0; options.onReady() }
@@ -40,33 +49,69 @@ export function startLiveStream(options: {
         }
       })
       const reader = response.body.getReader(), decoder = new TextDecoder()
+      const cancel = () => { void reader.cancel().catch(() => undefined) }
+      current.signal.addEventListener('abort', cancel, { once: true })
       try {
         while (!current.signal.aborted) {
           const { done, value } = await reader.read()
-          if (done) break
+          if (done || current.signal.aborted) break
           parse(decoder.decode(value, { stream: true }))
         }
-      } finally { await reader.cancel().catch(() => undefined) }
-    } catch { /* Keep HTTP fallback active; retry only while the tab is visible. */ }
+      } finally {
+        current.signal.removeEventListener('abort', cancel)
+        await reader.cancel().catch(() => undefined)
+      }
+    } catch { /* Keep HTTP fallback active while the stream recovers. */ }
     finally {
       if (controller === current) {
-        controller = undefined; options.onOffline()
-        if (!stopped && visible()) retry = setTimeout(() => { void connect() }, Math.min(30000, 1000 * 2 ** Math.min(attempts++, 5)) + Math.random() * 1000)
+        controller = undefined
+        options.onOffline()
+        if (available()) retry = setTimeout(() => { void connect() }, Math.min(30000, 1000 * 2 ** Math.min(attempts++, 5)) + Math.random() * 1000)
       }
     }
   }
-  const visibility = () => {
+
+  function disconnect() {
     clearTimeout(retry)
-    controller?.abort(); controller = undefined
+    const current = controller
+    controller = undefined
+    current?.abort()
     options.onOffline()
-    if (visible()) void connect()
   }
-  const watchdog = setInterval(() => { if (controller && Date.now() - lastMessage > 45000) controller.abort() }, 10000)
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', visibility)
+
+  function syncConnection() {
+    if (!available()) {
+      disconnect()
+      return
+    }
+    clearTimeout(retry)
+    if (controller && Date.now() - lastMessage > staleAfterMs) disconnect()
+    void connect()
+  }
+
+  const pageHide = () => { suspended = true; disconnect() }
+  const pageShow = () => { suspended = false; syncConnection() }
+  const watchdog = setInterval(() => {
+    if (controller && Date.now() - lastMessage > staleAfterMs) syncConnection()
+  }, 10_000)
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', syncConnection)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', syncConnection)
+    window.addEventListener('offline', syncConnection)
+    window.addEventListener('pagehide', pageHide)
+    window.addEventListener('pageshow', pageShow)
+  }
   void connect()
   return () => {
-    stopped = true; clearTimeout(retry); clearInterval(watchdog)
-    controller?.abort(); controller = undefined; options.onOffline()
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', visibility)
+    stopped = true
+    clearInterval(watchdog)
+    disconnect()
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', syncConnection)
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', syncConnection)
+      window.removeEventListener('offline', syncConnection)
+      window.removeEventListener('pagehide', pageHide)
+      window.removeEventListener('pageshow', pageShow)
+    }
   }
 }
