@@ -82,8 +82,19 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
        await recordFeature(org.id, 'availability')
        await prisma.$transaction(db => recordBusinessAction(db, org.id, 'shift-replacement'))
      }
-     const context=await browser.newContext({viewport:viewport==='mobile'?{width:320,height:568}:{width:1600,height:1100},locale:'ru-RU',reducedMotion:'reduce'})
-     await context.addInitScript(theme=>{localStorage.setItem('staffly-cookie-consent','necessary');localStorage.setItem('staffly.theme',theme)},options.theme??'light')
+     const themePreference = { name: 'staffly.theme', value: options.theme ?? 'light' }
+     const context = await browser.newContext({
+      viewport: viewport === 'mobile' ? { width: 320, height: 568 } : { width: 1600, height: 1100 },
+      locale: 'ru-RU',
+      reducedMotion: 'reduce',
+      storageState: {
+       cookies: [],
+       origins: [{
+        origin,
+        localStorage: [themePreference, { name: 'staffly-cookie-consent', value: 'necessary' }],
+       }],
+      },
+     })
      const login=await context.request.post(origin+'/api/auth/login',{data:{email,password},headers:{Origin:origin}});assert.equal(login.status(),200);const loginData=await login.json()
      const session=await prisma.authSession.findFirstOrThrow({where:{userId:user.id,revokedAt:null}});await prisma.authSession.update({where:{id:session.id},data:{lastActiveAt:new Date()}});await recordOrganizationPresence(user.id,session.id,org.id);await collectMonitoringSample()
      for(let day=1;day<=6;day++){await databasePool.query("INSERT INTO platform_activity_days(organization_id,user_id,day) VALUES($1,$2,(now() AT TIME ZONE 'Europe/Moscow')::date-$3::int) ON CONFLICT DO NOTHING",[org.id,user.id,day]);if(day%2===0)await databasePool.query("INSERT INTO platform_activity_days(organization_id,user_id,day) VALUES($1,$2,(now() AT TIME ZONE 'Europe/Moscow')::date-$3::int) ON CONFLICT DO NOTHING",[secondOrg.id,user.id,day])}
@@ -101,7 +112,9 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
      const operationsJob=await prisma.reportExport.create({data:{userId:user.id,organizationId:org.id,input:{private:'private-operations-ui-marker'},inputHash:randomUUID().replaceAll('-','').padEnd(64,'a'),status:'FAILED',attempts:1,errorCode:'EXPORT_FAILED',expiresAt:new Date(Date.now()+3600000)}})
      await prisma.emailDelivery.create({data:{userId:user.id,organizationId:org.id,sourceKey:randomUUID(),sourceKind:'MANDATORY',payload:{private:'private-operations-ui-marker'},recipientEmail:'private-operations-recipient@example.test',status:'FAILED',attempts:7,lastErrorCode:'EAUTH',lastErrorAt:new Date()}})
      for(const entry of[{status:'PENDING'},{status:'PENDING',availableAt:new Date(Date.now()+600000)},{status:'PENDING',availableAt:new Date(Date.now()+600000),attempts:2},{status:'PENDING',lockedUntil:new Date(Date.now()+600000),attempts:1},{status:'SENT',deliveredAt:new Date()},{status:'SKIPPED'}])await prisma.emailDelivery.create({data:{userId:user.id,organizationId:org.id,sourceKey:randomUUID(),sourceKind:'MANDATORY',...entry}})
-     let page=await context.newPage();let parentPage=page;page.on('pageerror',error=>recordBrowserError(error,{tag,check:activeCheck,url:page.url()}))
+     context.on('weberror', error => recordBrowserError(error.error(), { tag, check: activeCheck, url: error.page()?.url() }))
+     let page = await context.newPage()
+     let parentPage = page
      const shot=async(label,target=page,fullPage=true)=>{const file=`admin-${tag}-${label}.png`;await target.screenshot({path:path.join(output,file),fullPage});result.screenshots.push(file)}
      const check=async(label,run)=>{await databasePool.query('UPDATE api_rate_limits SET hits=0');activeCheck=label;result.current={tag,label};await writeFile(path.join(output,'admin-interface.json'),JSON.stringify(result,null,2));try{await run();result.checks.push({tag,label,status:'passed'});await writeFile(path.join(output,'admin-interface.json'),JSON.stringify(result,null,2))}catch(error){if(!page.isClosed())await shot('failure');result.checks.push({tag,label,status:'failed',error:error.message});throw error}}
      const nav=async(label)=>{const compact=await page.evaluate(()=>matchMedia('(max-width: 1050px), (max-height: 699px)').matches);await expect(page.locator('.admin-root')).toHaveClass(compact?/has-compact-navigation/:/^(?!.*has-compact-navigation)/);const toggle=page.getByRole('button',{name:'Открыть навигацию',exact:true});if(compact&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();const sidebar=page.locator('.admin-sidebar'),link=sidebar.locator('a').filter({hasText:new RegExp('^'+label+'$')});if(!await link.isVisible()){const group=await link.evaluate(node=>node.closest('nav').getAttribute('aria-label'));await sidebar.getByRole('tab',{name:group,exact:true}).click()}await sidebar.getByRole('link',{name:label,exact:true}).click();await expect(page.getByRole('dialog',{name:'Навигация администратора',exact:true})).not.toBeVisible()}
@@ -109,10 +122,68 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
      const noOverflow=async()=>{const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.right>innerWidth+1}).slice(0,15).map(el=>({tag:el.tagName,cls:el.className,right:el.getBoundingClientRect().right,overflow:getComputedStyle(el).overflowX,text:el.textContent?.slice(0,60)}))}));assert(geometry.scroll<=geometry.width+1,'No horizontal document overflow: '+JSON.stringify(geometry))}
      try{
       await check('admin CSS preserves public login and registration backgrounds and controls',async()=>{
-       const clean=await browser.newContext({viewport:viewport==='mobile'?{width:320,height:568}:{width:1600,height:1100},locale:'ru-RU'});await clean.addInitScript(theme=>localStorage.setItem('staffly.theme',theme),options.theme??'light');const publicPage=await clean.newPage();await publicPage.goto(origin+'/auth');await expect(publicPage.locator('.auth__panel')).toBeVisible();const before=await publicPage.locator('.auth').evaluate(node=>getComputedStyle(node).backgroundImage);assert(before.includes('gradient'));await publicPage.evaluate(async()=>{await import('/src/features/admin/admin-page.tsx')});assert.equal(await publicPage.locator('.auth').evaluate(node=>getComputedStyle(node).backgroundImage),before);await publicPage.getByRole('button',{name:'Регистрация',exact:true}).click();assert.equal(await publicPage.locator('.auth').evaluate(node=>getComputedStyle(node).backgroundImage),before);assert(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await publicPage.screenshot({path:path.join(output,'auth-isolation-'+tag+'.png'),fullPage:true});await publicPage.close();await clean.close()
+       const clean = await browser.newContext({
+        viewport: page.viewportSize(),
+        locale: 'ru-RU',
+        storageState: { cookies: [], origins: [{ origin, localStorage: [themePreference] }] },
+       })
+       try {
+        const publicPage = await clean.newPage()
+        await publicPage.goto(origin + '/auth')
+        await expect(publicPage.locator('.auth__panel')).toBeVisible()
+        const background = () => publicPage.locator('.auth').evaluate(node => getComputedStyle(node).backgroundImage)
+        const before = await background()
+        assert(before.includes('gradient'))
+        await publicPage.evaluate(async () => { await import('/src/features/admin/admin-page.tsx') })
+        assert.equal(await background(), before)
+        await publicPage.getByRole('button', { name: 'Регистрация', exact: true }).click()
+        assert.equal(await background(), before)
+        assert(await publicPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+        await publicPage.screenshot({ path: path.join(output, 'auth-isolation-' + tag + '.png'), fullPage: true })
+       } finally {
+        await clean.close()
+       }
       })
       await check('organization picker opens a new admin tab with the shared avatar and PIN modal',async()=>{
-       await page.goto(origin+'/');await expect(page.getByRole('button',{name:'Открыть профиль',exact:true}).locator('.media-avatar')).toBeVisible();assert.equal(await page.getByRole('link',{name:'Администрирование',exact:true}).count(),0);await page.goto(origin+'/app');await expect(page.getByRole('heading',{name:'Ваши организации',exact:true})).toBeVisible();await expect(page.getByRole('banner').getByRole('link',{name:'Администрирование',exact:true})).toBeVisible();assert.equal(await page.locator('.organizations-page').getByRole('link',{name:'Администрирование',exact:true}).count(),0);await noOverflow();const parent=page;parentPage=parent;const popup=parent.waitForEvent('popup');await parent.getByRole('link',{name:'Администрирование',exact:true}).click();page=await popup;await page.setViewportSize(viewport==='mobile'?{width:320,height:568}:{width:1600,height:1100});page.on('pageerror',error=>recordBrowserError(error,{tag,check:activeCheck,url:page.url()}));assert.equal(new URL(parent.url()).pathname,'/app');assert.equal(await page.evaluate(()=>window.opener),null);await expect(page.getByRole('heading',{name:'Подтвердите вход',exact:true})).toBeVisible()
+       const publicReads = [
+        ...['home', 'faq', 'contacts', 'announcement'].map(key => '/api/public/content/' + key),
+        '/api/public/service-notice',
+       ]
+       const [responses] = await Promise.all([
+        Promise.all(publicReads.map(route => page.waitForResponse(origin + route))),
+        page.goto(origin + '/'),
+       ])
+       await expect(page.getByRole('button', { name: 'Открыть профиль', exact: true }).locator('.media-avatar')).toBeVisible()
+       assert.equal(await page.getByRole('link', { name: 'Администрирование', exact: true }).count(), 0)
+       // Navigation cancels outstanding fetches. Verify the homepage's real
+       // public reads before leaving it, including response bodies in WebKit.
+       for (const response of responses) {
+        assert.equal(response.status(), 200, response.url())
+        assert.equal(await response.finished(), null, response.url())
+       }
+
+       await page.goto(origin + '/app')
+       await expect(page.getByRole('heading', { name: 'Ваши организации', exact: true })).toBeVisible()
+       const adminLink = page.getByRole('banner').getByRole('link', { name: 'Администрирование', exact: true })
+       await expect(adminLink).toBeVisible()
+       assert.equal(await page.locator('.organizations-page').getByRole('link', { name: 'Администрирование', exact: true }).count(), 0)
+       await noOverflow()
+       parentPage = page
+       const popup = parentPage.waitForEvent('popup')
+       const popupAccess = context.waitForEvent('response', {
+        predicate: response => response.url() === origin + '/api/admin/access'
+         && response.request().frame().page() !== parentPage,
+       })
+       const [opened, accessResponse] = await Promise.all([popup, popupAccess, adminLink.click()])
+       page = opened
+       assert.equal(accessResponse.status(), 200)
+       const access = await accessResponse.json()
+       assert.equal(access.eligible, true)
+       assert.equal(access.state, 'authenticate')
+       await page.setViewportSize(viewport === 'mobile' ? { width: 320, height: 568 } : { width: 1600, height: 1100 })
+       assert.equal(new URL(parentPage.url()).pathname, '/app')
+       assert.equal(await page.evaluate(() => window.opener), null)
+       await expect(page.getByRole('heading', { name: 'Подтвердите вход', exact: true })).toBeVisible()
        await expect(page.locator('.admin-auth-account .admin-avatar img')).toBeVisible();await shot('login');await page.getByLabel('Пароль аккаунта',{exact:true}).fill(password);await page.getByRole('button',{name:'Получить код на почту',exact:true}).click()
        await expect(page.getByRole('heading',{name:'Проверьте почту',exact:true})).toBeVisible()
        await page.reload()

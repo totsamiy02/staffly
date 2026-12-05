@@ -10,14 +10,28 @@ export async function checkLifecycleBoundaries({ browser, page, origin, base, lo
   const { previewSelfExit, leaveOrganization } = await import('../../src/server/organizations/self-exit-service.ts')
   const { createCodeInvitation, acceptCodeInvitation } = await import('../../src/server/organizations/invitation-service.ts')
   const { locationContext } = await import('../../src/server/organizations/location-context.ts')
-  const person = fixture.people[0]
+  // This scenario owns its employee and shifts. The shared calendar fixtures
+  // put example shifts on the 12th, which may be in the past or in the future.
+  const lifecycleUser = await prisma.user.create({
+    data: {
+      email: `lifecycle-${randomUUID()}@example.test`,
+      emailVerifiedAt: new Date(),
+      firstName: 'Менеджер',
+      passwordHash: fixture.owner.passwordHash,
+    },
+  })
+  const person = await prisma.organizationMember.create({
+    data: { organizationId: fixture.org.id, userId: lifecycleUser.id },
+  })
+  await prisma.locationMember.create({
+    data: { organizationId: fixture.org.id, locationId: fixture.org.locationId, memberId: person.id },
+  })
   const context = await browser.newContext({ viewport: page.viewportSize(), locale: 'ru-RU', reducedMotion: 'reduce' })
   const theme = await page.evaluate(() => localStorage.getItem('staffly.theme'))
   await context.addInitScript(value => {
     localStorage.setItem('staffly.theme', value ?? 'light')
     localStorage.setItem('staffly-cookie-consent', 'necessary')
   }, theme)
-  await prisma.user.update({ where: { id: person.userId }, data: { passwordHash: fixture.owner.passwordHash } })
   const refresh = randomUUID() + randomUUID()
   const browserToken = randomBytes(48).toString('base64url')
   const session = await prisma.authSession.create({ data: {
@@ -148,16 +162,52 @@ export async function checkLifecycleBoundaries({ browser, page, origin, base, lo
       await shot(employee, 'foreign-workspace')
     })
     await check('lifecycle: manager exclusion removes an open document in two tabs and rehire restores no managerial powers', async () => {
+      const now = Date.now()
+      const shiftData = {
+        organizationId: fixture.org.id,
+        locationId: fixture.org.locationId,
+        memberId: person.id,
+        createdByMemberId: fixture.member.id,
+      }
+      const pastStart = new Date(now - 2 * 86400_000)
+      const pastEnd = new Date(+pastStart + 8 * 3600_000)
+      const past = await prisma.workShift.create({
+        data: {
+          ...shiftData,
+          scheduledStartAt: pastStart,
+          scheduledEndAt: pastEnd,
+          actualStartAt: pastStart,
+          actualEndAt: pastEnd,
+        },
+      })
+      const future = await prisma.workShift.create({
+        data: {
+          ...shiftData,
+          scheduledStartAt: new Date(now + 2 * 86400_000),
+          scheduledEndAt: new Date(now + 2 * 86400_000 + 8 * 3600_000),
+        },
+      })
       await prisma.document.update({ where: { id: docId }, data: { visibility: 'ORGANIZATION', audienceMemberIds: [] } })
       await employee.goto(documentUrl)
       await background.goto(documentUrl)
-      await expect(employee.locator('.document-viewer h2')).toHaveText(privateTitle)
+      for (const target of [employee, background]) {
+        await expect(target.locator('.document-viewer h2')).toHaveText(privateTitle)
+      }
       const preview = await scoped(() => previewDeparture(fixture.owner.id, fixture.org.id, person.id, 'organization'))
+      assert.deepEqual(preview.shifts.map(({ id, current, hasActual }) => ({ id, current, hasActual })), [
+        { id: future.id, current: false, hasActual: false },
+      ])
       await scoped(() => confirmDeparture(fixture.owner.id, fixture.org.id, person.id, {
         scope: 'organization', token: preview.token, reason: 'Проверка завершения участия сотрудника',
-        choices: preview.shifts.filter(shift => !shift.current).map(shift => ({ shiftId: shift.id, action: 'cancel' })),
+        choices: [{ shiftId: future.id, action: 'cancel' }],
         keepCurrent: true, acknowledgeDrafts: true, acknowledgeWorkload: true,
       }))
+      const history = await prisma.workShift.findUniqueOrThrow({ where: { id: past.id } })
+      assert.equal(history.status, past.status)
+      assert.equal(history.memberId, person.id)
+      assert.deepEqual(history.actualStartAt, pastStart)
+      assert.deepEqual(history.actualEndAt, pastEnd)
+      assert.equal((await prisma.workShift.findUniqueOrThrow({ where: { id: future.id } })).status, 'CANCELLED')
       for (const target of [employee, background]) {
         await expect(target.locator('.workspace-load-error')).toBeVisible({ timeout: 20000 })
         await expect(target.locator('.document-viewer')).toHaveCount(0)
