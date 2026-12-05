@@ -6,6 +6,7 @@ import path from 'node:path'
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { spawn } from 'node:child_process'
+import { waitForCompletedRequest } from './admin-requests.mjs'
 import { resolveAdminSuite } from './admin-suites.mjs'
 
 // The actual admin router and authentication run against the runner's temporary
@@ -116,7 +117,26 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
      let page = await context.newPage()
      let parentPage = page
      const shot=async(label,target=page,fullPage=true)=>{const file=`admin-${tag}-${label}.png`;await target.screenshot({path:path.join(output,file),fullPage});result.screenshots.push(file)}
-     const check=async(label,run)=>{await databasePool.query('UPDATE api_rate_limits SET hits=0');activeCheck=label;result.current={tag,label};await writeFile(path.join(output,'admin-interface.json'),JSON.stringify(result,null,2));try{await run();result.checks.push({tag,label,status:'passed'});await writeFile(path.join(output,'admin-interface.json'),JSON.stringify(result,null,2))}catch(error){if(!page.isClosed())await shot('failure');result.checks.push({tag,label,status:'failed',error:error.message});throw error}}
+     const saveProgress = () => writeFile(path.join(output, 'admin-interface.json'), JSON.stringify(result, null, 2))
+     const check = async (label, run) => {
+      await databasePool.query('UPDATE api_rate_limits SET hits=0')
+      activeCheck = label
+      result.current = { tag, label }
+      await saveProgress()
+      console.log(`[admin/${suite}/${tag}] ${label}`)
+      try {
+       await run()
+       result.checks.push({ tag, label, status: 'passed' })
+      } catch (error) {
+       result.checks.push({ tag, label, status: 'failed', error: error.message })
+       await saveProgress()
+       if (!page.isClosed()) {
+        await shot('failure').catch(error => console.warn(`Failure screenshot unavailable: ${error.message}`))
+       }
+       throw error
+      }
+      await saveProgress()
+     }
      const nav=async(label)=>{const compact=await page.evaluate(()=>matchMedia('(max-width: 1050px), (max-height: 699px)').matches);await expect(page.locator('.admin-root')).toHaveClass(compact?/has-compact-navigation/:/^(?!.*has-compact-navigation)/);const toggle=page.getByRole('button',{name:'Открыть навигацию',exact:true});if(compact&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();const sidebar=page.locator('.admin-sidebar'),link=sidebar.locator('a').filter({hasText:new RegExp('^'+label+'$')});if(!await link.isVisible()){const group=await link.evaluate(node=>node.closest('nav').getAttribute('aria-label'));await sidebar.getByRole('tab',{name:group,exact:true}).click()}await sidebar.getByRole('link',{name:label,exact:true}).click();await expect(page.getByRole('dialog',{name:'Навигация администратора',exact:true})).not.toBeVisible()}
 
      const noOverflow=async()=>{const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.right>innerWidth+1}).slice(0,15).map(el=>({tag:el.tagName,cls:el.className,right:el.getBoundingClientRect().right,overflow:getComputedStyle(el).overflowX,text:el.textContent?.slice(0,60)}))}));assert(geometry.scroll<=geometry.width+1,'No horizontal document overflow: '+JSON.stringify(geometry))}
@@ -144,24 +164,20 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
         await clean.close()
        }
       })
-      await check('organization picker opens a new admin tab with the shared avatar and PIN modal',async()=>{
+      await check('signed-in homepage shows the shared avatar without an admin link', async () => {
        const publicReads = [
         ...['home', 'faq', 'contacts', 'announcement'].map(key => '/api/public/content/' + key),
         '/api/public/service-notice',
        ]
-       const [responses] = await Promise.all([
-        Promise.all(publicReads.map(route => page.waitForResponse(origin + route))),
+       await Promise.all([
+        ...publicReads.map(route => waitForCompletedRequest(page, origin + route)),
         page.goto(origin + '/'),
        ])
        await expect(page.getByRole('button', { name: 'Открыть профиль', exact: true }).locator('.media-avatar')).toBeVisible()
        assert.equal(await page.getByRole('link', { name: 'Администрирование', exact: true }).count(), 0)
-       // Navigation cancels outstanding fetches. Verify the homepage's real
-       // public reads before leaving it, including response bodies in WebKit.
-       for (const response of responses) {
-        assert.equal(response.status(), 200, response.url())
-        assert.equal(await response.finished(), null, response.url())
-       }
+      })
 
+      await check('organization picker opens a new admin tab with the shared avatar and PIN modal', async () => {
        await page.goto(origin + '/app')
        await expect(page.getByRole('heading', { name: 'Ваши организации', exact: true })).toBeVisible()
        const adminLink = page.getByRole('banner').getByRole('link', { name: 'Администрирование', exact: true })
@@ -169,14 +185,13 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
        assert.equal(await page.locator('.organizations-page').getByRole('link', { name: 'Администрирование', exact: true }).count(), 0)
        await noOverflow()
        parentPage = page
-       const popup = parentPage.waitForEvent('popup')
-       const popupAccess = context.waitForEvent('response', {
-        predicate: response => response.url() === origin + '/api/admin/access'
-         && response.request().frame().page() !== parentPage,
+       const popup = parentPage.waitForEvent('popup', { timeout: 30_000 })
+       const popupAccess = waitForCompletedRequest(context, origin + '/api/admin/access', {
+        matches: request => request.frame().page() !== parentPage,
        })
        const [opened, accessResponse] = await Promise.all([popup, popupAccess, adminLink.click()])
        page = opened
-       assert.equal(accessResponse.status(), 200)
+       assert.equal(accessResponse.request().frame().page(), opened)
        const access = await accessResponse.json()
        assert.equal(access.eligible, true)
        assert.equal(access.state, 'authenticate')
@@ -297,7 +312,7 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
       await check('exit revokes elevation, closes the admin window and leaves organization selection open',async()=>{
        await databasePool.query('UPDATE staffly_admin.accounts SET enabled=true,version=version+1 WHERE user_id=$1',[user.id]);await databasePool.query("UPDATE staffly_admin.challenges SET created_at=now()-interval '2 minutes' WHERE user_id=$1",[user.id]);const headers={Origin:origin,Authorization:'Bearer '+loginData.accessToken};const challenge=await context.request.post(origin+'/api/admin/challenge',{headers,data:{password,purpose:'LOGIN'}});assert.equal(challenge.status(),200);const challengeData=await challenge.json();assert.equal((await context.request.post(origin+'/api/admin/verify',{headers,data:{challengeId:challengeData.challengeId,code:codes.get(email)}})).status(),200);assert.equal((await context.request.post(origin+'/api/admin/unlock',{headers,data:{pin:activePin}})).status(),200);await page.reload();await expect(page.getByRole('heading',{name:'Аналитика продукта',exact:true})).toBeVisible();if(viewport==='mobile'&&await page.getByRole('button',{name:'Открыть навигацию',exact:true}).getAttribute('aria-expanded')!=='true')await page.getByRole('button',{name:'Открыть навигацию',exact:true}).click();const closed=page.waitForEvent('close');await page.getByRole('button',{name:'Выйти из панели',exact:true}).click();await closed;assert(!parentPage.isClosed());assert.equal(new URL(parentPage.url()).pathname,'/app');const denied=await context.request.get(origin+'/api/admin/monitoring/overview',{headers});assert([403,429].includes(denied.status()),'A signed-out elevated session cannot read admin data');if(denied.status()===429)assert.equal((await denied.json()).code,'TOO_MANY_REQUESTS');const valid=(await databasePool.query('SELECT count(*)::int AS count FROM staffly_admin.sessions s JOIN staffly_admin.accounts a ON a.user_id=s.user_id AND a.version=s.grant_version WHERE s.user_id=$1 AND s.revoked_at IS NULL AND s.expires_at>now()',[user.id])).rows[0].count;assert.equal(valid,0,'Elevation was revoked even when the fast UI suite exhausted the real per-account rate budget');assert.equal((await context.request.get(origin+'/api/auth/me',{headers})).status(),200)
       })
-     }finally{await prisma.platformRuntimeNode.updateMany({where:{id:operationsNodeId},data:{stoppedAt:new Date(),ready:false}});await context.close();await writeFile(path.join(output,'admin-interface.json'),JSON.stringify(result,null,2))}
+     }finally{await prisma.platformRuntimeNode.updateMany({where:{id:operationsNodeId},data:{stoppedAt:new Date(),ready:false}});await context.close();await saveProgress()}
    }finally{await browser.close()}
     }
   }
