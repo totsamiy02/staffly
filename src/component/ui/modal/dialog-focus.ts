@@ -1,7 +1,17 @@
-import { createContext, useContext, useLayoutEffect, type RefObject } from 'react'
+import { createContext, useContext, useLayoutEffect, useSyncExternalStore, type RefObject } from 'react'
 import { lockBodyScroll } from '../body-scroll-lock.ts'
 
 const dialogs: HTMLElement[] = []
+const dialogListeners = new Set<() => void>()
+function subscribeToDialogs(listener: () => void) {
+  dialogListeners.add(listener)
+  return () => { dialogListeners.delete(listener) }
+}
+const hasOpenDialogs = () => dialogs.length > 0
+export function useHasOpenDialogs() {
+  return useSyncExternalStore(subscribeToDialogs, hasOpenDialogs, () => false)
+}
+
 export const DialogOpenerContext = createContext<HTMLElement | null | undefined>(undefined)
 let pointerOpener: HTMLElement | null = null
 if (typeof document !== 'undefined') {
@@ -33,6 +43,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true
     const previous = opener !== undefined ? opener : document.activeElement instanceof HTMLElement ? document.activeElement : null
     const releaseScroll = lockBodyScroll(), locked = new Set<HTMLElement>()
     dialogs.push(dialog)
+    if (dialogs.length === 1) dialogListeners.forEach(listener => listener())
     const top = () => dialogs.at(-1) === dialog
     const sync = () => {
       if (!top()) return
@@ -68,6 +79,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true
     return () => {
       observer.disconnect(); document.removeEventListener('keydown', keydown); document.removeEventListener('focusin', focusin)
       const index = dialogs.indexOf(dialog); if (index >= 0) dialogs.splice(index, 1)
+      if (!dialogs.length) dialogListeners.forEach(listener => listener())
       for (const element of locked) { const lock = inertLocks.get(element); if (lock && --lock.count === 0) { element.inert = lock.original; inertLocks.delete(element) } }
       releaseScroll()
       if (previous?.isConnected && !previous.closest('[inert]')) previous.focus({ preventScroll: true })

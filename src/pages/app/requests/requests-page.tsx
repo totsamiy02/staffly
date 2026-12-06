@@ -19,7 +19,7 @@ import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 import DocumentDialog from '../../../component/ui/modal/document-dialog.tsx'
 import './requests.scss'
 import './requests-redesign.scss'
-import { statusLabels } from './request-format.ts'
+import { requestCountLabel, statusLabels } from './request-format.ts'
 import RequestCard from './request-card.tsx'
 import { RequestForm } from './request-form.tsx'
 import { RequestDrawer } from './request-drawer.tsx'
@@ -44,10 +44,10 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
   const types = useRequestTypes(organization.id)
   const [params, setParams] = useSearchParams()
   const initialScope = params.get('tab')
-  const [scope, setScope] = useState<'mine' | 'incoming' | 'history' | 'staffing'>(initialScope === 'staffing' && staffingAccess ? 'staffing' : reviewer && (initialScope === 'incoming' || initialScope === 'history') ? initialScope : initialScope === 'mine' && ownRequests ? 'mine' : defaultScope)
+  const scope = initialScope === 'staffing' && staffingAccess ? 'staffing' : reviewer && (initialScope === 'incoming' || initialScope === 'history') ? initialScope : defaultScope
   const points = useLocations(organization.id)
-  const filters = useModuleFilters('requests', organization.id, {
-    pointId: organization.locationId ?? 'all',
+  const filters = useModuleFilters(scope === 'staffing' ? 'requests-staffing' : 'requests', organization.id, {
+    pointId: scope === 'staffing' ? 'all' : organization.locationId ?? 'all',
     memberId: '',
     from: '',
     to: '',
@@ -80,9 +80,6 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
       return next
     }, { replace: true })
   }, [initialScope, setParams])
-  useLayoutEffect(() => {
-    if (initialScope === 'staffing' && staffingAccess) setScope('staffing'); else if (reviewer && (initialScope === 'incoming' || initialScope === 'history')) setScope(initialScope); else setScope(initialScope === 'mine' && ownRequests ? 'mine' : defaultScope)
-  }, [initialScope, reviewer, staffingAccess, ownRequests, defaultScope])
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(search.trim())
@@ -132,7 +129,7 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
     }}><span aria-hidden="true">＋</span> Создать заявку</button>}>
     <div className="request-list-toolbar">
       <span>
-        {list.data ? `${list.data.pagination.total} заявок` : 'Заявки'}
+        {list.data ? requestCountLabel(list.data.pagination.total) : 'Заявки'}
       </span>
       <button
         className="app-secondary"
@@ -297,7 +294,6 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
           key={request.id}
           request={request}
           incoming={scope !== 'mine'}
-          timezone={organization.timezone}
           onOpen={() => openRequest(request.id)} />)}
       </div>}
       {list.data && <nav className="members-pagination">

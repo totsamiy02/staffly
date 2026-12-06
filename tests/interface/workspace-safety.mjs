@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { randomUUID, createHash } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { writeFile, mkdir } from 'node:fs/promises'
 import { createServer as netServer } from 'node:net'
 import path from 'node:path'
@@ -10,8 +10,8 @@ import { checkNetworkFailures } from './network-failures.mjs'
 
 export async function runWorkspaceSafety({ prisma, env, root, temporary, output, options, startApi }) {
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= path.join(root, 'artifacts/browser-binaries')
-  const { chromium, firefox, webkit, expect } = await import('playwright/test')
-  const { interfaceFixtures } = await import('./fixtures.ts')
+  const { chromium, firefox, webkit, devices, expect } = await import('playwright/test')
+  const { addBrowserSession, interfaceFixtures } = await import('./fixtures.ts')
   const { processReportExport } = await import('../../src/server/schedule/reports/export-jobs.ts')
   const socket = netServer(); await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve))
   const port = socket.address().port; await new Promise(resolve => socket.close(resolve))
@@ -37,13 +37,18 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
           const fixture = await interfaceFixtures('-' + name + '-' + viewport)
           const points = await prisma.organizationLocation.findMany({ where: { organizationId: fixture.org.id }, orderBy: { createdAt: 'asc' } })
           const base = '/app/organizations/' + fixture.org.id, location = '?location=' + fixture.org.locationId
-          const context = await browser.newContext({ viewport: viewport === 'mobile' ? { width: 320, height: 740 } : viewport === 'zoom-200' ? { width: 720, height: 500 } : { width: 1440, height: 1000 }, deviceScaleFactor: viewport === 'zoom-200' ? 2 : 1, reducedMotion: 'reduce', locale: 'ru-RU' })
+          const device = viewport === 'iphone' ? devices['iPhone 13'] : viewport === 'pixel' ? devices['Pixel 7'] : undefined
+          const contextOptions = {
+            viewport: device?.viewport ?? (viewport === 'mobile' ? { width: 320, height: 740 } : viewport === 'zoom-200' ? { width: 720, height: 500 } : { width: 1440, height: 1000 }),
+            deviceScaleFactor: device?.deviceScaleFactor ?? (viewport === 'zoom-200' ? 2 : 1),
+            ...(device ? { userAgent: device.userAgent, isMobile: device.isMobile, hasTouch: device.hasTouch, screen: device.screen } : {}),
+            reducedMotion: 'reduce', locale: 'ru-RU',
+          }
+          const context = await browser.newContext(contextOptions)
           await context.addInitScript(theme => { localStorage.setItem('staffly-cookie-consent', 'necessary'); localStorage.setItem('staffly.theme', theme) }, options.theme ?? 'light')
-          const token = randomUUID() + randomUUID()
-          await prisma.authSession.create({ data: { userId: fixture.owner.id, refreshTokenHash: createHash('sha256').update(token).digest('hex'), idleExpiresAt: new Date(Date.now() + 4 * 3600000), absoluteExpiresAt: new Date(Date.now() + 4 * 3600000) } })
-          await context.addCookies([{ name: 'staffly_refresh', value: token, domain: '127.0.0.1', path: '/api/auth', httpOnly: true, sameSite: 'Lax' }])
+          await addBrowserSession(context, origin, fixture.owner.id)
           const page = await context.newPage()
-          page.on('pageerror', error => result.errors.push({ browser: name, viewport, message: error.message }))
+          page.on('pageerror', error => result.errors.push({ browser: name, viewport, message: error.message, stack: error.stack }))
           const check = async (label, run) => {
             if (options.checks && !options.checks.split(',').some(value => label.includes(value))) return
             try { await run(); result.checks.push({ browser: name, viewport, label, status: 'passed' }); await save() }
@@ -72,6 +77,35 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
           try {
             await page.goto(origin + base + '/events' + location)
             await expect(page.getByRole('button', { name: 'Открыть профиль', exact: true })).toBeVisible({ timeout: 20000 })
+            if (options.checks?.includes('multitab:')) {
+              const { checkMultipleOrganizationTabs } = await import('./multiple-organization-tabs.mjs')
+              await checkMultipleOrganizationTabs({ context, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
+            }
+            if (options.checks?.includes('forms:')) {
+              const { checkOrganizationForms } = await import('./organization-forms.mjs')
+              await checkOrganizationForms({ page, origin, fixture, prisma, check, expect, result, output, name, viewport })
+              await page.goto(origin + base + '/events' + location)
+            }
+            if (options.checks?.includes('request-submit:')) {
+              const { checkRequestSubmissions } = await import('./request-submissions.mjs')
+              await checkRequestSubmissions({ page, origin, fixture, prisma, check, expect, result, output, name, viewport })
+              await page.goto(origin + base + '/events' + location)
+            }
+            if (options.checks?.includes('planning:')) {
+              const { checkPlanningWorkflows } = await import('./planning-workflows.mjs')
+              await checkPlanningWorkflows({ page, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
+              await page.goto(origin + base + '/events' + location)
+            }
+            if (options.checks?.includes('shift-offers:')) {
+              const { checkShiftOfferWorkflows } = await import('./shift-offer-workflows.mjs')
+              await checkShiftOfferWorkflows({ browser, page, origin, fixture, prisma, check, expect, result, output, name, viewport })
+              await page.goto(origin + base + '/events' + location)
+            }
+            if (options.checks?.includes('event-audience:')) {
+              const { checkEventAudiences } = await import('./event-audiences.mjs')
+              await checkEventAudiences({ browser, page, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
+              await page.goto(origin + base + '/events' + location)
+            }
             await checkNetworkFailures({ browser, page, context, origin, base, location, fixture, prisma, check, expect, result, output, name, viewport })
             await check('modal close protection and draft restore after reload', async () => {
               await openEvent()
@@ -374,21 +408,21 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
               await page.getByRole('button', { name: 'Восстановить документ', exact: true }).click()
               await expect.poll(async () => (await prisma.document.findUniqueOrThrow({ where: { id: fixture.document.id } })).deletedAt).toBeNull()
               await page.getByRole('button', { name: 'Вернуться в библиотеку', exact: true }).click()
-              assert.equal(await page.locator('.document-list-columns').evaluate(node => {
-                const folders = [...document.querySelectorAll('.document-list .document-folder-row')]
+              const library = page.locator('.document-list').filter({ has: page.getByRole('heading', { name: 'Папки и документы организации', exact: true }) })
+              await expect(library.getByRole('button', { name: new RegExp('^' + restricted.name) })).toBeVisible()
+              assert.equal(await library.locator('.document-list-columns').evaluate(node => {
+                const folders = [...node.closest('.document-list').querySelectorAll('.document-folder-row')]
                 return folders.every(folder => Boolean(folder.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING))
               }), true, 'File column labels must follow folders')
               await expect(page.getByLabel('Область текущего списка')).toHaveCount(0)
               const libraryShot = name + '-' + viewport + '-unified-library.png'
-              await page.locator('.document-list').screenshot({ path: path.join(output, libraryShot) }); result.screenshots.push(libraryShot)
+              await library.screenshot({ path: path.join(output, libraryShot) }); result.screenshots.push(libraryShot)
 
               for (const [person, granted] of [[recipient, true], [fixture.people[1], false]]) {
                 const employeeContext = await browser.newContext({ viewport: viewport === 'mobile' ? { width: 320, height: 740 } : { width: 1440, height: 1000 }, reducedMotion: 'reduce', locale: 'ru-RU' })
                 await employeeContext.addInitScript(() => localStorage.setItem('staffly-cookie-consent', 'necessary'))
                 await prisma.user.update({ where: { id: person.userId }, data: { passwordHash: fixture.owner.passwordHash } })
-                const refresh = randomUUID() + randomUUID()
-                await prisma.authSession.create({ data: { userId: person.userId, refreshTokenHash: createHash('sha256').update(refresh).digest('hex'), idleExpiresAt: new Date(Date.now() + 3600000), absoluteExpiresAt: new Date(Date.now() + 3600000) } })
-                await employeeContext.addCookies([{ name: 'staffly_refresh', value: refresh, domain: '127.0.0.1', path: '/api/auth', httpOnly: true, sameSite: 'Lax' }])
+                await addBrowserSession(employeeContext, origin, person.userId)
                 const employeePage = await employeeContext.newPage()
                 employeePage.on('pageerror', error => result.errors.push({ browser: name, viewport, message: error.message }))
                 try {
@@ -465,12 +499,18 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
               await page.goto(origin + base + location)
               await checkLifecycleBoundaries({ browser, page, origin, base, location, fixture, prisma, check, expect, result, output, name, viewport })
             }
+            if (options.checks?.includes('release-boundaries:')) {
+              const { checkReleaseBoundaries } = await import('./release-boundaries.mjs')
+              await checkReleaseBoundaries({ browser, page, context, contextOptions, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
+            }
           } finally { await context.close() }
         }
       } finally { await browser.close() }
     }
-    assert.equal(result.errors.length, 0, 'Browser runtime errors')
-    result.status = 'passed'; await save(); return result
+    result.status = result.errors.length === 0 ? 'passed' : 'failed'
+    await save()
+    assert.deepEqual(result.errors, [], 'Browser runtime errors')
+    return result
   } finally {
     await server.close()
     if (process.platform === 'darwin') await new Promise(resolve => { const child = spawn('/bin/chmod', ['-RN', firefoxHome], { stdio: 'ignore' }); child.once('error', resolve); child.once('exit', resolve) })

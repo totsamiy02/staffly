@@ -98,6 +98,15 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                 await page.goto(origin + route, { waitUntil: 'domcontentloaded' }); await settle(page)
                 assert.equal(await page.locator('html').getAttribute('data-theme'), theme, 'The requested theme did not initialize')
                 entry.geometry = await pageGeometry(page)
+                if (routeName === 'employees' && width <= 760) {
+                  const banner = page.locator('.workspace-location-banner')
+                  const pointTextFits = await banner.evaluate(element => {
+                    const label = Array.from(element.querySelectorAll('span')).find(span => span.textContent === 'Рабочая точка:')
+                    const text = [label, element.querySelector('strong'), element.lastElementChild]
+                    return text.every(item => item && item.clientWidth > 0 && item.scrollWidth <= item.clientWidth + 1)
+                  })
+                  results.checks.push({ browser: name, preset, name: 'workspace-location-text-fits', passed: pointTextFits })
+                }
                 await page.waitForFunction(() => !document.querySelector('[aria-modal=true] .app-spinner'))
                 await page.waitForTimeout(220)
                 const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()

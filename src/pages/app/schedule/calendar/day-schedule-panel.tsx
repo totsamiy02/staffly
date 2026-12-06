@@ -17,6 +17,8 @@ type Props = {
   locationId?: string
   shifts: WorkShift[]
   absences: EmployeeAbsence[]
+  loading?: boolean
+  retrySchedule?: () => void
   ownMemberId?: string
   focusedShiftId: string | null
   historical?: boolean
@@ -28,7 +30,7 @@ type Props = {
   onClose: () => void
 }
 
-export default function DaySchedulePanel({ date, timezone, locationName, locationId, shifts, absences, ownMemberId, focusedShiftId, historical, coverage, actions, renderShiftActions, onAbsence, canOpenAbsence, onClose }: Props) {
+export default function DaySchedulePanel({ date, timezone, locationName, locationId, shifts, absences, loading, retrySchedule, ownMemberId, focusedShiftId, historical, coverage, actions, renderShiftActions, onAbsence, canOpenAbsence, onClose }: Props) {
   const [tab, setTab] = useState<'shifts' | 'coverage'>('shifts')
   const [search, setSearch] = useState('')
   const body = useRef<HTMLDivElement>(null)
@@ -37,7 +39,8 @@ export default function DaySchedulePanel({ date, timezone, locationName, locatio
   const visibleShifts = shifts.filter(shift => matches(shift.memberName, shift.positionName ?? '')).sort((a, b) => a.scheduledStartAt.localeCompare(b.scheduledStartAt) || a.memberName.localeCompare(b.memberName, 'ru'))
   const visibleAbsences = absences.filter(absence => matches(absence.memberName))
   const showSearch = shifts.length + absences.length > 7 || !!search
-  const activeTab = coverage ? tab : 'shifts'
+  const scheduleReady = !loading && !retrySchedule
+  const activeTab = coverage && scheduleReady ? tab : 'shifts'
   const weekday = new Intl.DateTimeFormat('ru', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
 
   // Scroll only the list, keeping the header and day actions in place.
@@ -52,13 +55,18 @@ export default function DaySchedulePanel({ date, timezone, locationName, locatio
       <div><p className="app-eyebrow">{historical ? 'История смены' : 'Расписание на день'}</p><h2>{displayDate(date).replace(/\s*г\.$/, '')}</h2><p className="day-schedule-panel__subtitle"><span>{weekday}</span>{locationName && <> · {locationName}</>}</p></div>
       <button type="button" aria-label="Закрыть расписание дня" onClick={onClose}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg></button>
     </header>
-    <div className="day-schedule-panel__tools">
+    {scheduleReady && <div className="day-schedule-panel__tools">
       {coverage ? <SegmentedNav label="Содержимое дня" className="day-schedule-panel__tabs"><button type="button" aria-pressed={activeTab === 'shifts'} onClick={() => setTab('shifts')}>Смены · {shifts.length}</button><button type="button" aria-pressed={activeTab === 'coverage'} onClick={() => setTab('coverage')}>Потребность</button></SegmentedNav> : <p className="day-schedule-panel__count">Смены · {shifts.length}{absences.length > 0 && ` · Отсутствия · ${absences.length}`}</p>}
       {showSearch && activeTab === 'shifts' && <div className="day-schedule-panel__search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg><input type="search" aria-label="Найти сотрудника или должность" placeholder="Сотрудник или должность" value={search} onChange={event => { setSearch(event.target.value); if (body.current) body.current.scrollTop = 0 }} /></div>}
-    </div>
+    </div>}
   </>}>
     <div ref={body} className="day-schedule-panel__body" tabIndex={0} aria-label={activeTab === 'shifts' ? 'Список смен и отсутствий' : 'Потребность дня'}>
-      {activeTab === 'coverage' ? coverage : <>
+      {loading && <div className="day-schedule-panel__empty" role="status">Загружаем расписание…</div>}
+      {retrySchedule && !loading && <div className="day-schedule-panel__empty">
+        <strong role="alert">Не удалось загрузить расписание</strong>
+        <button type="button" className="app-secondary" onClick={retrySchedule}>Повторить</button>
+      </div>}
+      {scheduleReady && (activeTab === 'coverage' ? coverage : <>
         {query && <p className="day-schedule-panel__results" role="status">Найдено: {visibleShifts.length + visibleAbsences.length} из {shifts.length + absences.length}</p>}
         {!visibleShifts.length && !visibleAbsences.length && <div className="day-schedule-panel__empty"><strong>{query ? 'Никого не нашли' : 'Свободный день'}</strong><p>{query ? 'Попробуйте другое имя или должность.' : 'На эту дату смен и отсутствий нет.'}</p>{query && <button type="button" className="app-secondary" onClick={() => setSearch('')}>Сбросить поиск</button>}</div>}
         {visibleShifts.map(shift => {
@@ -94,7 +102,7 @@ export default function DaySchedulePanel({ date, timezone, locationName, locatio
           </article>
         })}
         {visibleAbsences.length > 0 && <section className="day-schedule-panel__absences" aria-label="Отсутствия"><h3>Отсутствия · {visibleAbsences.length}</h3>{visibleAbsences.map(absence => <article className="day-schedule-absence" key={absence.id}><div className="day-schedule-card__person"><MemberAvatar memberId={absence.memberId} locationId={locationId} name={absence.memberName} url={absence.memberAvatarUrl} className="app-avatar day-schedule-card__avatar" /><div><MemberProfileLink memberId={absence.memberId} locationId={locationId}><strong>{absence.memberName}</strong></MemberProfileLink><p>{absenceNames[absence.type]}</p></div></div><small>{displayDate(absence.startDate)} — {displayDate(absence.endDate)}</small>{canOpenAbsence(absence) && <button type="button" className="app-secondary" onClick={() => onAbsence(absence)}>Открыть отсутствие</button>}</article>)}</section>}
-      </>}
+      </>)}
     </div>
     {actions && <footer className="day-schedule-panel__footer">{actions}</footer>}
   </DocumentDialog>

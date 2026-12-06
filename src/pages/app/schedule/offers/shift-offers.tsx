@@ -44,6 +44,7 @@ function WholeShiftOfferForm({ organization, shift, onClose, onCreated }: { orga
   const [audience, setAudience] = useState<'person' | 'all'>('all')
   const [recipientId, setRecipientId] = useState(''), [targetId, setTargetId] = useState(''), [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const safety = useFormSafety({ scope: 'shift-offer:' + shift.id, value: { kind, audience, recipientId, targetId, comment }, busy })
   const candidate = query.data?.candidates.find(c => c.id === recipientId)
   const target = candidate?.shifts.find(s => s.id === targetId)
   const settings = query.data
@@ -55,11 +56,13 @@ function WholeShiftOfferForm({ organization, shift, onClose, onCreated }: { orga
     setBusy(true); setError('')
     try {
       const result = await apiRequest<{ offer: ShiftOffer }>(`/organizations/${organization.id}/schedule/offers`, { method: 'POST', body: { sourceShiftId: shift.id, kind, recipientMemberId: kind === 'SWAP' || audience === 'person' ? recipientId : null, targetShiftId: kind === 'SWAP' ? targetId : null, comment: comment.trim() || null } })
-      await invalidateOrganizationWork(cache, organization.id); toast('Предложение отправлено', 'success'); onCreated(result.offer.id); onClose()
+      await invalidateOrganizationWork(cache, organization.id)
+      safety.markSaved()
+      toast('Предложение отправлено', 'success'); onCreated(result.offer.id); onClose()
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Не удалось отправить предложение.'); await invalidateOrganizationWork(cache, organization.id) }
     finally { setBusy(false) }
   }
-  return <AnimatedOverlay variant="modal" className="shift-offer-overlay" onClose={onClose} dismissible={!busy}>{close => <DocumentDialog title="Передать или обменять" eyebrow="" className="shift-offer-dialog shift-offer-dialog--form" onClose={close} busy={busy}><form className="shift-offer-form" onSubmit={event => void submit(event)}>
+  return <AnimatedOverlay variant="modal" className="shift-offer-overlay" onClose={onClose} dismissible={!busy}>{close => <DocumentDialog title="Передать или обменять" eyebrow="" className="shift-offer-dialog shift-offer-dialog--form" onClose={close} busy={busy}><form ref={safety.ref} className="shift-offer-form" onSubmit={event => void submit(event)}>
     <OfferShiftCard shift={source} locationName={organization.location?.name ?? 'Точка'} label={kind === 'SWAP' ? 'Вы отдаёте' : 'Ваша смена'} tone={kind === 'SWAP' ? 'out' : undefined} />
     {query.isLoading ? <div className="app-state"><span className="app-spinner" />Подбираем коллег…</div> : query.isError ? <div className="app-state" role="alert">{query.error.message}<button type="button" className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div> : <>
       <div className="offer-operation"><SegmentedNav label="Передача или обмен"><button type="button" aria-pressed={kind === 'TRANSFER'} disabled={busy || !canAccess(organization,'offers.transfer')} onClick={() => { setKind('TRANSFER'); setTargetId('') }}><OfferIcon kind="send" />Передать смену</button><button type="button" aria-pressed={kind === 'SWAP'} disabled={busy || !canAccess(organization,'offers.swap')} onClick={() => setKind('SWAP')}><OfferIcon kind="swap" />Обменяться</button></SegmentedNav></div>

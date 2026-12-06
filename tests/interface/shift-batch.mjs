@@ -234,8 +234,26 @@ export async function runShiftBatch({ prisma, env, root, temporary, output, opti
                 await expect(dialog.locator('.batch-shift')).toHaveCount(15)
                 await prisma.workShift.delete({ where: { id: conflict.id } })
                 await dialog.getByRole('textbox', { name: 'Комментарий ко всем сменам', exact: true }).fill('Массовое назначение для приёмки')
-                await dialog.getByRole('button', { name: 'Создать 15 смен', exact: true }).click()
-                await expect(dialog).toBeHidden()
+                const calendarPath = `/api/organizations/${org.id}/schedule`
+                const calendarRequest = url => url.pathname === calendarPath
+                const allowRefresh = Promise.withResolvers()
+                const delayCalendar = async route => {
+                  await allowRefresh.promise
+                  await route.continue()
+                }
+                await page.route(calendarRequest, delayCalendar)
+                try {
+                  const [savedResponse] = await Promise.all([
+                    page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/shifts/batch')),
+                    page.waitForRequest(request => calendarRequest(new URL(request.url()))),
+                    dialog.getByRole('button', { name: 'Создать 15 смен', exact: true }).click(),
+                  ])
+                  assert.equal(savedResponse.status(), 201)
+                  await expect(dialog).toBeHidden()
+                } finally {
+                  allowRefresh.resolve()
+                  await page.unrouteAll({ behavior: 'wait' })
+                }
                 const saved = await prisma.workShift.findMany({ where: { organizationId: org.id }, orderBy: { scheduledStartAt: 'asc' } })
                 assert.equal(saved.length, 15)
                 for (const shift of saved) {

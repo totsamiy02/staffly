@@ -3,6 +3,7 @@ import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import { AvailabilityIcon } from '../availability/availability-elements.tsx'
 import UnassignedShiftsNotice from '../../organizations/unassigned-shifts-notice.tsx'
 import { calculateWorkTime, workTimeStateNames } from '../../../../shared/work-time.ts'
+import { isCalendarDate } from '../../../../shared/date-time.ts'
 import SegmentedNav from '../../../../component/ui/segmented-nav/segmented-nav.tsx'
 import AsyncPanel from '../../../../component/ui/async-panel.tsx'
 import { accountedTimeLabel } from '../../../../app/schedule/time/time-correction.ts'
@@ -75,10 +76,12 @@ export default function SchedulePage({ organization, historyMode = false }: { or
   const returnTab = ['mine', 'incoming', 'history'].includes(searchParams.get('returnTab') ?? '') ? searchParams.get('returnTab')! : 'mine'
   const returnToRequest = requestId && /^[0-9a-f-]{36}$/i.test(requestId) ? '/app/organizations/' + organization.id + '/requests?location=' + (organization.locationId ?? '') + '&tab=' + returnTab + '&request=' + requestId : null
   const requestedMonth = searchParams.get('month')
-  const initialMonth = requestedMonth && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : currentMonth
+  const requestedDay = searchParams.get('day')
+  const initialDay = isCalendarDate(requestedDay) ? requestedDay : null
+  const initialMonth = initialDay?.slice(0, 7) ?? (requestedMonth && isCalendarDate(`${requestedMonth}-01`) ? requestedMonth : currentMonth)
   const [month, setMonth] = useState(initialMonth)
   const [shiftView, setShiftView] = useState<'all' | 'mine'>(searchParams.get('view') === 'mine' ? 'mine' : 'all')
-  const [selectedDate, setSelectedDate] = useState<string | null>(searchParams.get('day'))
+  const [selectedDate, setSelectedDate] = useState<string | null>(initialDay)
   const [focusedShiftId, setFocusedShiftId] = useState<string | null>(null)
   const [replacementShiftId, setReplacementShiftId] = useState<string | null>(null)
   const [editing, setEditing] = useState<WorkShift | null>(null)
@@ -97,7 +100,7 @@ export default function SchedulePage({ organization, historyMode = false }: { or
   const members = useOrganizationMembers(organization.id)
   const ownMemberId = organization.viewerMemberId ?? members.data?.members.find((member) => member.userId === user?.id)?.id
   const [calendarView, setCalendarView] = useState<'month' | 'week' | 'day' | 'list'>('month')
-  const [previewDate, setPreviewDate] = useState(searchParams.get('day') ?? (initialMonth === currentMonth ? todayDate : `${initialMonth}-01`))
+  const [previewDate, setPreviewDate] = useState(initialDay ?? (initialMonth === currentMonth ? todayDate : `${initialMonth}-01`))
   const points = useLocations(organization.id)
   const visibleShifts = (schedule.data?.shifts ?? []).filter(shift => (historyMode || shift.status !== 'CANCELLED') && (shiftView === 'all' || shift.memberId === ownMemberId))
   const previewShifts = visibleShifts.filter(shift => shiftCoversDate(shift, previewDate, organization.timezone)).sort((a, b) => a.scheduledStartAt.localeCompare(b.scheduledStartAt))
@@ -130,8 +133,9 @@ export default function SchedulePage({ organization, historyMode = false }: { or
   }, [organization.timezone, schedule.data, schedule.isPlaceholderData, searchParams, setSearchParams, linkedDetails.data])
 
   useLayoutEffect(() => {
-    const nextMonth = searchParams.get('month')
-    if (nextMonth && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(nextMonth)) setMonth(nextMonth)
+    const linkedDay = searchParams.get('day')
+    const nextMonth = isCalendarDate(linkedDay) ? linkedDay.slice(0, 7) : searchParams.get('month')
+    if (nextMonth && isCalendarDate(`${nextMonth}-01`)) setMonth(nextMonth)
     setShiftView(searchParams.get('view') === 'mine' ? 'mine' : 'all')
   }, [searchParams])
 
@@ -181,6 +185,22 @@ export default function SchedulePage({ organization, historyMode = false }: { or
     }
     chooseDay(previewDate)
     if (shift) setFocusedShiftId(shift.id)
+  }
+
+  function closeDay() {
+    setSelectedDate(null)
+    setFocusedShiftId(null)
+    setLinkedShift(null)
+    if (returnToRequest) {
+      navigate(returnToRequest, { replace: true })
+    } else if (searchParams.has('day')) {
+      setSearchParams(previous => {
+        const next = new URLSearchParams(previous)
+        next.delete('day')
+        next.set('month', month)
+        return next
+      }, { replace: true })
+    }
   }
 
   async function cancel(close: () => void) {
@@ -251,13 +271,15 @@ export default function SchedulePage({ organization, historyMode = false }: { or
     {offersOpen && <ShiftOffersPanel organization={organization} offerId={searchParams.get('offer')} onOffer={id => openOffer(id)} onClose={closeOffers} />}
     {offeringShift && <ShiftOfferForm organization={organization} shift={offeringShift} onClose={() => setOfferingShift(null)} onCreated={id => openOffer(id)} />}
     {dayOffShift && <AnimatedOverlay variant="modal" onClose={() => setDayOffShift(null)}>{close => <Suspense fallback={<div className="route-loading" role="status">Загрузка формы…</div>}><RequestForm organization={organization} initialSystemCode="DAY_OFF" initialShiftId={dayOffShift.id} onClose={close} /></Suspense>}</AnimatedOverlay>}
-    {selectedDate && !adding && !editing && !offersOpen && !offeringShift && !searchParams.has('absences') && <AnimatedOverlay variant="modal" className="day-schedule-overlay" onClose={() => { setSelectedDate(null); setFocusedShiftId(null); setLinkedShift(null); if (returnToRequest) navigate(returnToRequest, { replace: true }) }}>{close => <DaySchedulePanel
+    {selectedDate && !adding && !editing && !offersOpen && !offeringShift && !searchParams.has('absences') && <AnimatedOverlay variant="modal" className="day-schedule-overlay" onClose={closeDay}>{close => <DaySchedulePanel
       key={selectedDate}
       date={selectedDate}
       timezone={organization.timezone}
       locationName={organization.location?.name ?? points.data?.locations.find(point => point.id === organization.locationId)?.name}
       locationId={organization.locationId}
       shifts={selectedShifts}
+      loading={!historyMode && (schedule.isLoading || schedule.isPlaceholderData)}
+      retrySchedule={!historyMode && schedule.isError && !schedule.data ? () => { void schedule.refetch() } : undefined}
       absences={selectedAbsences.map(absence => ({ ...absence, memberAvatarUrl: absence.memberAvatarUrl ?? members.data?.members.find(member => member.id === absence.memberId)?.avatarUrl }))}
       ownMemberId={ownMemberId}
       focusedShiftId={focusedShiftId}

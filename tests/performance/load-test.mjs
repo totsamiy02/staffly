@@ -103,7 +103,8 @@ async function startApi() {
   api.stderr.on('data', chunk => { apiLog += chunk })
   api.on('message', message => metrics.push({ ...message, time: Date.now() }))
   const url = `http://127.0.0.1:${port}`
-  for (let i = 0; i < 100; i++) {
+  const readyDeadline = Date.now() + 30_000
+  while (Date.now() < readyDeadline) {
     if (api.exitCode !== null) throw new Error(`API exited: ${apiLog.slice(-3000)}`)
     try {
       const response = await fetch(url + '/api/database-status', { signal: AbortSignal.timeout(1000) })

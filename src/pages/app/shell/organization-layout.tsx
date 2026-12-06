@@ -116,7 +116,14 @@ export default function OrganizationLayout() {
       <nav aria-label="Разделы организации">{navigation.filter(([path]) => !path || path === 'settings' && organization.owner || (modulePermissions[path] ?? []).some(p => canAccess(organization,p))).map(([path, label]) => <NavLink end title={sidebarCollapsed ? label : undefined} to={moduleRoute(user?.id ?? '', organization.id, path, organization.locationId)} key={label}><NavigationIcon section={path} /><span>{label}</span>{path === 'documents' && <DocumentNavBadge organizationId={organization.id} />}</NavLink>)}</nav>
       <div className="workspace-sidebar__footer"><NavLink className="workspace-sidebar__back" title={sidebarCollapsed ? 'Все организации' : undefined} to="/app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h16" /></svg><span>Все организации</span></NavLink><Link className="workspace-sidebar__guide" to="/guide" title="Справочник" aria-label="Справочник"><GuideIcon name="book" /><span>Справочник</span></Link></div>
     </aside>
-    <main className="workspace-content" key={currentSegment ? organization.locationId : organization.id}>{currentSegment && <div className="workspace-location-banner" data-tone={locationTone(organization.locationId ?? '')}><span className="workspace-location-banner__organization" title={organization.name}>{organization.name}</span><NavigationIcon section="location" /><span>Рабочая точка:</span><strong title={organization.location?.name}>{organization.location?.name}</strong>{locationAddress && <span title={locationAddress}>{locationAddress}</span>}</div>}
+    <main className="workspace-content" key={currentSegment ? organization.locationId : organization.id}>
+      {currentSegment && <div className="workspace-location-banner" data-tone={locationTone(organization.locationId ?? '')}>
+        <span className="workspace-location-banner__organization" title={organization.name}>{organization.name}</span>
+        <NavigationIcon section="location" />
+        <span className="workspace-location-banner__label">Рабочая точка:</span>
+        <strong title={organization.location?.name}>{organization.location?.name}</strong>
+        {locationAddress && <span className="workspace-location-banner__address" title={locationAddress}>{locationAddress}</span>}
+      </div>}
       {query.isPlaceholderData ? <section className="route-loading" role="status">Переключаем точку…</section> : <Routes>
         <Route index element={module(<OrganizationDashboard organization={organization} />)} />
         <Route path="employees" element={module(<OrganizationMembers organization={organization} />)} />

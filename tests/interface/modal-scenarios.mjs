@@ -1,5 +1,6 @@
 export async function modalScenarios({ page, origin, fixture, capture }) {
   const base = `/app/organizations/${fixture.org.id}`
+  await checkScheduleDayLinks({ page, origin, base, fixture, capture })
   const cases = [
     ['event-form', base + '/events', /Создать событие/],
     ['document-form', base + '/documents', /Загрузить документ/],
@@ -95,4 +96,57 @@ export async function modalScenarios({ page, origin, fixture, capture }) {
     await capture('employee-profile', page)
     await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' })
   } catch (error) { await capture('employee-profile', page, error.message) }
+}
+
+async function checkScheduleDayLinks({ page, origin, base, fixture, capture }) {
+  const schedule = base + '/schedule'
+  const month = fixture.draft.fromDate.toISOString().slice(0, 7)
+  const day = `${month}-12`
+  const link = `${origin}${schedule}?month=2025-01&day=${day}`
+  const scheduleRequest = url => url.pathname === `/api${schedule.slice('/app'.length)}`
+  const responseGate = Promise.withResolvers()
+  const delaySchedule = async route => {
+    await responseGate.promise
+    await route.continue()
+  }
+  await page.route(scheduleRequest, delaySchedule)
+  try {
+    await page.goto(link)
+    const dialog = page.getByRole('dialog', { name: /Расписание на день:/ })
+    await dialog.waitFor()
+    const falseEmpty = await dialog.getByText('Свободный день', { exact: true }).isVisible()
+    const pending = await dialog.getByRole('status').filter({ hasText: 'Загружаем расписание' }).isVisible()
+    await capture('schedule-day-loading', page, pending && !falseEmpty ? undefined : 'The day dialog presented a pending schedule as empty.')
+    responseGate.resolve()
+    await dialog.locator('.day-schedule-card').first().waitFor()
+    await capture('schedule-day-loaded', page)
+    await dialog.getByRole('button', { name: 'Закрыть расписание дня' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    if (new URL(page.url()).searchParams.has('day')) throw new Error('Closing a linked day left the dialog in the URL.')
+  } finally {
+    responseGate.resolve()
+    await page.unroute(scheduleRequest, delaySchedule)
+  }
+
+  const failSchedule = route => route.abort('failed')
+  await page.route(scheduleRequest, failSchedule)
+  try {
+    await page.goto(link)
+    const dialog = page.getByRole('dialog', { name: /Расписание на день:/ })
+    await dialog.getByRole('alert').filter({ hasText: 'Не удалось загрузить расписание' }).waitFor()
+    await capture('schedule-day-error', page)
+    await page.unroute(scheduleRequest, failSchedule)
+    await dialog.getByRole('button', { name: 'Повторить', exact: true }).click()
+    await dialog.locator('.day-schedule-card').first().waitFor()
+  } finally {
+    await page.unroute(scheduleRequest, failSchedule)
+  }
+
+  await page.goto(`${origin}${schedule}?month=${month}&day=${month}-32`)
+  const content = page.locator('.schedule-page,.workspace-problem').first()
+  await content.waitFor()
+  await content.scrollIntoViewIfNeeded()
+  const calendar = await page.getByRole('heading', { name: 'Расписание', exact: true }).isVisible()
+  const dialog = await page.getByRole('dialog', { name: /Расписание на день:/ }).isVisible()
+  await capture('schedule-day-invalid-date', page, calendar && !dialog ? undefined : 'An invalid day link prevented the calendar from loading.')
 }

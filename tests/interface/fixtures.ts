@@ -3,6 +3,22 @@ import { hash } from 'argon2'
 import { prisma } from '../../src/server/db.ts'
 import { createBusinessOrganization } from '../support/business-organization.ts'
 import { storage } from '../../src/server/storage/provider.ts'
+import type { BrowserContext } from 'playwright'
+
+export async function addBrowserSession(context: BrowserContext, origin: string, userId: string) {
+  const refresh = randomUUID() + randomUUID()
+  const browser = randomUUID() + randomUUID()
+  const digest = (token: string) => createHash('sha256').update(token).digest('hex')
+  const expires = new Date(Date.now() + 4 * 3600000)
+  await prisma.authSession.create({ data: {
+    userId, refreshTokenHash: digest(refresh), browserTokenHash: digest(browser), idleExpiresAt: expires, absoluteExpiresAt: expires,
+  } })
+  const cookie = { domain: new URL(origin).hostname, path: '/api/auth', httpOnly: true, sameSite: 'Lax' as const }
+  await context.addCookies([
+    { ...cookie, name: 'staffly_refresh', value: refresh },
+    { ...cookie, name: 'staffly_browser', value: browser },
+  ])
+}
 
 export async function interfaceFixtures(namespace = '') {
   const password = 'Interface-Test-Only-4729!'

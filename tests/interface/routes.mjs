@@ -11,6 +11,7 @@ export function interfaceRoutes(fixture) {
     ['organizations', '/app', true], ['create-organization', '/app/organizations/new', true],
     ...['profile', 'security', 'documents', 'notifications'].map(section => [`account-${section}`, `/app/settings?section=${section}`, true]),
     ['dashboard', root, true], ['employees', root + '/employees', true], ['schedule', root + '/schedule', true], ['demand', root + '/schedule/demand', true], ['drafts', root + '/schedule/drafts', true], ['draft-detail', root + '/schedule/drafts/' + fixture.draft.id, true], ['schedule-history', root + '/schedule/history', true], ['statistics', root + '/schedule/statistics', true], ['work-time', root + '/schedule/work-time', true],
+    ['timesheet', root + '/schedule/timesheet', true],
     ...['mine', 'incoming', 'history', 'staffing', 'vacations', 'offers'].map(tab => [`requests-${tab}`, root + '/requests?tab=' + tab, true]),
     ['events', root + '/events', true], ['documents', root + '/documents', true],
     ...['profile', 'locations', 'schedule', 'requests', 'roles', 'access', 'subscription'].map(section => [`settings-${section}`, root + '/settings?section=' + section, true]),

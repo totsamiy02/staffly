@@ -690,8 +690,42 @@
 .workspace-point__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 550; small { display: block; font-size: 10px; opacity: .7; } }
 .workspace-point__selected { flex: 0 0 5px; height: 5px; margin-left: auto; border-radius: 50%; }
 .workspace-point[aria-checked=true] .workspace-point__selected { background: currentColor; }
-.workspace-location-banner { display: flex; align-items: center; gap: 8px; min-width: 0; height: 24px; margin-bottom: 14px; font-size: 12px; color: var(--theme-muted,#888); > svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--point-color); } strong { color: var(--point-color); max-width: 45%; flex-shrink: 0; font-weight: 550; } strong, > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } > span { border-left: 1px solid var(--theme-border,#ddd); padding-left: 8px; } }
+.workspace-location-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 24px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--theme-muted,#888);
+
+  > svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--point-color); }
+  > strong { color: var(--point-color); max-width: 45%; flex-shrink: 0; font-weight: 550; }
+  > strong, > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  > span { border-left: 1px solid var(--theme-border,#ddd); padding-left: 8px; }
+  > .workspace-location-banner__label { flex-shrink: 0; }
+}
 .workspace-content:has(> .workspace-location-banner) { padding-top: 22px; }
+@media (max-width: 760px) {
+  .workspace-location-banner {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    align-items: start;
+    gap: 3px 8px;
+
+    > svg { margin-top: 1px; }
+    > .workspace-location-banner__organization { display: none; }
+    > .workspace-location-banner__label { grid-column: 2; }
+    > span { border: 0; padding: 0; }
+    > strong, > .workspace-location-banner__address {
+      grid-column: 2;
+      max-width: none;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+  }
+}
 @media (min-width: 1101px) {
   .workspace-shell--collapsed .workspace-point { justify-content: center; padding: 7px 0; }
   .workspace-shell--collapsed .workspace-point__name, .workspace-shell--collapsed .workspace-point__selected { display: none; }

@@ -286,7 +286,7 @@ export default function ShiftFormModal({ organization, members, date, shift, act
           body: { availabilityConfirmation, availabilityReason, timesheetReason: reason, openingHoursConfirmation, acknowledgeAbsence, acknowledgeWorkload, positionId: positionId || null, memberId, startDate, startTime, endDate, endTime, breakMinutes: 0, description },
         })
       }
-      await invalidateOrganizationWork(queryClient, organization.id)
+      void invalidateOrganizationWork(queryClient, organization.id)
       toast(draft ? 'Предварительный график сохранён' : actual ? 'Рабочее время обновлено' : shift ? 'Смена изменена' : 'Смены добавлены', 'success')
       safety.markSaved()
       close()

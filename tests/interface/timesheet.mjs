@@ -71,7 +71,11 @@ export async function runTimesheet({ prisma, env, root, output, options, tempora
           assert(sizes.scroll<=sizes.width+1,'Timesheet must fit viewport')
         }
         try {
-          await page.goto(`${origin}/app/organizations/${org.id}/schedule?month=2025-10&day=2025-10-02&location=${org.locationId}`)
+          const [calendarResponse] = await Promise.all([
+            page.waitForResponse(response => new URL(response.url()).pathname === `/api/organizations/${org.id}/schedule`),
+            page.goto(`${origin}/app/organizations/${org.id}/schedule?month=2025-10&day=2025-10-02&location=${org.locationId}`),
+          ])
+          assert(calendarResponse.ok(), 'The linked day must load its calendar')
           const day = page.getByRole('dialog', { name: /Расписание на день:/ })
           await expect(day.locator('.day-schedule-card__time')).toContainText('Предварительно')
           await expect(day.locator('.day-schedule-card__time')).toContainText('Подтверждено—')

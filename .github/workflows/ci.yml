@@ -203,6 +203,14 @@ jobs:
         env:
           PERSONNEL_THEME: ${{ matrix.theme }}
           PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Verify forms, requests, events, planning, tabs, plans and scoped roles
+        run: |
+          for checks in 'multitab:' 'forms:' 'request-submit:' 'planning:,shift-offers:' 'event-audience:' 'release-boundaries:'; do
+            node --import tsx tests/performance/load-test.mjs --profile=workspace --checks="$checks" --browsers=chrome --viewports=desktop,mobile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output="artifacts/tests/personnel/workspace-${checks%%:*}"
+          done
+        env:
+          PERSONNEL_THEME: ${{ matrix.theme }}
+          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
       - name: Verify timesheet closure, corrections and accounting Excel
         run: npm run test:timesheet -- --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/timesheet
         env:

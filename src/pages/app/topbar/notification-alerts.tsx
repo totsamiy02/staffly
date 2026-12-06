@@ -36,7 +36,7 @@ export default function NotificationAlerts({ organizationId, suppressed }: { org
       pending.set(item.id,item.organization.id)
       const id = `notice:${item.id}`
       const close = () => { pending.delete(item.id); dismiss(id) }
-      enqueue({ id, duration: 7000, className: 'notification-alert', content: <NotificationItem item={item} floating compact showOrganization={!organizationId} now={Date.now()} busy={actions.read.isPending} onDismiss={close} onNavigate={close} onRead={(id, unread) => actions.read.mutate({ id, unread })} onInvite={(id, action) => actions.invitation.mutate({ id, action })} /> })
+      enqueue({ id, duration: 7000, className: 'notification-alert', deferDuringDialog: true, content: <NotificationItem item={item} floating compact showOrganization={!organizationId} now={Date.now()} busy={actions.read.isPending} onDismiss={close} onNavigate={close} onRead={(id, unread) => actions.read.mutate({ id, unread })} onInvite={(id, action) => actions.invitation.mutate({ id, action })} /> })
     }
   }, [notifications.data, user?.id, organizationId, suppressed, enqueue, dismiss, remove, actions.read, actions.invitation, pending])
   return null

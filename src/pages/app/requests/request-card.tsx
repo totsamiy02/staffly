@@ -8,11 +8,9 @@ import type { StaffRequest } from '../../../app/requests/types.ts'
 import DocumentActionsMenu from '../documents/document-actions-menu.tsx'
 import { shiftWindow, requestStatusLabel, periodLabel } from './request-format.ts'
 
-export default function RequestCard({ request, incoming, timezone, onOpen }: { request: StaffRequest; incoming: boolean; timezone: string; onOpen: () => void }) {
+export default function RequestCard({ request, incoming, onOpen }: { request: StaffRequest; incoming: boolean; onOpen: () => void }) {
   const unread = incoming && request.status === 'PENDING' && !request.readByViewer
-  const shift = ['SHIFT_CHANGE', 'SHIFT_PROPOSAL'].includes(request.systemCodeSnapshot ?? '')
-  const original = request.originalStartAt && request.originalEndAt ? shiftWindow(request.originalStartAt, request.originalEndAt, timezone) : 'Исходная смена не указана'
-  const proposed = request.proposedStartAt && request.proposedEndAt ? shiftWindow(request.proposedStartAt, request.proposedEndAt, timezone) : 'Новое время не указано'
+  const original = request.originalStartAt && request.originalEndAt ? shiftWindow(request.originalStartAt, request.originalEndAt, request.timezone) : 'Исходная смена не указана'
   return <div className="request-table-item">
     <ActionSurface
       type="button"
@@ -52,7 +50,7 @@ export default function RequestCard({ request, incoming, timezone, onOpen }: { r
       </span>
       <span className="request-row__period">
         <strong>
-          {shift ? proposed : periodLabel(request)}
+          {periodLabel(request)}
         </strong>
         {request.systemCodeSnapshot === 'SHIFT_CHANGE' && <small>Исходная: {original}</small>}
         {request.systemCodeSnapshot === 'DAY_OFF' && request.relatedShiftId && <small>Смена: {original}</small>}

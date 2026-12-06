@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
+import { useFormSafety } from '../../../../app/forms/use-form-safety.ts'
 import { canAccess } from '../../../../app/access/catalog.ts'
 import { useDemand, useTeamSettings } from '../../../../app/schedule/planning/team-planning.ts'
 import { useSchedulePlanning } from '../../../../app/schedule/planning/planning.ts'
@@ -43,8 +44,15 @@ function DemandEditor({organization,data}:{organization:OrganizationSummary;data
   const nextVersion=data.versions.find(version=>version.effectiveFrom>effective)
   const historical=data.versions.find(version=>version.id===versionId)??data.versions.at(-1)
   const mixed=dates.some(date=>JSON.stringify(readPlan(date))!==JSON.stringify(plan))
-  const changed=Object.keys(edits).filter(date=>dates.includes(date)).length
+  const changed=Object.keys(edits).length
   const invalid=dates.some(date=>readPlan(date)?.some(row=>!row.positionId||row.needed<1||row.needed>500))
+  const safety = useFormSafety({
+    scope: `demand:${organization.id}:${organization.locationId}`,
+    value: edits,
+    dirty: changed > 0,
+    busy,
+    onDiscard: () => { setEdits({}); setReview(null) },
+  })
   function editRows(next:Plan) {
     setReview(null);setError('')
     const targets=[focus]
@@ -69,10 +77,13 @@ function DemandEditor({organization,data}:{organization:OrganizationSummary;data
     try {
       const repeat=review==='stop'?{effectiveFrom:effective,days:Array(7).fill(null)}:cycle&&review==='save'?{effectiveFrom:effective,days:buildDemandCycle(data,cycle[0],today,edits).days}:undefined
       const savedDates=review==='stop'?[]:dates.filter(date=>date>=today).map(date=>({date,intervals:review==='reset'||repeat?null:readPlan(date)}))
+      const appliedDates = new Set(repeat && cycle ? cycle : savedDates.map(day => day.date))
       await apiRequest(`/organizations/${organization.id}/schedule/demand/dates`,{method:'PUT',body:{dates:savedDates,...repeat?{repeat}:{}}})
       await invalidateOrganizationWork(client,organization.id)
       toast(review==='stop'?'Повторение остановлено':repeat?'Неделя сохранена и будет повторяться':review==='reset'?'Отдельные планы дат убраны':'Потребность выбранных дат сохранена','success')
-      setEdits({});setReview(null);if(review==='stop')setCycle(null)
+      safety.markSaved()
+      setEdits(current => Object.fromEntries(Object.entries(current).filter(([date]) => !appliedDates.has(date))))
+      setReview(null);if(review==='stop')setCycle(null)
     }catch(e){setError(e instanceof Error?e.message:'Не удалось сохранить потребность.')}
     finally{setBusy(false)}
   }

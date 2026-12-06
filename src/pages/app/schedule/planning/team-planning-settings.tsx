@@ -27,7 +27,9 @@ export default function TeamPlanningSettings({organization}:{organization:Organi
     try {
       const saved=await apiRequest<Settings>(`/organizations/${organization.id}/schedule/team-settings`,{method:'PUT',body:next})
       client.setQueryData(['team-planning-settings',organization.id],saved)
-      setFailedAttempt(null);toast('Настройка сохранена','success');await invalidateOrganizationWork(client,organization.id)
+      setFailedAttempt(null)
+      toast('Настройка сохранена','success')
+      void invalidateOrganizationWork(client,organization.id)
     } catch(e) {setError(e instanceof Error?e.message:'Не удалось сохранить настройку.')}
     finally {setPending(null)}
   }
