@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { assertResponseStatus } from '../support/response-status.mjs'
 
 const exact = name => ({ name, exact: true })
 const button = (scope, name) => scope.getByRole('button', exact(name))
@@ -31,7 +32,7 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
       page.waitForResponse(item => item.request().method() === method && new URL(item.url()).pathname === api + endpoint),
       trigger.click(),
     ])
-    assert.equal(response.status(), status, await response.text())
+    await assertResponseStatus(response, status)
   }
   const testCode = async (organizationId, action) => {
     // The disposable runner has no SMTP transport. Replace the requested fixture code through the same token service.
@@ -326,7 +327,7 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
         page.waitForResponse(item => item.request().method() === 'POST' && new URL(item.url()).pathname === `/api/organizations/${organizationId}/subscription/select`),
         button(modal, 'Подтвердить без оплаты').click(),
       ])
-      assert.equal(response.status(), status, await response.text())
+      await assertResponseStatus(response, status)
     }
     await page.goto(`${origin}/app/organizations/${trial.id}/settings?section=subscription`)
     await expect(current).toHaveText('Бесплатный')

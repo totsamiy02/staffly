@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
+import { assertResponseStatus } from '../support/response-status.mjs'
 import { addBrowserSession } from './fixtures.ts'
 
 const exact = name => ({ name, exact: true })
@@ -50,7 +51,7 @@ export async function checkShiftOfferWorkflows({ browser, page: owner, origin, f
       page.waitForResponse(item => item.request().method() === 'POST' && new URL(item.url()).pathname === endpoint),
       trigger.click(),
     ])
-    assert.equal(response.status(), status, await response.text())
+    await assertResponseStatus(response, status)
     return (await response.json()).offer
   }
   const act = async (page, id, label) => {

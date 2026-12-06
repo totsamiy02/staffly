@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
+import { assertResponseStatus } from '../support/response-status.mjs'
 import { addBrowserSession } from './fixtures.ts'
 
 const exact = name => ({ name, exact: true })
@@ -71,7 +72,7 @@ export async function checkRequestSubmissions({ page, origin, fixture, prisma, c
         page.waitForResponse(item => item.request().method() === 'POST' && new URL(item.url()).pathname === endpoint),
         submit.click(),
       ])
-      assert.equal(response.status(), 201, await response.text())
+      await assertResponseStatus(response, 201)
       const { request } = await response.json()
       await expect(form).toBeHidden({ timeout: 15000 })
       const saved = await prisma.organizationRequest.findUniqueOrThrow({ where: { id: request.id } })
@@ -160,7 +161,7 @@ export async function checkRequestSubmissions({ page, origin, fixture, prisma, c
         workerPage.waitForResponse(item => item.request().method() === 'POST' && new URL(item.url()).pathname === `${endpoint}/${staffing.id}/respond`),
         action.click(),
       ])
-      assert.equal(response.status(), 201, await response.text())
+      await assertResponseStatus(response, 201)
       await expect(drawer.getByRole('link', exact('Мой отклик'))).toBeVisible()
       await expect(action).toHaveCount(0)
       const { request } = await response.json()

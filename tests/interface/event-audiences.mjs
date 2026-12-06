@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
+import { assertResponseStatus } from '../support/response-status.mjs'
 import { addBrowserSession } from './fixtures.ts'
 
 const exact = name => ({ name, exact: true })
@@ -28,7 +29,7 @@ export async function checkEventAudiences({ browser, page, origin, fixture, poin
       page.waitForResponse(item => item.request().method() === 'POST' && new URL(item.url()).pathname === endpoint),
       publish.click(),
     ])
-    assert.equal(response.status(), 201, await response.text())
+    await assertResponseStatus(response, 201)
     const { event } = await response.json()
     return prisma.organizationEvent.findUniqueOrThrow({ where: { id: event.id }, include: { locations: true, recipients: true } })
   }

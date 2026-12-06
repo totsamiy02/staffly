@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { assertResponseStatus } from '../support/response-status.mjs'
 
 const exact = name => ({ name, exact: true })
 const button = (scope, name) => scope.getByRole('button', exact(name))
@@ -26,7 +27,7 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
       page.waitForResponse(item => item.request().method() === 'PUT' && new URL(item.url()).pathname === `/api/organizations/${org.id}/schedule/demand/dates`),
       button(review, 'Подтвердить').click(),
     ])
-    assert.equal(response.status(), 200, await response.text())
+    await assertResponseStatus(response, 200)
     await expect(review).toBeHidden()
   }
   const currentDemand = () => prisma.demandException.findFirst({ where: { locationId: mainPoint.id, date: new Date(today) } })

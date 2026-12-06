@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
+import { assertResponseStatus } from '../support/response-status.mjs'
 import { addBrowserSession } from './fixtures.ts'
 
 const exact = name => ({ name, exact: true })
@@ -57,7 +58,7 @@ export async function checkReleaseBoundaries({ browser, page, context, contextOp
       target.waitForResponse(item => item.request().method() === 'POST' && new URL(item.url()).pathname === api(org, 'events')),
       activate(form.getByRole('button', exact('Опубликовать событие'))),
     ])
-    assert.equal(response.status(), 201, await response.text())
+    await assertResponseStatus(response, 201)
     assert.equal(new URL(response.url()).searchParams.get('locationId'), point.id)
     const { event } = await response.json()
     const current = await prisma.organizationEvent.findUniqueOrThrow({ where: { id: event.id }, include: { locations: true } })
@@ -119,7 +120,7 @@ export async function checkReleaseBoundaries({ browser, page, context, contextOp
         } else {
           await expect(page.getByRole('button', exact('Открыть возможности тарифа'))).toBeVisible(visible)
           await expect(page.getByRole('heading', exact('Потребность в сотрудниках'))).toHaveCount(0)
-          assert.equal(demand.status(), 403, await demand.text())
+          await assertResponseStatus(demand, 403)
           assert.equal((await demand.json()).code, 'SUBSCRIPTION_FEATURE_REQUIRED')
         }
       } finally { page.off('request', requestLog) }
@@ -195,7 +196,7 @@ export async function checkReleaseBoundaries({ browser, page, context, contextOp
           headers: { authorization: bearer },
           data: { ...eventBody, title: 'Запрещённая публикация', locationIds: [point.id], submissionKey: randomUUID() },
         })
-        assert.equal(rejected.status(), 403, await rejected.text())
+        await assertResponseStatus(rejected, 403)
         assert.equal((await rejected.json()).code, 'INSUFFICIENT_PERMISSIONS')
         assert.equal(await prisma.organizationEvent.count({ where: { organizationId: org.id, title: 'Запрещённая публикация' } }), 0)
         await expect(row(adminTab, 'Событие администратора точки')).toBeVisible()
