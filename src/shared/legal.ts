@@ -1,4 +1,4 @@
-export const bundledLegalVersions = { data: 'account-consent-v2', terms: 'account-terms-v2' } as const
+export const bundledLegalVersions = { data: 'account-consent-v2', terms: 'account-terms-v3' } as const
 export const pendingRegistrationDays = 7
 
 export type LegalOperator = {

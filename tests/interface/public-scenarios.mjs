@@ -26,6 +26,19 @@ export async function publicScenarios({ page, origin, browser, preset, results, 
     await page.getByRole('button', { name: 'Отправить код', exact: true }).focus(); await page.keyboard.press('Enter')
     check('native-email-validation', posts.length === 0 && await page.locator('input[type=email]').evaluate(e => !e.validity.valid && e === document.activeElement))
 
+    await page.goto(origin + '/auth?mode=register')
+    const dataConsent = page.getByRole('checkbox', { name: /согласие на обработку данных/ })
+    const termsConsent = page.getByRole('checkbox', { name: /Принимаю условия/ })
+    const getCode = page.getByRole('button', { name: 'Получить код', exact: true })
+    await page.waitForFunction(() => !document.querySelector('.auth__submit')?.disabled && document.querySelectorAll('.auth__consents input').length === 2)
+    check('registration-consents-start-unchecked', !await dataConsent.isChecked() && !await termsConsent.isChecked())
+    await email.fill('interface-check@example.test')
+    await getCode.focus(); await page.keyboard.press('Enter')
+    await page.getByRole('alert').filter({ hasText: 'Подтвердите согласие на обработку данных.' }).waitFor()
+    check('registration-missing-consent-is-local', posts.length === 0 && await dataConsent.evaluate(element =>
+      element === document.activeElement && element.getAttribute('aria-invalid') === 'true' &&
+      element.getAttribute('aria-describedby').split(' ').some(id => document.getElementById(id)?.getAttribute('role') === 'alert')))
+
     await page.evaluate(() => localStorage.setItem('staffly.interface-cookie-check', 'true'))
     await page.goto(origin + '/#interface-cookies')
     const banner = page.getByRole('region', { name: 'Cookie и настройки', exact: true })
@@ -35,6 +48,17 @@ export async function publicScenarios({ page, origin, browser, preset, results, 
       const content = document.body.getBoundingClientRect()
       return Math.abs((box.left - content.left) - (content.right - box.right)) < 2 && box.bottom <= innerHeight
     }))
+    await page.locator('footer').getByRole('link', { name: 'Справочник', exact: true }).focus()
+    // macOS WebKit includes links in the tab order with Option+Tab.
+    await page.keyboard.press(browser === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
+    await page.waitForFunction(() => {
+      const link = document.querySelector('.footer__bottom a')
+      if (!link || link !== document.activeElement) return false
+      const box = link.getBoundingClientRect()
+      return link.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+    })
+    check('cookie-banner-leaves-focused-footer-visible', true)
+    await page.evaluate(() => window.scrollTo(0, 0))
     const opener = banner.getByRole('button', { name: 'Настроить cookie', exact: true })
     await opener.focus(); await page.keyboard.press('Enter')
     const cookie = page.getByRole('dialog', { name: 'Настройки cookie', exact: true })

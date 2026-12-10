@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { authPost, useAuth } from '../../app/auth/auth-context.tsx'
 import { safeReturnTo } from '../../app/auth/return-to.ts'
 import { passwordRequirements, passwordValidationError } from '../../app/auth/password-policy.ts'
-import AuthConsents, { RegistrationPrivacyNotice } from './auth-consents.tsx'
+import AuthConsents, { AuthPrivacyLink, RegistrationPrivacyNotice } from './auth-consents.tsx'
 import CodeInput from './code-input.tsx'
 import './auth.scss'
 
@@ -83,7 +83,7 @@ function VerifyEmailPage() {
         <div className="auth__password-requirements">{passwordRequirements.map(rule => <span className={password && rule.test(password) ? 'auth__password-rule auth__password-rule--valid' : 'auth__password-rule'} key={rule.label}>{rule.label}</span>)}</div>
         <div className="auth__field"><input type="password" name="confirm-password" aria-label="Повторите пароль" placeholder="Повторите пароль" autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required /></div>
       </div>
-      {!initialEmail && <RegistrationPrivacyNotice />}
+      {initialEmail ? <p className="auth__legal"><AuthPrivacyLink /></p> : <RegistrationPrivacyNotice />}
       <AuthConsents consentData={consentData} consentTerms={consentTerms} onData={checked => setAcceptedData(checked ? versions.data?.dataConsentVersion ?? '' : '')} onTerms={checked => setAcceptedTerms(checked ? versions.data?.termsVersion ?? '' : '')} attempted={attempted} />
       {versions.isError && <p role="alert" className="auth__error">Документы недоступны. <button type="button" className="auth__text-button" onClick={() => void versions.refetch()}>Повторить</button></p>}
       {error && <p className="auth__error" role="alert"><RequestErrorMessage error={error} /></p>}

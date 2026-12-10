@@ -1,3 +1,7 @@
+// Leave space to scroll the last focusable link above the fixed banner.
+:root { scroll-padding-block-end: var(--cookie-panel-space, 0px); }
+#root { padding-block-end: var(--cookie-panel-space, 0px); }
+
 .cookie-icon {
   display: grid;
   place-items: center;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { BlackButton, WhiteButton } from '../ui/btn/button.tsx'
 import Modal from '../ui/modal/modal.tsx'
@@ -22,6 +22,8 @@ function CookieIcon() {
 export default function CookieConsent({ settings, open, close }: { settings: boolean; open: () => void; close: () => void }) {
   const { pathname } = useLocation()
   const [decided, setDecided] = useState(readChoice)
+  const banner = useRef<HTMLElement>(null)
+  const showBanner = !decided && pathname.replace(/\/$/, '') !== '/cookie-policy'
   useEffect(() => {
     function sync(event: StorageEvent) {
       if (event.key === cookieChoiceKey || event.key === null) setDecided(readChoice())
@@ -29,6 +31,40 @@ export default function CookieConsent({ settings, open, close }: { settings: boo
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [])
+
+  useLayoutEffect(() => {
+    const panel = banner.current
+    if (!showBanner || !panel) return
+    const root = document.documentElement
+    const updateSpace = () => {
+      const gap = Number.parseFloat(getComputedStyle(panel).insetBlockEnd) || 0
+      root.style.setProperty('--cookie-panel-space', `${panel.offsetHeight + gap + 8}px`)
+    }
+    let frame = 0
+    const revealFocus = (event: FocusEvent) => {
+      const target = event.target
+      if (!(target instanceof HTMLElement) || panel.contains(target) || !target.matches(':focus-visible')) return
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement !== target || panel.classList.contains('cookie-panel--behind-dialog')) return
+        const element = target.getBoundingClientRect()
+        const overlay = panel.getBoundingClientRect()
+        if (element.bottom > overlay.top && element.top < overlay.bottom && element.left < overlay.right && element.right > overlay.left) {
+          target.scrollIntoView({ block: 'end', inline: 'nearest', behavior: 'instant' })
+        }
+      })
+    }
+    const observer = new ResizeObserver(updateSpace)
+    observer.observe(panel)
+    updateSpace()
+    document.addEventListener('focusin', revealFocus)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      root.style.removeProperty('--cookie-panel-space')
+      document.removeEventListener('focusin', revealFocus)
+    }
+  }, [showBanner])
 
   function save() {
     try { localStorage.setItem(cookieChoiceKey, JSON.stringify(necessaryCookieChoice())) }
@@ -38,7 +74,7 @@ export default function CookieConsent({ settings, open, close }: { settings: boo
   }
 
   return <>
-    {!decided && pathname.replace(/\/$/, '') !== '/cookie-policy' && <section className={settings ? 'cookie-panel cookie-panel--behind-dialog' : 'cookie-panel'} aria-labelledby="cookie-title">
+    {showBanner && <section ref={banner} className={settings ? 'cookie-panel cookie-panel--behind-dialog' : 'cookie-panel'} aria-labelledby="cookie-title">
       <CookieIcon />
       <div className="cookie-panel__copy">
         <h2 id="cookie-title">Cookie и настройки</h2>

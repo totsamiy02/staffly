@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { authPost, useAuth } from '../../app/auth/auth-context.tsx'
 import { safeReturnTo } from '../../app/auth/return-to.ts'
 import CodeInput from './code-input.tsx'
+import { AuthPrivacyLink } from './auth-consents.tsx'
 import { passwordRequirements, passwordValidationError } from '../../app/auth/password-policy.ts'
 import './auth.scss'
 
@@ -72,6 +73,7 @@ function ResetPasswordPage() {
           <div className="auth__password-requirements">{passwordRequirements.map((requirement) => <span className={password && requirement.test(password) ? 'auth__password-rule auth__password-rule--valid' : 'auth__password-rule'} key={requirement.label}>{requirement.label}</span>)}</div>
           <div className="auth__field"><input type="password" aria-label="Повторите пароль" placeholder="Повторите пароль" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></div>
         </div>
+        <p className="auth__legal"><AuthPrivacyLink /></p>
         {error && <p className="auth__error" role="alert"><RequestErrorMessage error={error} /></p>}
         {notice && <p className="auth__notice" role="status">{notice}</p>}
         <button className="auth__submit" type="submit" disabled={busy}>Сохранить пароль</button>

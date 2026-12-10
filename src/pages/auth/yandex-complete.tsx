@@ -7,7 +7,7 @@ import { authGet, authPost, useAuth } from '../../app/auth/auth-context.tsx'
 import type { YandexPending } from '../../app/auth/yandex.ts'
 import { safeReturnTo } from '../../app/auth/return-to.ts'
 import { YandexMark } from '../../component/ui/yandex-button.tsx'
-import AuthConsents from './auth-consents.tsx'
+import AuthConsents, { AuthPrivacyLink } from './auth-consents.tsx'
 import './auth.scss'
 
 export default function YandexCompletePage() {
@@ -48,6 +48,7 @@ export default function YandexCompletePage() {
       <h1>{data.mode === 'register' ? 'Завершите регистрацию' : 'Подключите Яндекс к аккаунту'}</h1>
       <div className="auth__yandex-identity"><strong>{[data.lastName, data.firstName].filter(Boolean).join(' ') || 'Аккаунт Яндекса'}</strong><span>{data.email}</span></div>
       <p>{data.mode === 'register' ? 'Создадим профиль Staffly с именем и аватаром из Яндекса. Пароль можно добавить позже в настройках.' : data.canConfirmPassword ? 'Аккаунт с этой почтой уже есть. Введите пароль Staffly, чтобы связать способы входа и сохранить ваши организации и данные.' : 'Аккаунт с этой почтой уже есть. Войдите привычным способом, подтвердите почту при необходимости и подключите Яндекс в настройках безопасности.'}</p>
+      <p className="auth__legal"><AuthPrivacyLink /></p>
       <form onSubmit={submit}>
         {data.mode === 'connect' && <input type="email" name="username" autoComplete="username" value={data.email} readOnly hidden />}
         {data.mode === 'register' ? <AuthConsents consentData={consentData} consentTerms={consentTerms} onData={checked => setAcceptedData(checked ? versions.data?.dataConsentVersion ?? '' : '')} onTerms={checked => setAcceptedTerms(checked ? versions.data?.termsVersion ?? '' : '')} attempted={attempted} /> : data.canConfirmPassword ? <div className="auth__field"><input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" placeholder="Пароль Staffly" aria-label="Пароль Staffly" maxLength={256} required /></div> : null}

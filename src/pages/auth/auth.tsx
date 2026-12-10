@@ -1,5 +1,5 @@
 import { useRegistrationVersions } from './registration-versions.ts'
-import AuthConsents, { RegistrationPrivacyNotice, YandexPrivacyNotice } from './auth-consents.tsx'
+import AuthConsents, { AuthPrivacyLink, RegistrationPrivacyNotice, YandexPrivacyNotice } from './auth-consents.tsx'
 import RequestErrorMessage from '../../component/ui/request-error-message.tsx'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -81,7 +81,10 @@ function AuthPage() {
     event.preventDefault()
     setAttempted(true)
     if (emailError || passwordError) { event.currentTarget.querySelector<HTMLInputElement>(`input[name="${emailError ? 'email' : 'password'}"]`)?.focus(); return }
-    if (mode === 'register' && (!consentData || !consentTerms || !versions.data)) return
+    if (mode === 'register' && (!consentData || !consentTerms || !versions.data)) {
+      event.currentTarget.querySelector<HTMLInputElement>('.auth__consents input:not(:checked)')?.focus()
+      return
+    }
     setSubmitting(true)
     setServerError('')
     setNotice('')
@@ -137,6 +140,7 @@ function AuthPage() {
             spellCheck={false}
             type={isPassword ? visible[name] ? 'text' : 'password' : 'email'}
             placeholder={placeholder}
+            required
             value={value}
             onChange={(event) => setValue(event.target.value)}
             onBlur={() => setTouched((current) => ({ ...current, [name]: true }))}
@@ -193,6 +197,7 @@ function AuthPage() {
                 <button type="button" className="auth__forgot" onClick={() => navigate('/forgot-password', { state: { email, returnTo } })}>Забыли пароль?</button>
               </div>
             )}
+            {mode === 'login' && !yandex.data?.enabled && <p className="auth__legal"><AuthPrivacyLink /></p>}
 
             {serverError && <p className="auth__error" role="alert"><RequestErrorMessage error={serverError} /></p>}
             {serverError.includes('Подтвердите email') && <><button className="auth__text-button" type="button" onClick={() => { void resendVerification() }} disabled={submitting}>Отправить код повторно</button><br /><Link className="auth__text-button" to="/verify-email" state={{ email: email.trim().toLowerCase(), returnTo }}>Ввести код</Link></>}
