@@ -22,11 +22,15 @@ function RequestDiagnostics(){
     <Stat decorate label="Серверные сбои" value={count(data.summary.server)} icon="server"/>
     <Stat decorate label="Ошибки обработчиков" value={count(data.summary.background)} icon="layers"/>
   </div><Panel title="Журнал диагностики" subtitle="Хранение — 30 дней">
-    <OperationsToolbar support label="Поиск диагностики" placeholder="Код поддержки, имя или организация" searchHelp={<AdminHelp label="Как найти обращение?">Код поддержки копируется из сообщения об ошибке. ID пользователя — в профиле; ID организации — в её профиле. Для неполученного письма достаточно пользователя и времени. Сообщение браузера не подтверждает серверную причину сбоя.</AdminHelp>}/><AdminTable primary={[1,3]} title={1} actions={[4]}><table><thead><tr><th>Код поддержки</th><th>Что произошло</th><th>Пользователь и организация</th><th>Время · МСК</th><th><span className="admin-sr-only">Действия</span></th></tr></thead><tbody>
+    <OperationsToolbar support label="Поиск диагностики" placeholder="Код поддержки, имя или организация" searchHelp={<AdminHelp label="Как найти обращение?">Код поддержки копируется из сообщения об ошибке. ID пользователя — в профиле; ID организации — в её профиле. Для неполученного письма достаточно пользователя и времени. Сообщение браузера не подтверждает серверную причину сбоя.</AdminHelp>}/>
+    <div inert={readState.applying} aria-busy={readState.applying && !error}>
+      <AdminTable primary={[1,3]} title={1} actions={[4]}><table><thead><tr><th>Код поддержки</th><th>Что произошло</th><th>Пользователь и организация</th><th>Время · МСК</th><th><span className="admin-sr-only">Действия</span></th></tr></thead><tbody>
       {data.items.map(item=><tr key={item.id}><td><AdminPopover label="Код поддержки"><SupportReference value={item.id}/></AdminPopover><AdminBadge tone={item.kind==='client'?'gray':item.status>=500||item.kind!=='request'?'amber':'purple'}>{incidentSources[item.kind]}</AdminBadge></td>
         <td><strong>{incidentExplanation(item).title}</strong><small className="admin-ops-route">{item.eventCode??item.diagnostic.code??(item.status?'HTTP '+item.status:item.taskName)}</small>{item.jobId&&<AdminPopover label="ID задачи"><SupportReference value={item.jobId} label="ID задачи"/></AdminPopover>}</td>
         <td><EntityLinks {...item} compact/></td><td>{date(item.createdAt,true)}</td><td><Link className="admin-btn" to={'/admin/operations/support/'+item.id}>Разобрать</Link></td></tr>)}
-    </tbody></table>{!data.items.length&&<Empty>По этим условиям записей нет. Проверьте код или сбросьте фильтры. Запросы появляются в течение 10 секунд, сообщение с устройства без интернета — после восстановления связи.</Empty>}</AdminTable><Pagination {...data}/>
+    </tbody></table>{!data.items.length&&<Empty>По этим условиям записей нет. Проверьте код или сбросьте фильтры. Запросы появляются в течение 10 секунд, сообщение с устройства без интернета — после восстановления связи.</Empty>}</AdminTable>
+      <Pagination {...data}/>
+    </div>
   </Panel></>
 }
 export function SupportPage(){
