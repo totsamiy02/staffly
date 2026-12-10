@@ -54,6 +54,7 @@ export default function DocumentDrawer({ organizationId, documentId, manager, po
     await refresh()
   }
   const item = doc.isSuccess ? doc.data.document : undefined, own = item?.acknowledgement
+  const waitingForPreview = Boolean(item?.previewable && own && !own.openedAt)
   const extension = item?.fileName.split('.').at(-1)?.toLowerCase() ?? ''
   const activeProgress = item?.progress
 
@@ -101,7 +102,20 @@ export default function DocumentDrawer({ organizationId, documentId, manager, po
         <section><h3>Сведения</h3><dl className="document-viewer-facts"><dt>Папка</dt><dd>{item.folderId ? folders.find(folder => folder.id === item.folderId)?.name ?? 'В папке организации' : 'Без папки'}</dd><dt>Обновлён</dt><dd><time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</time></dd><dt>Загрузил</dt><dd>{item.uploadedBy.name}</dd><dt>Имя файла</dt><dd>{item.fileName}</dd></dl></section>
         <section><h3>Доступ</h3><p className="document-viewer-access"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2" /><path d="M6 8V6a4 4 0 0 1 8 0v2" /></svg>{visibilityLabels[item.visibility]}</p>{item.targetMember && <p className="document-viewer-note">Относится к сотруднику: {item.targetMember.name}{item.targetMember.former ? ' · бывший сотрудник' : ''}</p>}{manager && (item.canEdit || item.canAccess) && !item.deletedAt && onEdit && <button className="document-viewer-link" onClick={() => onEdit(item)}>Изменить</button>}</section>
         {manager && item.canControl && <section><h3>Ознакомление</h3>{activeProgress?.total ? <><p className="document-viewer-progress-label">Ознакомились {activeProgress.acknowledged} из {activeProgress.total}</p><progress className="document-viewer-progress-bar" aria-label="Прогресс ознакомления команды" value={activeProgress.acknowledged} max={activeProgress.total} /><button className="document-viewer-link" onClick={() => setShowRecipients(true)}>Посмотреть сотрудников</button></> : <><p className="document-viewer-note">Не назначено</p>{activeProgress?.cancelled ? <button className="document-viewer-link" onClick={() => setShowRecipients(true)}>История назначений</button> : null}</>}{!item.deletedAt && item.canAssign && onAssign && <button className="document-viewer-link" onClick={() => onAssign(item)}>{activeProgress?.total ? 'Изменить получателей' : 'Назначить ознакомление'}</button>}</section>}
-        {own && <section className="document-viewer-own-ack"><h3>Ваше ознакомление</h3>{own.assignedBy && <p className="document-viewer-note">Назначил {own.assignedBy}</p>}<p>{stateLabels[own.state]}</p>{own.acknowledgedAt && <p className="document-viewer-note">Подтверждено {new Date(own.acknowledgedAt).toLocaleString('ru-RU')}</p>}{own.comment && <p className="document-viewer-note">{own.comment}</p>}{!own.cancelledAt && !own.acknowledgedAt && !item.deletedAt && <><button className="app-primary" disabled={ack.isPending} onClick={() => ack.mutate()}>{ack.isPending ? 'Подтверждаем…' : 'Подтвердить ознакомление'}</button></>}{ack.error && <p className="form-inline-error" role="alert"><RequestErrorMessage error={ack.error.message} /></p>}</section>}
+        {own && <section className="document-viewer-own-ack">
+          <h3>Ваше ознакомление</h3>
+          {own.assignedBy && <p className="document-viewer-note">Назначил {own.assignedBy}</p>}
+          <p>{stateLabels[own.state]}</p>
+          {own.acknowledgedAt && <p className="document-viewer-note">Подтверждено {new Date(own.acknowledgedAt).toLocaleString('ru-RU')}</p>}
+          {own.comment && <p className="document-viewer-note">{own.comment}</p>}
+          {!own.cancelledAt && !own.acknowledgedAt && !item.deletedAt && <>
+            {waitingForPreview && <p className="document-viewer-note">Подтверждение станет доступно после открытия или скачивания документа.</p>}
+            <button type="button" className="app-primary" disabled={waitingForPreview || ack.isPending} onClick={() => ack.mutate()}>
+              {ack.isPending ? 'Подтверждаем…' : 'Подтвердить ознакомление'}
+            </button>
+          </>}
+          {ack.error && <p className="form-inline-error" role="alert"><RequestErrorMessage error={ack.error.message} /></p>}
+        </section>}
       </aside>
     </div>}
   </DocumentDialog>
