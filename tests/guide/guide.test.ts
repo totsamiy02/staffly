@@ -35,6 +35,9 @@ test('search finds common Russian task wording, synonyms, inflections and body t
     assert.ok(searchGuide(query).some(article => article.slug === slug), `${query}: missing ${slug}`)
   }
   assert.deepEqual(searchGuide('  '), guideArticles)
+  for (const query of ['куки', 'отозвать согласие', 'удалить аккаунт']) {
+    assert.ok(searchGuide(query).some(article => article.slug === 'personal-data'), query)
+  }
   assert.deepEqual(searchGuide('unfindable-article-928471'), [])
   const docs = guideArticles.filter(item => item.category === 'documents')
   assert.ok(searchGuide('ознакомление', docs).length > 0)

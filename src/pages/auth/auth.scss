@@ -250,14 +250,8 @@
   height: 18px;
   flex: 0 0 18px;
   margin-top: 1px;
-  accent-color: var(--theme-on-solid,#fff);
+  accent-color: var(--theme-solid,#444);
   cursor: pointer;
-}
-
-.auth__check a {
-  color: var(--theme-quiet,#ddd);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .auth__forgot {
@@ -267,8 +261,7 @@
   font-size: 13px;
 }
 
-.auth__forgot:hover,
-.auth__check a:hover {
+.auth__forgot:hover {
   color: var(--theme-on-solid,#fff);
 }
 
@@ -378,3 +371,7 @@
 .auth__yandex-panel .auth__consents { margin-top: 22px; }
 .auth__yandex-panel .auth__error { color: var(--theme-danger,#ff9d9d); }
 @media (max-width: 600px) { .auth__yandex-panel h1 { font-size: 23px; } }
+
+.auth__legal { margin-block: 10px 0; color: var(--theme-text, #48444d); font-size: 13px; line-height: 1.55; }
+.auth__social--register { margin-top: 16px; }
+.auth__check label { cursor: pointer; }

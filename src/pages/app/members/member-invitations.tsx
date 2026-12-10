@@ -1,14 +1,13 @@
+import MinorInvitationNotice from './minor-invitation-notice.tsx'
 import DocumentDialog from '../../../component/ui/modal/document-dialog.tsx'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 import { useToastFeedback } from '../../../component/ui/toast/toast-context.ts'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { OrganizationSummary } from '../../../app/organizations/types.ts'
 import { useAuth } from '../../../app/auth/auth-context.tsx'
 import { useActiveOrganizationInvitations, useLocations } from '../../../app/organizations/queries.ts'
-
-
-
 import Select from '../../../component/ui/select/select.tsx'
+
 export default function MemberInvitations({ organization, onClose }: { organization: OrganizationSummary; onClose: () => void }) {
   const { apiRequest: scopedRequest } = useAuth()
   const locations = useLocations(organization.id)
@@ -18,6 +17,9 @@ export default function MemberInvitations({ organization, onClose }: { organizat
   useEffect(() => { if (!manageable.some(point => point.id === pointId) && manageable.length) setPointId(manageable[0].id) }, [pointId, manageable])
   const apiRequest: typeof scopedRequest = (path, options) => scopedRequest(`${path}${path.includes('?') ? '&' : '?'}locationId=${pointId}`, options)
   const [method, setMethod] = useState<'email' | 'code'>('email')
+  const [minor, setMinor] = useState(false)
+  const restoreMinorFocus = useRef(false)
+  const [minorDetails, setMinorDetails] = useState(false)
   const [email, setEmail] = useState('')
   const [inviteMessage, setInviteMessage] = useState('')
   const [code, setCode] = useState('')
@@ -42,7 +44,9 @@ export default function MemberInvitations({ organization, onClose }: { organizat
   }, [inviteMessage])
 
   async function invite(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError(''); setInviteMessage('')
+    event.preventDefault()
+    if (minor || !canInvite) return
+    setBusy(true); setError(''); setInviteMessage('')
     try {
       const result = await apiRequest<{ emailDelivered: boolean }>(`/organizations/${organization.id}/invitations/email`, { method: 'POST', body: { email } })
       setInviteMessage(result.emailDelivered ? 'Приглашение отправлено.' : 'Приглашение создано, но письмо отправить не удалось.')
@@ -53,6 +57,7 @@ export default function MemberInvitations({ organization, onClose }: { organizat
   }
 
   async function createCode() {
+    if (minor || !canInvite) return
     setBusy(true); setError('')
     try {
       const result = await apiRequest<{ invitationId: string; code: string; expiresAt: string }>(`/organizations/${organization.id}/invitations/code`, { method: 'POST', body: {} })
@@ -85,7 +90,88 @@ export default function MemberInvitations({ organization, onClose }: { organizat
     finally { setBusy(false) }
   }
 
-  return <AnimatedOverlay variant="modal" dismissible={!busy} onClose={onClose}>{close => <DocumentDialog className="members-dialog members-invite-dialog" title="Пригласить сотрудника" eyebrow="Сотрудники" busy={busy} onClose={close}><div className="member-invitations-content"><p className="invite-intro">Добавьте человека в команду — отправьте письмо или передайте ему код приглашения.</p><div className="invite-methods" role="tablist" aria-label="Способ приглашения"><button type="button" role="tab" aria-selected={method === 'email'} onClick={() => setMethod('email')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>По почте</button><button type="button" role="tab" aria-selected={method === 'code'} onClick={() => setMethod('code')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-14-2 18"/></svg>По коду</button></div><label><span>Точка приглашения</span><Select value={pointId} disabled={busy || !canInvite} onChange={event => { setPointId(event.target.value); setError(''); setInviteMessage('') }}>{manageable.map(point => <option key={point.id} value={point.id}>{point.name}</option>)}</Select></label><p className="member-dialog-hint">Сотрудник присоединится к выбранной точке. Роль и должности можно настроить позже.</p><div className="invite-panel" role="tabpanel" aria-label={method === 'email' ? 'Приглашение по почте' : 'Приглашение по коду'}>{method === 'email' ? <form onSubmit={invite}><label><span>Электронная почта</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="employee@example.com" required /></label><button className="app-primary" disabled={busy || !canInvite}>Отправить приглашение</button></form> : <div className="code-generator"><strong>Личное приглашение</strong><p className="member-dialog-hint">Передайте код сотруднику. Он введёт его при присоединении к организации.</p>{code ? <><button className="generated-code" type="button" title="Скопировать" onClick={() => void navigator.clipboard.writeText(code).then(() => setInviteMessage('Код скопирован.')).catch(() => setError('Не удалось скопировать код. Выделите и скопируйте его вручную.'))}>{code}</button><small>Действует до {new Date(codeExpiry).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} и используется один раз.</small><button className="app-secondary" type="button" disabled={busy || !(owner || locations.data?.locations.find(p=>p.id===pointId)?.permissions?.includes('members.invites.revoke'))} onClick={() => void revokeInvitation(codeInvitationId)}>Отозвать код</button></> : <button className="app-secondary" type="button" disabled={busy || !canInvite} onClick={() => void createCode()}>Создать код</button>}</div>}</div>{error && <p className="app-alert app-alert--error">{error}</p>}
-      {activeInvitations.isLoading ? <p className="active-invitations__state">Загружаем активные приглашения…</p> : activeInvitations.data?.invitations.length ? <div className="active-invitations"><h3>Активные приглашения</h3>{activeInvitations.data.invitations.map((invitation) => <div className={`active-invitation${removing === invitation.id ? ' is-removing' : ''}`} key={invitation.id}><div><strong>{invitation.type === 'EMAIL' ? invitation.invitedEmail : invitation.code ?? 'Одноразовый код (создан ранее)'}</strong><span>до {new Date(invitation.expiresAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}</span></div><div className="active-invitation__actions">{invitation.type === 'EMAIL' && <button type="button" disabled={busy || !canInvite} onClick={() => void resendInvitation(invitation.id)}>Отправить снова</button>}<button type="button" disabled={busy || !(owner || locations.data?.locations.find(p=>p.id===pointId)?.permissions?.includes('members.invites.revoke'))} onClick={() => void revokeInvitation(invitation.id)}>Отозвать</button></div></div>)}</div> : activeInvitations.isError ? <p role="alert">Не удалось загрузить приглашения. <button onClick={() => void activeInvitations.refetch()}>Повторить</button></p> : null}
-    </div></DocumentDialog>}</AnimatedOverlay>
+  const canRevoke = owner || Boolean(locations.data?.locations.find(point => point.id === pointId)?.permissions?.includes('members.invites.revoke'))
+  const invitations = activeInvitations.data?.invitations ?? []
+
+  function copyCode() {
+    void navigator.clipboard.writeText(code)
+      .then(() => setInviteMessage('Код скопирован.'))
+      .catch(() => setError('Не удалось скопировать код. Выделите и скопируйте его вручную.'))
+  }
+
+  return <AnimatedOverlay variant="modal" dismissible={!busy} onClose={onClose}>{close => (
+    <DocumentDialog
+      className="members-dialog members-invite-dialog"
+      title={minorDetails ? 'Данные несовершеннолетнего' : 'Пригласить сотрудника'}
+      eyebrow="Сотрудники" busy={busy} onClose={close}
+    >
+      {minorDetails ? <MinorInvitationNotice onBack={() => {
+        restoreMinorFocus.current = true
+        setMinorDetails(false)
+      }} /> : <div className="member-invitations-content">
+        <p className="invite-intro">Добавьте человека в команду. Отправьте письмо или передайте код приглашения.</p>
+        <div className="invite-methods" role="tablist" aria-label="Способ приглашения">
+          <button type="button" role="tab" aria-selected={method === 'email'} onClick={() => setMethod('email')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m3 7 9 6 9-6" /></svg>По почте
+          </button>
+          <button type="button" role="tab" aria-selected={method === 'code'} onClick={() => setMethod('code')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-14-2 18" /></svg>По коду
+          </button>
+        </div>
+        <label><span>Точка приглашения</span>
+          <Select value={pointId} disabled={busy || !canInvite} onChange={event => {
+            setPointId(event.target.value)
+            setError('')
+            setInviteMessage('')
+          }}>
+            {manageable.map(point => <option key={point.id} value={point.id}>{point.name}</option>)}
+          </Select>
+        </label>
+        <p className="member-dialog-hint">Сотрудник присоединится к выбранной точке. Роль и должности можно настроить позже.</p>
+        {canInvite && <div className="minor-invitation-control">
+          <label><input type="checkbox" checked={minor} disabled={busy} onChange={event => setMinor(event.target.checked)} /><span>Сотрудник несовершеннолетний</span></label>
+          {minor && <div className="minor-invitation-step__warning">
+            <p>Перед отправкой нужно определить допустимое основание обработки.</p>
+            <button type="button" className="app-secondary" ref={element => {
+              if (element && restoreMinorFocus.current) {
+                element.focus()
+                restoreMinorFocus.current = false
+              }
+            }} onClick={() => setMinorDetails(true)}>Узнать об основании</button>
+          </div>}
+          <a href="/privacy-policy#employees" target="_blank" rel="noopener">Правила обработки данных сотрудников</a>
+        </div>}
+        <div className="invite-panel" role="tabpanel" aria-label={method === 'email' ? 'Приглашение по почте' : 'Приглашение по коду'}>
+          {method === 'email' ? <form onSubmit={invite}>
+            <label><span>Электронная почта</span><input type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="employee@example.com" maxLength={254} disabled={minor || busy} required /></label>
+            <button className="app-primary" disabled={busy || !canInvite || minor}>Отправить приглашение</button>
+          </form> : <div className="code-generator">
+            <strong>Личное приглашение</strong>
+            <p className="member-dialog-hint">Передайте код сотруднику. Он введёт его при присоединении к организации.</p>
+            {code && !minor ? <>
+              <button className="generated-code" type="button" title="Скопировать" onClick={copyCode}>{code}</button>
+              <small>Действует до {new Date(codeExpiry).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} и используется один раз.</small>
+              <button className="app-secondary" type="button" disabled={busy || !canRevoke} onClick={() => void revokeInvitation(codeInvitationId)}>Отозвать код</button>
+            </> : <button className="app-secondary" type="button" disabled={busy || !canInvite || minor} onClick={() => void createCode()}>Создать код</button>}
+          </div>}
+        </div>
+        {error && <p className="app-alert app-alert--error" role="alert">{error}</p>}
+        {activeInvitations.isLoading && <p className="active-invitations__state">Загружаем активные приглашения…</p>}
+        {invitations.length > 0 && <div className="active-invitations">
+          <h3>Активные приглашения</h3>
+          {invitations.map(invitation => <div className={`active-invitation${removing === invitation.id ? ' is-removing' : ''}`} key={invitation.id}>
+            <div>
+              <strong>{invitation.type === 'EMAIL' ? invitation.invitedEmail : invitation.code ?? 'Одноразовый код (создан ранее)'}</strong>
+              <span>до {new Date(invitation.expiresAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}</span>
+            </div>
+            <div className="active-invitation__actions">
+              {invitation.type === 'EMAIL' && <button type="button" disabled={busy || !canInvite} onClick={() => void resendInvitation(invitation.id)}>Отправить снова</button>}
+              <button type="button" disabled={busy || !canRevoke} onClick={() => void revokeInvitation(invitation.id)}>Отозвать</button>
+            </div>
+          </div>)}
+        </div>}
+        {activeInvitations.isError && <p role="alert">Не удалось загрузить приглашения. <button onClick={() => void activeInvitations.refetch()}>Повторить</button></p>}
+      </div>}
+    </DocumentDialog>
+  )}</AnimatedOverlay>
 }

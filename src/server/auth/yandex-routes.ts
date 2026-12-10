@@ -1,3 +1,4 @@
+import { registrationEvidence, registrationVersionFields } from '../privacy/registration.ts'
 import { recordSecurityEvent } from '../security/journal.ts'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { Router, type Request, type Response, type RequestHandler } from 'express'
@@ -26,7 +27,7 @@ const startBody = z.object({ returnTo: z.string().max(2048).optional() }).strict
 const linkBody = startBody.extend({ currentPassword: z.string().min(1).max(256) }).strict()
 const passwordBody = z.object({ password: passwordSchema, confirmPassword: z.string() }).strict().refine(value => value.password === value.confirmPassword, { path: ['confirmPassword'], message: 'Пароли не совпадают.' })
 type Purpose = 'LOGIN' | 'LINK' | 'PASSWORD_SETUP' | 'EMAIL_CHANGE'
-const completeBody = z.object({ currentPassword: z.string().max(256).optional(), consentData: z.boolean().optional(), consentTerms: z.boolean().optional() }).strict()
+const completeBody = z.object({ currentPassword: z.string().max(256).optional(), consentData: z.boolean().optional(), consentTerms: z.boolean().optional(), dataConsentVersion: registrationVersionFields.dataConsentVersion.optional(), termsVersion: registrationVersionFields.termsVersion.optional() }).strict()
 const profileBody = z.object({ subject: z.string().min(1).max(128), email: z.string().email().max(254).nullable(), firstName: z.string().max(80).nullable(), lastName: z.string().max(80).nullable(), avatarId: z.string().max(200).nullable() })
 const expired = () => new ApiError(400, 'YANDEX_EXPIRED', 'Вход через Яндекс истёк. Начните ещё раз.')
 const conflict = () => new ApiError(409, 'YANDEX_ALREADY_LINKED', 'Этот аккаунт Яндекса уже подключён или у вас подключён другой аккаунт Яндекса.')
@@ -236,7 +237,7 @@ export function createYandexRouter(dependencies: Dependencies) {
         if (!account && existing) throw expired()
         if (await tx.authIdentity.findUnique({ where: { provider_subject: { provider: 'yandex', subject: profile.subject } } }) || account && await tx.authIdentity.findUnique({ where: { userId_provider: { userId: account.id, provider: 'yandex' } } })) throw conflict()
         const now = new Date()
-        const user = account ? await tx.user.update({ where: { id: account.id }, data: { securityVersion: { increment: 1 } } }) : await tx.user.create({ data: { email: profile.email!, firstName: profile.firstName, lastName: profile.lastName, emailVerifiedAt: now, termsAcceptedAt: now, dataConsentAt: now } })
+        const user = account ? await tx.user.update({ where: { id: account.id }, data: { securityVersion: { increment: 1 } } }) : await tx.user.create({ data: { email: profile.email!, firstName: profile.firstName, lastName: profile.lastName, emailVerifiedAt: now, ...await registrationEvidence(tx, input, now, 'YANDEX') } })
         await tx.authIdentity.create({ data: { userId: user.id, provider: 'yandex', subject: profile.subject, email: profile.email! } })
         await tx.oAuthAttempt.delete({ where: { id: record.id } })
         if (account) { await invalidateSecurityChallenges(tx, user.id); await revokeOtherSessions(tx, user.id) }

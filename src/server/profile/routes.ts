@@ -1,3 +1,4 @@
+import { listPrivacyRequests, privacyRequestBody, submitPrivacyRequest } from '../privacy/requests.ts'
 import { securityHistory } from '../security/history-service.ts'
 import { lifecycleStatus, requestAccountDeletion, confirmAccountDeletion } from '../privacy/deletion-service.ts'
 import { accountRateLimit } from '../security/rate-limit.ts'
@@ -39,6 +40,13 @@ const deletionLimiter = accountRateLimit('account-deletion', 10, 900000)
 router.get('/profile/security-history', async (request, response) => {
   const { page } = z.object({ page: z.coerce.number().int().min(1).max(100000).default(1) }).parse(request.query)
   response.json(await securityHistory(auth(request).userId, undefined, page))
+})
+router.get('/profile/privacy-requests', async (request, response) => {
+  const page = z.coerce.number().int().min(1).max(10000).default(1).parse(request.query.page)
+  response.json(await listPrivacyRequests(auth(request).userId, page))
+})
+router.post('/profile/privacy-requests', accountRateLimit('privacy-request', 10, 3600000), async (request, response) => {
+  response.status(201).json(await submitPrivacyRequest(auth(request), privacyRequestBody.parse(request.body)))
 })
 router.get('/profile/data-lifecycle', async (request, response) => { response.json(await lifecycleStatus(auth(request).userId)) })
 router.post('/profile/delete/request', deletionLimiter, async (request, response) => {

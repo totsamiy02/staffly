@@ -62,6 +62,8 @@ export async function checkNetworkFailures({ browser, page, context, origin, bas
 
       mode = 'network'
       await auth.getByRole('button', { name: 'Регистрация', exact: true }).click()
+      await expect(auth.getByRole('button', { name: 'Получить код', exact: true })).toBeEnabled()
+      for (const consent of await auth.getByRole('checkbox').all()) await consent.check()
       await auth.getByRole('button', { name: 'Получить код', exact: true }).click()
       await expect(auth.getByRole('alert')).toContainText('подтверждение')
       await expect(auth.getByLabel('Электронная почта', { exact: true })).toHaveValue(email)
@@ -84,7 +86,10 @@ export async function checkNetworkFailures({ browser, page, context, origin, bas
           await auth.getByLabel(form.password, { exact: true }).fill(password)
           await auth.getByLabel('Повторите пароль', { exact: true }).fill(password)
         }
-        if (form.consents) for (const checkbox of await auth.getByRole('checkbox').all()) await checkbox.check()
+        if (form.consents) {
+          await expect(auth.getByRole('button', { name: form.submit, exact: true })).toBeEnabled()
+          for (const checkbox of await auth.getByRole('checkbox').all()) await checkbox.check()
+        }
         const before = posts
         await auth.getByRole('button', { name: form.submit, exact: true }).click()
         await expect(auth.getByRole('alert')).toContainText('подтверждение')

@@ -75,7 +75,9 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
           for (const value of [context, anon]) await value.addInitScript(theme => {
             localStorage.setItem('staffly.theme', theme)
             if (location.hash === '#interface-cookies') localStorage.removeItem('staffly-cookie-consent')
-            else if (!localStorage.getItem('staffly.interface-cookie-check')) localStorage.setItem('staffly-cookie-consent', 'necessary')
+            else if (!localStorage.getItem('staffly.interface-cookie-check')) localStorage.setItem('staffly-cookie-consent', JSON.stringify({
+              version: 2, necessary: true, analytics: false, advertising: false, expiresAt: Date.now() + 86400000,
+            }))
             if (['/verify-email', '/reset-password'].includes(location.pathname)) history.replaceState({ ...history.state, usr: { email: 'interface-pending@example.test' } }, '')
           }, theme)
           const raw = randomUUID() + randomUUID()

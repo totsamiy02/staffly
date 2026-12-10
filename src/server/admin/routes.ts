@@ -1,3 +1,4 @@
+import { createPrivacyAdminRouter } from '../privacy/admin-routes.ts'
 import {adminOrganizationPersonnel,adminPersonnelHistory} from './personnel.ts'
 import { createServiceRouter } from './service/routes.ts'
 import { Router } from 'express'
@@ -38,6 +39,7 @@ export function createAdminRouter({sendCode=defaultMailer,sendNotice=defaultNoti
     if(!['GET','HEAD'].includes(request.method)&& (request.get('origin')!==appUrl||!request.is('application/json')||request.get('sec-fetch-site')==='cross-site'))throw new ApiError(403,'ADMIN_ORIGIN_REJECTED','Недопустимый источник запроса.')
     next()
   })
+  router.use('/privacy', createPrivacyAdminRouter())
   router.get('/access',async(request,response)=>response.json(await accessState(request)))
   router.get('/meta',read('META',async()=>adminMeta()))
   router.get('/attention',read('ATTENTION',()=>attentionState()))

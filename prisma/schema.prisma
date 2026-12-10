@@ -87,6 +87,9 @@ model User {
   passwordHash        String?   @map("password_hash") @db.Text
   termsAcceptedAt     DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
   dataConsentAt       DateTime? @map("data_consent_at") @db.Timestamptz(3)
+  termsVersion        String?   @map("terms_version") @db.VarChar(80)
+  dataConsentVersion  String?   @map("data_consent_version") @db.VarChar(80)
+  registrationConsentSource String? @map("registration_consent_source") @db.VarChar(12)
   securityVersion     Int       @default(0) @map("security_version")
   emailVerifiedAt     DateTime? @map("email_verified_at") @db.Timestamptz(3)
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -104,6 +107,7 @@ model User {
   emailNotificationCategories Json @default("{\"shiftChanges\":true,\"publishedSchedule\":true,\"shiftOffers\":true,\"scheduleDiscussion\":true,\"requestResults\":true,\"documents\":true,\"importantEvents\":true}") @map("email_notification_categories")
   emailPreferencesRevision Int @default(0) @map("email_preferences_revision")
   emailDeliveries EmailDelivery[]
+  privacyRequests PrivacyRequest[]
 
   sessions                 AuthSession[]
   deletionChallenge        AccountDeletionChallenge?
@@ -125,6 +129,24 @@ model User {
 
   @@index([lastSeenAt])
   @@map("users")
+}
+
+model PrivacyRequest {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  submissionKey String   @map("submission_key") @db.Uuid
+  kind          String   @db.VarChar(16)
+  status        String   @default("RECEIVED") @db.VarChar(16)
+  comment       String?  @db.VarChar(1000)
+  result        String?  @db.VarChar(1000)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, submissionKey])
+  @@index([userId, createdAt, id], map: "privacy_requests_user_date_idx")
+  @@index([status, createdAt, id], map: "privacy_requests_status_date_idx")
+  @@map("privacy_requests")
 }
 
 model AuthIdentity {

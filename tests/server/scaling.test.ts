@@ -368,8 +368,13 @@ it('delivers committed changes across listeners, hides foreign scopes and emits 
     await create(memberId)
     await wait(() => mineCount() > beforeMine)
     assert.ok(events.every(event => !event.data.includes('Private request') && !event.data.includes(colleague.id)))
-    await prisma.authSession.update({ where: { id: sessionId }, data: { revokedAt: new Date() } })
+    await prisma.$transaction(async tx => {
+      await tx.authSession.update({ where: { id: sessionId }, data: { revokedAt: new Date() } })
+      const hints = [{ topic: 'access', userId, organizationId: orgId }, { topic: 'access', userId, organizationId: randomUUID() }]
+      for (const hint of hints) await tx.$executeRaw`SELECT pg_notify('staffly_live', ${JSON.stringify(hint)})`
+    })
     await wait(() => b.size() === 0 && events.some(event => event.event === 'reset'))
+    assert.equal(events.filter(event => event.event === 'reset').length, 1)
   } finally {
     controller.abort(); await reading
     await a.stop(); await b.stop()

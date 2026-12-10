@@ -1,3 +1,4 @@
+import { workEmailUnsubscribePath } from './unsubscribe.ts'
 import { ApiError } from '../api-error.ts'
 import { safeError } from '../security/safe-error.ts'
 import { recordSecurityEvent } from '../security/journal.ts'
@@ -83,7 +84,7 @@ export async function processEmailDeliveries(options: { now?: Date; send?: typeo
     for (const job of jobs) {
       try {
         // Settings and access are rechecked on every attempt, not just when the event was queued.
-        const user = await prisma.user.findUnique({ where: { id: job.userId }, select: { email:true,deletedAt:true,emailVerifiedAt:true,emailNotificationsEnabled:true,emailNotificationCategories:true } })
+        const user = await prisma.user.findUnique({ where: { id: job.userId }, select: { email:true,deletedAt:true,emailVerifiedAt:true,emailNotificationsEnabled:true,emailNotificationCategories:true,securityVersion:true } })
         if (!user || user.deletedAt || !user.emailVerifiedAt || job.category && (!user.emailNotificationsEnabled || !normalizeEmailCategories(user.emailNotificationCategories)[job.category as EmailCategory])) { await finish(job, 'SKIPPED'); continue }
         const { buildDeliveryContent } = await import('./email-content.ts')
         const content = await retryExpiredTransaction('Email content', () => buildDeliveryContent(job, now))
@@ -93,7 +94,8 @@ export async function processEmailDeliveries(options: { now?: Date; send?: typeo
         if (current?.status !== 'PENDING') continue
         if (emailDeliveryPaused() || !(options.shouldContinue?.() ?? true)) { await releasePausedDelivery(job); return processed }
         const recipient = job.sourceKind === 'MANDATORY' && !job.category && job.recipientEmail ? job.recipientEmail : user.email
-        await send(recipient, renderEmail(content), job.id)
+        const unsubscribe = job.category ? await workEmailUnsubscribePath(job.userId, user.securityVersion, now) : undefined
+        await send(recipient, renderEmail(content, unsubscribe), job.id)
         await finish(job, 'SENT', now)
       } catch (error) {
         if (error instanceof EmailDeliveryPausedError || error instanceof ApiError&&error.code==='ORGANIZATION_SUSPENDED') { await releasePausedDelivery(job); return processed }

@@ -1,3 +1,4 @@
+import { bundledLegalVersions } from '../../src/shared/legal.ts'
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import { createHash, randomUUID } from 'node:crypto'
@@ -39,7 +40,7 @@ class Browser {
     return { response, url, state, code, id }
   }
   async callback(flow: Awaited<ReturnType<Browser['start']>>, query = `code=${flow.code}&state=${flow.state}`) { return this.request(`/api/auth/yandex/callback?${query}`) }
-  async complete(body: unknown = { consentData: true, consentTerms: true }) {
+  async complete(body: unknown = { consentData: true, consentTerms: true, dataConsentVersion: bundledLegalVersions.data, termsVersion: bundledLegalVersions.terms }) {
     const response = await this.request('/api/auth/yandex/complete', body), data = await response.json()
     if (response.ok) this.token = data.accessToken
     return { response, data }

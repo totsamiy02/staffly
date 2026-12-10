@@ -1,48 +1,60 @@
-import { useLocation } from 'react-router-dom'
-import { usePublishedContent,PublishedMarkdown } from '../../../features/public-content/content.tsx'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { usePublishedContent, PublishedMarkdown } from '../../../features/public-content/content.tsx'
+import { useLegalOperator } from '../legal-data.ts'
 import './legal-document.scss'
 
-type LegalSection = {
-  title: string
-  content: ReactNode
-  id?: string
-}
+export type LegalSection = { title: string; content: ReactNode; id: string }
 
-type LegalDocumentProps = {
+type Props = {
   title: string
-  updatedAt: string
+  description: string
   sections: LegalSection[]
+  publication?: string
+  bundledVersion?: string
+  appendPublication?: boolean
+  sidebar?: ReactNode
 }
 
-function LegalDocument({ title, updatedAt, sections }: LegalDocumentProps) {
-  const {pathname}=useLocation(),key=({'/privacy-policy':'privacy','/terms':'terms','/offer':'offer','/personal-data-consent':'consent'} as Record<string,string>)[pathname]??'privacy',published=usePublishedContent('legal:'+key).item
-  return (
-    <main className="legal-document">
-      <div className="container legal-document__container">
-        <a className="legal-document__back" href="/">
-          Вернуться на главную
-        </a>
+export function OperatorSummary() {
+  const operator = useLegalOperator().data
+  return <section className="legal-card">
+    <h2>Оператор и контакты</h2>
+    <p>{operator?.name ?? 'Реквизиты оператора ожидают публикации.'}</p>
+    {operator?.privacyEmail && <p><a href={`mailto:${operator.privacyEmail}`}>{operator.privacyEmail}</a></p>}
+    <p><Link to="/contacts">Контакты и реквизиты</Link></p>
+  </section>
+}
 
-        <header className="legal-document__header">
-          {!published&&<p className="legal-document__draft">Шаблон — заменить реквизиты перед публикацией</p>}
-          <h1>{published?.title??title}</h1>
-          <p>{published?'Действует с '+new Date(published.effective_at).toLocaleDateString('ru-RU'): 'Дата последнего обновления: '+updatedAt}</p>
-        </header>
-
-        <div className="legal-document__content">
-          {published?<PublishedMarkdown preservedAnchors={sections.flatMap(section=>section.id?[section.id]:[])}>{published.body}</PublishedMarkdown>:sections.map((section, index) => (
-            <section id={section.id} key={section.title}>
-              <h2>
-                {index + 1}. {section.title}
-              </h2>
+export default function LegalDocument({ title, description, sections, publication, bundledVersion, appendPublication, sidebar }: Props) {
+  const { item } = usePublishedContent(publication ?? '', Boolean(publication))
+  return <main className="legal-document">
+    <div className="container legal-document__container">
+      <nav className="legal-document__crumb" aria-label="Раздел сайта"><Link to="/">Главная</Link> / Документы Staffly</nav>
+      <header className="legal-document__header">
+        <h1>{item?.title ?? title}</h1>
+        <p>{description}</p>
+        {bundledVersion && <p>Версия {item ? `publish:${item.revision}` : bundledVersion}</p>}
+        {item && <p>Действует с {new Date(item.effective_at).toLocaleDateString('ru-RU')}</p>}
+      </header>
+      <div className="legal-document__layout">
+        <div className="legal-document__content legal-card">
+          {item && !appendPublication ? <PublishedMarkdown preservedAnchors={sections.map(section => section.id)}>{item.body}</PublishedMarkdown> : sections.map(section => (
+            <section id={section.id} key={section.id}>
+              <h2>{section.title}</h2>
               {section.content}
             </section>
           ))}
+          {item && appendPublication && <section><PublishedMarkdown>{item.body}</PublishedMarkdown></section>}
         </div>
+        <aside className="legal-document__sidebar">
+          {sections.length > 1 && !item && <nav className="legal-card" aria-label="На этой странице">
+            <h2>На этой странице</h2>
+            <ul>{sections.map(section => <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>)}</ul>
+          </nav>}
+          {sidebar ?? <OperatorSummary />}
+        </aside>
       </div>
-    </main>
-  )
+    </div>
+  </main>
 }
-
-export default LegalDocument

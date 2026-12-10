@@ -14,7 +14,7 @@ export { authPost, authGet } from './session-transport.ts'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useMemo, type ReactNode } from 'react'
 
 export type AuthUser = { id: string; publicId?:number; email: string; displayName: string; firstName: string | null; lastName: string | null; middleName: string | null; phone: string | null; bio: string | null; avatarUrl: string | null }
-type VerifyEmailBody = { email: string; code: string; password: string; confirmPassword: string; consentData: boolean; consentTerms: boolean }
+type VerifyEmailBody = { email: string; code: string; password: string; confirmPassword: string; consentData: boolean; consentTerms: boolean; dataConsentVersion?: string; termsVersion?: string }
 type AuthResult = { user: AuthUser; accessToken: string }
 type ApiOptions = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; signal?: AbortSignal; timeoutMs?: number; notifySubscription?: boolean }
 type AuthContextValue = {
@@ -24,7 +24,7 @@ type AuthContextValue = {
   retryStartup: () => void
   login: (email: string, password: string) => Promise<void>
   verifyEmail: (body: VerifyEmailBody) => Promise<void>
-  completeYandex: (body: { currentPassword?: string; consentData?: boolean; consentTerms?: boolean }) => Promise<{ returnTo: string }>
+  completeYandex: (body: { currentPassword?: string; consentData?: boolean; consentTerms?: boolean; dataConsentVersion?: string; termsVersion?: string }) => Promise<{ returnTo: string }>
   logout: (options?: { sessionRevoked: true }) => Promise<void>
   updateUser: (user: AuthUser) => void
   apiRequest: <T>(path: string, options?: ApiOptions) => Promise<T>
@@ -120,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accept(await authPost<AuthResult>('verify-email', body))
   }, [accept])
 
-  const completeYandex = useCallback(async (body: { currentPassword?: string; consentData?: boolean; consentTerms?: boolean }) => {
+  const completeYandex = useCallback(async (body: { currentPassword?: string; consentData?: boolean; consentTerms?: boolean; dataConsentVersion?: string; termsVersion?: string }) => {
     const result = await authPost<AuthResult & { returnTo: string }>('yandex/complete', body)
     accept(result)
     return { returnTo: result.returnTo }

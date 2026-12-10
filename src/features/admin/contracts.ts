@@ -5,7 +5,7 @@ import type { MonitoredFeature } from '../../shared/monitored-features.ts'
 import type { HistoryPoint, HistoryRange } from '../../shared/monitoring-history.ts'
 import type { SubscriptionSnapshot } from '../../app/subscriptions/plans.ts'
 import type { AdminEmailChallenge } from '../../shared/admin-email-challenge.ts'
-export type AdminAccess = {eligible:boolean;state:'authenticate'|'setup-pin'|'locked'|'active';expiresAt?:string;lockAt?:string;pinSet?:boolean;reset?:boolean;attemptsRemaining?:number;pendingChallenge?:AdminEmailChallenge}
+export type AdminAccess = {eligible:boolean;state:'authenticate'|'setup-pin'|'locked'|'active';expiresAt?:string;lockAt?:string;pinSet?:boolean;privacyOperator?:boolean;reset?:boolean;attemptsRemaining?:number;pendingChallenge?:AdminEmailChallenge}
 export type OrganizationMonitor = {industry?:string|null;serviceState:'ACTIVE'|'SUSPENDED';id:string;publicId:number;name:string;logoUrl:string|null;timezone:string;createdAt:string;lastActiveAt:string|null;members:number;locations:number;storageBytes:number;online:number;onlineSessions:number;subscription:SubscriptionSnapshot;attention:boolean}
 export type PageResult<T>={items:T[];total:number;page:number;pageSize:number}
 export type OnlineSummary={users:number;sessions:number;organizations:number;at:string}

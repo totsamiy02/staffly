@@ -1,7 +1,7 @@
 /* oxlint-disable react/only-export-components -- Context and hooks form a single feature API. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { AdminAccess } from './contracts.ts'
-type Options={method?:'GET'|'POST';body?:unknown;signal?:AbortSignal;timeoutMs?:number}
+type Options={method?:'GET'|'POST'|'PATCH';body?:unknown;signal?:AbortSignal;timeoutMs?:number}
 export type AdminContextValue={access:AdminAccess;request:<T>(path:string,options?:Options)=>Promise<T>;accept:(state:AdminAccess)=>void;leave:()=>Promise<void>}
 export const AdminContext=createContext<AdminContextValue|null>(null)
 export function useAdmin(){const value=useContext(AdminContext);if(!value)throw new Error('Admin provider is missing');return value}

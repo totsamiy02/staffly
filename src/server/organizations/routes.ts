@@ -24,7 +24,7 @@ import { ApiError } from '../api-error.ts'
 import { memberFieldVisible, changeMemberRole, createOrganization, getOrganization, listAccountNotifications, listMembers, listMembersPage, listOrganizations, readAccountNotification, updateOrganization } from './organization-service.ts'
 import { resendEmailInvitation, acceptCodeInvitation, acceptEmailInvitation, createCodeInvitation, createEmailInvitation, listActiveOrganizationInvitations, listPendingInvitations, previewCodeInvitation, previewEmailInvitation, rejectEmailInvitation, revokeInvitation } from './invitation-service.ts'
 import { confirmOrganizationDeletion, confirmOwnershipTransfer, requestOrganizationDeletion, requestOwnershipTransfer } from './sensitive-action-service.ts'
-import { createOrganizationBody, emailInvitationBody, inviteCodeBody, inviteParams, memberListQuery, memberParams, organizationIdParams, ownershipRequestBody, roleBody, sensitiveCodeBody, updateOrganizationBody } from './schemas.ts'
+import { createOrganizationBody, codeInvitationBody, emailInvitationBody, inviteCodeBody, inviteParams, memberListQuery, memberParams, organizationIdParams, ownershipRequestBody, roleBody, sensitiveCodeBody, updateOrganizationBody } from './schemas.ts'
 
 const router = Router()
 const sensitiveLimiter = accountRateLimit('organization-sensitive', 10, 900000)
@@ -182,6 +182,7 @@ router.post('/organizations/:organizationId/invitations/:invitationId/resend', i
 
 router.post('/organizations/:organizationId/invitations/code', invitationLimiter, async (request, response) => {
   const { organizationId } = parse(organizationIdParams, request.params)
+  parse(codeInvitationBody, request.body ?? {})
   const result = await createCodeInvitation(auth(request).userId, organizationId)
   response.status(201).json({ invitationId: result.invitation.id, code: result.code, expiresAt: result.invitation.expiresAt })
 })

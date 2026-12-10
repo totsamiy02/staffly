@@ -1,3 +1,4 @@
+import { registrationEvidence, registrationVersionFields } from './privacy/registration.ts'
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto'
 import type { NextFunction, Request, Response } from 'express'
 import { Router } from 'express'
@@ -43,7 +44,7 @@ const loginBody = z.object({ email, password: z.string().min(1).max(256) })
 const codeBody = z.object({ email, code: z.string().regex(/^\d{6}$/) })
 const resetBody = codeBody.extend({ password, confirmPassword: z.string() })
   .refine((body) => body.password === body.confirmPassword, { path: ['confirmPassword'], message: 'Пароли не совпадают' })
-const verifyBody = resetBody.and(z.object({ consentData: z.literal(true), consentTerms: z.literal(true) }))
+const verifyBody = resetBody.and(z.object({ consentData: z.literal(true), consentTerms: z.literal(true), ...registrationVersionFields }))
 const changeBody = z.object({ currentPassword: z.string().min(1).max(256), newPassword: password })
 
 const tooManyRequests = (_request: Request, response: Response) => response.status(429).json({ message: 'Слишком много запросов. Попробуйте позже.' })
@@ -243,8 +244,8 @@ export function createAuthRouter({ sendCode = deliverSecurityCode }: { sendCode?
     const nextHash = record.tokenHash === expected ? await passwordHash(parsed.data.password) : null
     const verified = await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`
-      const current = await tx.user.findUniqueOrThrow({ where: { id: user.id } })
-      if (current.deletedAt || current.emailVerifiedAt || current.email !== user.email || current.securityVersion !== user.securityVersion) return null
+      const current = await tx.user.findUnique({ where: { id: user.id } })
+      if (!current || current.deletedAt || current.emailVerifiedAt || current.email !== user.email || current.securityVersion !== user.securityVersion) return null
       const now = new Date()
       const consumed = await tx.emailVerificationToken.updateMany({ where: { id: record.id, usedAt: null, attempts: { lt: MAX_CODE_ATTEMPTS }, expiresAt: { gt: now } }, data: { attempts: { increment: 1 }, ...(nextHash ? { usedAt: now } : {}) } })
       if (!consumed.count || !nextHash) return null
@@ -252,7 +253,7 @@ export function createAuthRouter({ sendCode = deliverSecurityCode }: { sendCode?
       await invalidateSecurityChallenges(tx, user.id)
       await revokeOtherSessions(tx, user.id)
       await tx.emailVerificationToken.deleteMany({ where: { userId: user.id } })
-      return tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: now, passwordHash: nextHash, termsAcceptedAt: now, dataConsentAt: now, securityVersion: { increment: 1 } } })
+      return tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: now, passwordHash: nextHash, ...await registrationEvidence(tx, parsed.data, now, 'EMAIL'), securityVersion: { increment: 1 } } })
     })
     if (!verified) { response.status(400).json({ message: 'Неверный или истёкший код.' }); return }
     response.json(await createSession(verified, request, response))

@@ -22,10 +22,10 @@ const digest = (purpose: string, value: string) => createHmac('sha256', secret()
 export const managementProof=(value:string)=>digest('management-action',value)
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 const auth = (request: Request) => (request as AuthenticatedRequest).auth!
-type Principal = { userId: string; authSessionId: string; email: string; version: number; userVersion: number; pinSet: boolean }
+type Principal = { userId: string; authSessionId: string; email: string; version: number; userVersion: number; pinSet: boolean; privacyOperator: boolean }
 export type AdminSession = { token_hash:string; id: string; user_id: string; auth_session_id: string; grant_version: number; user_version: number; created_at:Date; expires_at: Date; activity_at: Date; locked_at: Date | null; revoked_at: Date | null; setup_allowed: boolean; pin_attempts: number }
-export type AdminState = { eligible: boolean; state: 'authenticate' | 'setup-pin' | 'locked' | 'active'; expiresAt?: string; lockAt?: string; pinSet?: boolean; attemptsRemaining?: number; pendingChallenge?: AdminEmailChallenge }
-type AuditAction = 'SERVICE_REPORT_EXPORTED' | 'CHALLENGE_SENT' | 'CHALLENGE_DENIED' | 'LOGIN' | 'PIN_CREATED' | 'PIN_RESET' | 'PIN_DENIED' | 'UNLOCK' | 'LOCK' | 'LOGOUT' | 'MONITOR_VIEWED' | 'OPERATIONS_VIEWED' | 'MANAGEMENT_VIEWED' | 'MANAGEMENT_CHALLENGE_SENT' | 'MANAGEMENT_CHALLENGE_DENIED' | 'EXPORT_RETRY' | 'ACCESS_DENIED'
+export type AdminState = { eligible: boolean; state: 'authenticate' | 'setup-pin' | 'locked' | 'active'; expiresAt?: string; lockAt?: string; pinSet?: boolean; privacyOperator?: boolean; attemptsRemaining?: number; pendingChallenge?: AdminEmailChallenge }
+type AuditAction = 'PRIVACY_REQUESTS_VIEWED' | 'PRIVACY_REQUEST_UPDATED' | 'SERVICE_REPORT_EXPORTED' | 'CHALLENGE_SENT' | 'CHALLENGE_DENIED' | 'LOGIN' | 'PIN_CREATED' | 'PIN_RESET' | 'PIN_DENIED' | 'UNLOCK' | 'LOCK' | 'LOGOUT' | 'MONITOR_VIEWED' | 'OPERATIONS_VIEWED' | 'MANAGEMENT_VIEWED' | 'MANAGEMENT_CHALLENGE_SENT' | 'MANAGEMENT_CHALLENGE_DENIED' | 'EXPORT_RETRY' | 'ACCESS_DENIED'
 export async function audit(db: Pick<PoolClient,'query'>, userId: string, action: AuditAction, outcome: 'SUCCEEDED' | 'DENIED' | 'FAILED' = 'SUCCEEDED', sessionId?: string, resource?: string, resourceId?: string) {
   await db.query('INSERT INTO staffly_admin.audit_events(id,user_id,session_id,action,outcome,resource,resource_id) VALUES ($1,$2,$3,$4,$5,$6,$7)',[randomUUID(),userId,sessionId ?? null,action,outcome,resource ?? null,resourceId ?? null])
 }
@@ -34,10 +34,10 @@ export async function principal(request: Request): Promise<Principal> {
   const actor = auth(request)
   const [user, { rows: [grant] }] = await Promise.all([
     prisma.user.findUnique({ where: { id: actor.userId }, select: { email:true, securityVersion:true, emailVerifiedAt:true, deletedAt:true } }),
-    adminPool().query('SELECT a.version, EXISTS(SELECT 1 FROM staffly_admin.credentials c WHERE c.user_id=a.user_id) AS pin_set FROM staffly_admin.accounts a WHERE a.user_id=$1 AND a.enabled=true',[actor.userId]),
+    adminPool().query('SELECT a.version, a.privacy_operator, EXISTS(SELECT 1 FROM staffly_admin.credentials c WHERE c.user_id=a.user_id) AS pin_set FROM staffly_admin.accounts a WHERE a.user_id=$1 AND a.enabled=true',[actor.userId]),
   ])
   if (!user || user.deletedAt || !user.emailVerifiedAt || !grant) throw new ApiError(403, 'ADMIN_FORBIDDEN', 'Административный доступ не предоставлен.')
-  return { userId:actor.userId,authSessionId:actor.sessionId,email:user.email,version:grant.version,userVersion:user.securityVersion,pinSet:grant.pin_set }
+  return { userId:actor.userId,authSessionId:actor.sessionId,email:user.email,version:grant.version,userVersion:user.securityVersion,pinSet:grant.pin_set,privacyOperator:grant.privacy_operator }
 }
 function cookie(response: Response, name: string, value: string, maxAge: number) { response.cookie(name,value,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge}) }
 export function clearAdminCookie(response: Response) { response.clearCookie(cookieName(),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/'}) }
@@ -51,7 +51,7 @@ async function sessionFor(request: Request, actor: Principal): Promise<AdminSess
 function stateOf(session: AdminSession | null, actor: Principal): AdminState {
   if (!session) return {eligible:true,state:'authenticate',pinSet:actor.pinSet}
   const state = session.setup_allowed && !actor.pinSet ? 'setup-pin' : session.locked_at || session.activity_at.getTime() + ADMIN_IDLE_MS <= Date.now() ? 'locked' : 'active'
-  return {eligible:true,state,expiresAt:session.expires_at.toISOString(),lockAt:new Date(session.activity_at.getTime()+ADMIN_IDLE_MS).toISOString(),pinSet:actor.pinSet,attemptsRemaining:Math.max(0,5-session.pin_attempts)}
+  return {eligible:true,state,expiresAt:session.expires_at.toISOString(),lockAt:new Date(session.activity_at.getTime()+ADMIN_IDLE_MS).toISOString(),pinSet:actor.pinSet,privacyOperator:actor.privacyOperator,attemptsRemaining:Math.max(0,5-session.pin_attempts)}
 }
 type ChallengeRow = { id: string; purpose: AdminChallengePurpose; created_at: Date; expires_at: Date }
 

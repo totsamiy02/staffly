@@ -1,71 +1,36 @@
+import { Link } from 'react-router-dom'
 import logo from '../../assets/images/logo/staffly-logo.svg'
+import { legalLinks, useLegalOperator } from '../../pages/legal/legal-data.ts'
 import './footer.scss'
 
-const footerLinks = [
-  {
-    title: 'Продукт',
-    links: [
-      { label: 'О сервисе', href: '/#about' },
-      { label: 'Возможности', href: '/#benefits' },
-      { label: 'Справочник', href: '/guide' },
-      { label: 'Тарифы', href: '/#pricing' },
-      { label: 'Начало страницы', href: '/#top' },
-    ],
-  },
-  {
-    title: 'Документы',
-    links: [
-      { label: 'Политика обработки персональных данных', href: '/privacy-policy' },
-      { label: 'Согласие на обработку персональных данных', href: '/personal-data-consent' },
-      { label: 'Пользовательское соглашение', href: '/terms' },
-      { label: 'Публичная оферта', href: '/offer' },
-    ],
-  },
-  {
-    title: 'Информация',
-    links: [
-      { label: 'Политика cookie', href: '/privacy-policy#cookies' },
-      { label: 'Режим без оплаты', href: '/offer#payment' },
-      { label: 'Реквизиты', href: '/offer#details' },
-      { label: 'Контакты', href: '/contacts' },
-    ],
-  },
-]
-
-function Footer() {
-  return (
-    <footer className="footer">
-      <div className="container footer__container">
-        <div className="footer__brand">
-          <a href="/" aria-label="Staffly — главная">
-            <img src={logo} alt="Staffly" />
-          </a>
-          <p>Удобный инструмент для управления персоналом малого бизнеса</p>
-
+export default function Footer({ onCookieSettings }: { onCookieSettings: () => void }) {
+  const operator = useLegalOperator().data
+  return <footer className="footer">
+    <div className="container footer__container">
+      <div className="footer__brand">
+        <Link to="/" aria-label="Staffly — главная"><img src={logo} alt="" /></Link>
+        <p>Расписание, заявки и документы команды.</p>
+      </div>
+      <nav className="footer__navigation" aria-label="Навигация в подвале">
+        <div className="footer__column">
+          <h2>Документы</h2>
+          <ul>{legalLinks.map(link => <li key={link.href}><Link to={link.href}>{link.label}</Link></li>)}</ul>
         </div>
-
-        <nav className="footer__navigation" aria-label="Навигация в подвале">
-          {footerLinks.map((column) => (
-            <div className="footer__column" key={column.title}>
-              <h2>{column.title}</h2>
-              <ul>
-                {column.links.map((link) => (
-                  <li key={link.label}>
-                    <a href={link.href}>{link.label}</a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-      </div>
-
-      <div className="container footer__bottom">
-        <p>© {new Date().getFullYear()} Staffly. Все права защищены.</p>
-        <p>Реквизиты владельца сервиса будут добавлены перед публикацией.</p>
-      </div>
-    </footer>
-  )
+        <div className="footer__column">
+          <h2>Поддержка и настройки</h2>
+          <ul>
+            <li><Link to="/contacts">Контакты и реквизиты</Link></li>
+            <li><Link to="/cookie-policy">Политика cookie</Link></li>
+            <li><button className="footer__settings" type="button" aria-haspopup="dialog" onClick={onCookieSettings}>Настройки cookie</button></li>
+            <li><Link to="/licenses">Лицензии материалов</Link></li>
+            <li><Link to="/guide">Справочник</Link></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div className="container footer__bottom">
+      <p>© {new Date().getFullYear()} Staffly</p>
+      <p><Link to="/contacts">{operator?.name ?? 'Контакты оператора Staffly'}</Link></p>
+    </div>
+  </footer>
 }
-
-export default Footer

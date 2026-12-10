@@ -63,7 +63,7 @@ async function anonymizeAccount(tx: Prisma.TransactionClient, userId: string) {
   // A tombstone preserves historical FK references. Free-form business records
   // remain under the organization's retention policy; this is pseudonymization.
   await tx.user.update({ where: { id: userId }, data: { email: `deleted-${userId}@accounts.invalid`, firstName: 'Удалённый пользователь', lastName: null, middleName: null, phone: null, bio: null, passwordHash: null, avatarFileId: null,
-    emailVerifiedAt: null, termsAcceptedAt: null, dataConsentAt: null, lastSecurityEmailAt: null, lastSeenAt: null, emailNotificationsEnabled: false, emailNotificationCategories: {}, emailPreferencesRevision: 0 } })
+    emailVerifiedAt: null, termsAcceptedAt: null, dataConsentAt: null, termsVersion: null, dataConsentVersion: null, registrationConsentSource: null, lastSecurityEmailAt: null, lastSeenAt: null, emailNotificationsEnabled: false, emailNotificationCategories: {}, emailPreferencesRevision: 0 } })
 }
 
 type Removal = (key: string) => Promise<void>

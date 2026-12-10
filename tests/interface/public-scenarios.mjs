@@ -28,21 +28,50 @@ export async function publicScenarios({ page, origin, browser, preset, results, 
 
     await page.evaluate(() => localStorage.setItem('staffly.interface-cookie-check', 'true'))
     await page.goto(origin + '/#interface-cookies')
-    const cookie = page.getByRole('dialog', { name: 'Мы используем cookie', exact: true })
+    const banner = page.getByRole('region', { name: 'Cookie и настройки', exact: true })
+    await banner.waitFor()
+    check('cookie-banner-centered', await banner.evaluate(element => {
+      const box = element.getBoundingClientRect()
+      const content = document.body.getBoundingClientRect()
+      return Math.abs((box.left - content.left) - (content.right - box.right)) < 2 && box.bottom <= innerHeight
+    }))
+    const opener = banner.getByRole('button', { name: 'Настроить cookie', exact: true })
+    await opener.focus(); await page.keyboard.press('Enter')
+    const cookie = page.getByRole('dialog', { name: 'Настройки cookie', exact: true })
     await cookie.waitFor()
+    const cancel = cookie.getByRole('button', { name: 'Отмена', exact: true })
+    const save = cookie.getByRole('button', { name: 'Сохранить', exact: true })
+    const [bar, left, right] = await Promise.all([cookie.locator('.modal__actions').boundingBox(), cancel.boundingBox(), save.boundingBox()])
+    check('cookie-dialog-actions-aligned', bar && left && right &&
+      Math.abs(left.y - right.y) < 2 && Math.abs(left.width - right.width) < 2 &&
+      Math.abs(left.x - bar.x) < 2 && Math.abs(right.x + right.width - bar.x - bar.width) < 2)
     for (const key of ['Tab', 'Shift+Tab']) for (let n = 0; n < 10; n++) { await page.keyboard.press(key); assert(await cookie.evaluate(e => e.contains(document.activeElement)), 'Cookie dialog lost keyboard focus') }
     await capture('cookie-dialog', page)
-    await cookie.getByRole('link', { name: 'политике cookie', exact: true }).focus(); await page.keyboard.press('Enter')
-    await page.locator('main.legal-document').waitFor()
-    check('policy-readable-before-consent', await page.getByRole('dialog').count() === 0 && await page.evaluate(() => localStorage.getItem('staffly-cookie-consent') === null))
-    await page.goto(origin + '/')
-    await cookie.waitFor()
-    await cookie.getByRole('button', { name: 'Только необходимые', exact: true }).focus(); await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
     await cookie.waitFor({ state: 'hidden' })
-    check('cookie-choice-releases-page', await page.evaluate(() => localStorage.getItem('staffly-cookie-consent') === 'necessary' && !document.getElementById('root').inert))
+    check('cookie-dialog-restores-focus', await opener.evaluate(element => element === document.activeElement))
+    await page.keyboard.press('Enter')
+    await cancel.focus(); await page.keyboard.press('Enter')
+    await cookie.waitFor({ state: 'hidden' })
+    check('cookie-dialog-cancel-leaves-choice-open', await banner.isVisible() && await page.evaluate(() => localStorage.getItem('staffly-cookie-consent') === null))
+    await banner.getByRole('link', { name: 'Политика cookie', exact: true }).focus(); await page.keyboard.press('Enter')
+    await page.locator('main.legal-document').waitFor()
+    check('policy-readable-before-consent', await page.getByRole('dialog').count() === 0 && await banner.count() === 0 && await page.evaluate(() => localStorage.getItem('staffly-cookie-consent') === null))
+    await page.goto(origin + '/')
+    await banner.waitFor()
+    await opener.focus(); await page.keyboard.press('Enter')
+    await save.focus(); await page.keyboard.press('Enter')
+    await banner.waitFor({ state: 'hidden' })
+    check('cookie-choice-releases-page', await page.evaluate(() => {
+      const choice = JSON.parse(localStorage.getItem('staffly-cookie-consent') ?? '{}')
+      return choice.necessary && !choice.analytics && !choice.advertising && !document.getElementById('root').inert
+    }))
     await page.locator('main:not(.route-loading):not(.app-loading)').waitFor()
     const broken = await page.locator('footer a').evaluateAll(links => links.filter(link => { const url = new URL(link.href); return url.origin === location.origin && url.pathname === '/' && url.hash && !document.getElementById(decodeURIComponent(url.hash.slice(1))) }).map(link => link.getAttribute('href')))
     check('footer-home-anchors', broken.length === 0)
+    check('footer-links-use-plain-text', await page.locator('.footer__column :is(a, button), .footer__bottom a').evaluateAll(links => links.length > 0 && links.every(link =>
+      Number(getComputedStyle(link).fontWeight) === 400 && ['none', 'normal'].includes(getComputedStyle(link, '::after').content),
+    )))
     await publicNavigation({ page, origin, check, capture })
   } finally { page.off('request', record); await page.evaluate(() => localStorage.removeItem('staffly.interface-cookie-check')).catch(() => {}) }
 }
@@ -63,7 +92,7 @@ async function publicNavigation({ page, origin, check, capture }) {
     await page.getByRole('heading', { name: 'Публикация home · 1', exact: true }).waitFor()
     for (const id of ['about', 'benefits', 'pricing']) await page.locator('#' + id).waitFor({ state: 'attached' })
     check('published-home-keeps-footer-anchors', true)
-    await page.locator('footer').getByRole('link', { name: 'Контакты', exact: true }).click()
+    await page.locator('footer').getByRole('link', { name: 'Контакты и реквизиты', exact: true }).click()
     await page.getByRole('heading', { name: 'Публикация contacts · 1', exact: true }).waitFor()
     await page.waitForFunction(() => document.title === 'Публикация contacts · 1 — Staffly')
     check('published-contacts-metadata', await page.locator('meta[name="description"]').getAttribute('content') === 'Описание contacts · 1')

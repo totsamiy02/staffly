@@ -1,3 +1,4 @@
+import { bundledLegalVersions } from '../../src/shared/legal.ts'
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import { createHmac, randomUUID } from 'node:crypto'
@@ -35,7 +36,7 @@ async function createUser(name: string, verified = true, hasPassword = false) {
 function verification(userId: string, code: string) {
   return prisma.emailVerificationToken.create({ data: { userId, tokenHash: createHmac('sha256', process.env.JWT_SECRET!).update(`verification:${userId}:${code}`).digest('hex'), expiresAt: new Date(Date.now() + 60_000) } })
 }
-const verificationBody = (address: string, code: string) => ({ email: address, code, password: ownerPassword, confirmPassword: ownerPassword, consentData: true, consentTerms: true })
+const verificationBody = (address: string, code: string) => ({ email: address, code, password: ownerPassword, confirmPassword: ownerPassword, consentData: true, consentTerms: true, dataConsentVersion: bundledLegalVersions.data, termsVersion: bundledLegalVersions.terms })
 
 describe('Mailbox ownership, first passwords and recovery', () => {
   before(async () => {
@@ -58,6 +59,9 @@ describe('Mailbox ownership, first passwords and recovery', () => {
     assert.equal((await owner.request('/api/auth/register', { email: address })).status, 202)
     const code = mail.get(`verification:${address}`)!; assert.ok(code)
     assert.equal((await owner.request('/api/auth/verify-email', { email: address, code })).status, 400)
+    const stale = await owner.request('/api/auth/verify-email', { ...verificationBody(address, code), termsVersion: 'retired' })
+    assert.equal(stale.status, 409)
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { email: address } })).dataConsentVersion, null)
     const response = await owner.request('/api/auth/verify-email', verificationBody(address, code)); assert.equal(response.status, 200); assert.ok((await response.json()).accessToken)
     assert.equal((await attacker.request('/api/auth/login', { email: address, password: attackerPassword })).status, 401)
     assert.equal((await owner.request('/api/auth/login', { email: address, password: ownerPassword })).status, 200)
@@ -69,6 +73,9 @@ describe('Mailbox ownership, first passwords and recovery', () => {
     assert.equal(responses.filter(response => response.ok).length, 1)
     const current = await prisma.user.findUniqueOrThrow({ where: { id: account.id } })
     assert.ok(await verifyLoginPassword(current.passwordHash, ownerPassword)); assert.equal(await verifyLoginPassword(current.passwordHash, attackerPassword), false)
+    assert.equal(current.termsVersion, bundledLegalVersions.terms)
+    assert.equal(current.dataConsentVersion, bundledLegalVersions.data)
+    assert.equal(current.registrationConsentSource, 'EMAIL')
     assert.ok(current.termsAcceptedAt && current.dataConsentAt); assert.equal(await prisma.authSession.count({ where: { userId: account.id } }), 1)
   })
   it('limits verification guesses and refuses expired codes', async () => {

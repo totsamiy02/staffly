@@ -40,7 +40,8 @@ const profile = {
 }
 export const createOrganizationBody = z.object({ ...profile, initialPlan:z.enum(['FREE','TRIAL']).optional(),creationKey:z.uuid().optional(),firstLocation:locationBody,locations:z.array(locationBody).max(49).optional() })
 export const updateOrganizationBody = z.object({...profile,profileRevision:z.number().int().positive().optional()})
-export const emailInvitationBody = z.object({ email: normalizedEmail })
+export const emailInvitationBody = z.object({ email: normalizedEmail, minor: z.literal(false).optional() }).strict()
+export const codeInvitationBody = z.object({ minor: z.literal(false).optional() }).strict()
 export const roleBody = z.object({ role: z.enum(['ADMIN', 'MEMBER']) })
 export const inviteCodeBody = z.object({ code: z.string().trim().toUpperCase().regex(/^[A-Z2-9]{4}(?:-[A-Z2-9]{4}){2}$/) })
 export const ownershipRequestBody = z.object({ targetMemberId: uuid })

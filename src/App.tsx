@@ -1,5 +1,5 @@
 import { PublicServiceNotice } from './features/public-content/content.tsx'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Header from './component/header/header.tsx'
 import Footer from './component/footer/footer.tsx'
@@ -10,6 +10,9 @@ import ThemeToggle from './component/ui/theme-toggle/theme-toggle.tsx'
 import RouteAccessibility from './app/route/route-accessibility.tsx'
 import RouteMetadata from './app/route/route-metadata.tsx'
 
+const EmailUnsubscribePage = lazy(() => import('./pages/legal/email-unsubscribe.tsx'))
+const CookiePolicy = lazy(() => import('./pages/legal/cookie-policy.tsx'))
+const LicensesPage = lazy(() => import('./pages/legal/licenses.tsx'))
 const PrivacyPolicy = lazy(() => import('./pages/legal/privacy-policy.tsx'))
 const PersonalDataConsent = lazy(() => import('./pages/legal/personal-data-consent.tsx'))
 const Terms = lazy(() => import('./pages/legal/terms.tsx'))
@@ -32,12 +35,13 @@ const ContactsPage = lazy(() => import('./pages/legal/contacts.tsx'))
 const AdminPage = lazy(() => import('./features/admin/admin-page.tsx'))
 
 function App() {
+  const [cookieSettings, setCookieSettings] = useState(false)
   const pathname = useLocation().pathname
   const isAuthPage = ['/auth', '/auth/yandex', '/verify-email', '/forgot-password', '/reset-password'].includes(pathname)
   const isAppPage = pathname === '/app' || pathname.startsWith('/app/')
   const isGuidePage = pathname === '/guide' || pathname.startsWith('/guide/')
   const isAdminPage = pathname === '/admin' || pathname.startsWith('/admin/')
-  const hidePublicFrame = isAuthPage || isAppPage || isGuidePage || isAdminPage
+  const hidePublicFrame = isAuthPage || isAppPage || isGuidePage || isAdminPage || pathname === '/email/unsubscribe'
 
   return (
     <>
@@ -71,13 +75,15 @@ function App() {
         <Route path="/personal-data-consent" element={<PersonalDataConsent />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/offer" element={<Offer />} />
-        <Route path="/cookie-policy" element={<Navigate to="/privacy-policy#cookies" replace />} />
+        <Route path="/cookie-policy" element={<CookiePolicy />} />
+        <Route path="/email/unsubscribe" element={<EmailUnsubscribePage />} />
+        <Route path="/licenses" element={<LicensesPage />} />
         <Route path="*" element={<StatusPage status={404} />} />
       </Routes>
       </Suspense>
 
-      {!hidePublicFrame && <Footer />}
-      {!hidePublicFrame && <CookieConsent />}
+      {!hidePublicFrame && <Footer onCookieSettings={() => setCookieSettings(true)} />}
+      {!hidePublicFrame && <CookieConsent settings={cookieSettings} open={() => setCookieSettings(true)} close={() => setCookieSettings(false)} />}
     </>
   )
 }

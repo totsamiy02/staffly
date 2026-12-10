@@ -5,10 +5,10 @@ import AdminTabs from './admin-tabs.tsx'
 import { AdminIcon } from './admin-elements.tsx'
 
 export const ADMIN_COMPACT_QUERY = '(max-width: 1050px), (max-height: 699px)'
-const groups = [['Мониторинг',[['', 'Обзор', 'home'], ['organizations', 'Организации', 'org'], ['users', 'Пользователи', 'users'], ['online', 'Онлайн', 'pulse'], ['analytics', 'Аналитика', 'chart'], ['events', 'События', 'clock']]],['Операции',[['operations/service','Состояние сервиса','server'],['operations/jobs','Фоновые задачи','layers'],['operations/support','Поддержка','help']]],['Управление',[['management/security','Безопасность','shield'],['management/backups','Резервные копии','database'],['management/administrators','Администраторы','key'],['management/alerts','Оповещения','bell']]]] as const
+const groups = [['Мониторинг',[['', 'Обзор', 'home'], ['organizations', 'Организации', 'org'], ['users', 'Пользователи', 'users'], ['online', 'Онлайн', 'pulse'], ['analytics', 'Аналитика', 'chart'], ['events', 'События', 'clock']]],['Операции',[['operations/service','Состояние сервиса','server'],['operations/jobs','Фоновые задачи','layers'],['operations/support','Поддержка','help']]],['Управление',[['management/security','Безопасность','shield'],['management/backups','Резервные копии','database'],['management/administrators','Администраторы','key'],['management/alerts','Оповещения','bell'],['management/privacy','Персональные данные','shield']]]] as const
 
-type Props = { compact: boolean; open: boolean; onClose: () => void; onLock: () => void; onLeave: () => void }
-export default function AdminNavigation({ compact, open, onClose, onLock, onLeave }: Props) {
+type Props = { privacyOperator?: boolean; compact: boolean; open: boolean; onClose: () => void; onLock: () => void; onLeave: () => void }
+export default function AdminNavigation({ privacyOperator, compact, open, onClose, onLock, onLeave }: Props) {
   const ref=useRef<HTMLElement>(null),route=useLocation(),pathname=route.pathname.replace('/operations/maintenance','/operations/service').replace('/operations/access','/operations/support'),currentGroup=groups.find(([,items])=>items.some(([path])=>path&&pathname.startsWith('/admin/'+path)))?.[0]??'Мониторинг'
   const [selected,setSelected]=useState<string>(currentGroup),[present,setPresent]=useState(false)
   const modal=compact&&open,shown=compact&&(open||present)
@@ -27,7 +27,7 @@ export default function AdminNavigation({ compact, open, onClose, onLock, onLeav
       <button type="button" className="admin-sidebar-close" aria-label="Закрыть навигацию" onClick={onClose}><AdminIcon name="close"/></button>
       <div className="admin-workspace-label"><strong>Администрирование</strong></div>
       {compact&&<AdminTabs label="Группы навигации" value={selected} items={groups.map(([group])=>[group,group])} onChange={setSelected}/>}
-      {groups.map(([group,items])=><nav key={group} aria-label={group} hidden={compact&&selected!==group}><p className="admin-nav-label">{group}</p>{items.map(([path,label,icon])=><NavLink key={path} end={!path} to={'/admin'+(path?'/'+path:'')} className={({isActive})=>`admin-nav-item ${isActive||!!path&&pathname.startsWith('/admin/'+path)?'active':''}`} onClick={onClose}><AdminIcon name={icon}/><span>{label}</span></NavLink>)}</nav>)}
+      {groups.map(([group,items])=><nav key={group} aria-label={group} hidden={compact&&selected!==group}><p className="admin-nav-label">{group}</p>{items.filter(([path])=>privacyOperator || path!=='management/privacy').map(([path,label,icon])=><NavLink key={path} end={!path} to={'/admin'+(path?'/'+path:'')} className={({isActive})=>`admin-nav-item ${isActive||!!path&&pathname.startsWith('/admin/'+path)?'active':''}`} onClick={onClose}><AdminIcon name={icon}/><span>{label}</span></NavLink>)}</nav>)}
       <div className="admin-sidebar-bottom"><button type="button" className="admin-text-button" onClick={onLock}>Заблокировать панель</button><button type="button" className="admin-text-button" onClick={onLeave}>Выйти из панели</button></div>
     </aside>
   </>

@@ -4,6 +4,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO staffly_a
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO staffly_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE staffly_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO staffly_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE staffly_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO staffly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON public.privacy_requests FROM staffly_app;
 REVOKE ALL ON TABLE public._prisma_migrations FROM staffly_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.member_employment_periods FROM staffly_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.app_time_model FROM staffly_app;

@@ -11,7 +11,7 @@ export const publicPages: Record<string, { title: string; description: string; k
   },
 
   '/contacts': {
-    title: 'Контакты',
+    title: 'Контакты и реквизиты',
     description: 'Контакты владельца сервиса Staffly и способы связи.',
     key: 'contacts'
   },
@@ -39,8 +39,18 @@ export const publicPages: Record<string, { title: string; description: string; k
     key: 'legal:terms'
   },
 
+  '/cookie-policy': {
+    title: 'Политика cookie',
+    description: 'Cookie и браузерные настройки Staffly.'
+  },
+
+  '/licenses': {
+    title: 'Лицензии материалов',
+    description: 'Лицензии шрифтов и сведения об изображениях Staffly.'
+  },
+
   '/offer': {
-    title: 'Публичная оферта',
+    title: 'Условия сервиса и возвраты',
     description: 'Условия предоставления сервиса Staffly.',
     key: 'legal:offer'
   },
@@ -67,6 +77,8 @@ export function pageMetadata(path: string, publications: SitePublication[] = [],
     status: 404,
     type: 'website'
   }
+
+  if (path === '/email/unsubscribe') return { ...result, title: 'Рабочие письма — Staffly', status: 200 }
 
   if (/^\/(app|admin|workspace|auth|verify-email|forgot-password|reset-password)(\/|$)/.test(path)) {
 

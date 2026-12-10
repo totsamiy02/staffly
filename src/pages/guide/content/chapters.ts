@@ -5,7 +5,7 @@ export type GuideChapter = { id: string; title: string; summary: string; slugs: 
 const chapters: Record<string, GuideChapter[]> = {
   'getting-started': [
     { id: 'orientation', title: 'Освоиться в Staffly', summary: 'Первый вход, приглашение и рабочее пространство.', slugs: ['welcome', 'join-team', 'first-day', 'dashboard'] },
-    { id: 'my-account', title: 'Настроить свой аккаунт', summary: 'Фото, контакты, безопасный вход и уведомления.', slugs: ['profile', 'security', 'notifications'] },
+    { id: 'my-account', title: 'Настроить свой аккаунт', summary: 'Профиль, безопасный вход, уведомления и управление данными.', slugs: ['profile', 'security', 'notifications', 'personal-data'] },
   ],
   shifts: [
     { id: 'calendar', title: 'Найти и спланировать смены', summary: 'От календаря до графика всей команды.', slugs: ['calendar', 'create-shifts', 'staff-demand', 'draft-schedule', 'draft-response'] },

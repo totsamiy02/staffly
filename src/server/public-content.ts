@@ -1,8 +1,22 @@
+import { unsubscribeBody, unsubscribeWorkEmail } from './mail/unsubscribe.ts'
+import { rateLimit } from 'express-rate-limit'
 import { Router,type RequestHandler } from 'express'
 import { z } from 'zod'
 import { databasePool } from './db.ts'
 import { ApiError } from './api-error.ts'
+import { registrationVersions } from './privacy/registration.ts'
+import { legalOperator } from './privacy/operator.ts'
 export const publicContentRouter=Router()
+publicContentRouter.post('/email/unsubscribe', rateLimit({ windowMs: 60_000, limit: 30 }), async (request, response) => {
+  const { token } = unsubscribeBody.parse(request.body)
+  response.set('Cache-Control', 'no-store').json(await unsubscribeWorkEmail(token))
+})
+publicContentRouter.get('/legal-operator', (_request, response) => {
+  response.set('Cache-Control', 'no-store').json(legalOperator())
+})
+publicContentRouter.get('/registration-documents', async (_request, response) => {
+  response.set('Cache-Control', 'no-store').json(await registrationVersions())
+})
 publicContentRouter.get('/content',async(request,response)=>{
  const kind=z.enum(['guide','home','faq','contacts','announcement','legal']).optional().parse(request.query.kind)
  const search=z.string().trim().max(200).default('').parse(request.query.search),patterns=search.split(/\s+/).filter(Boolean).map(v=>'%'+v.replace(/[\\%_]/g,'\\$&')+'%')

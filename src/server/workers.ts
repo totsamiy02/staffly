@@ -1,3 +1,4 @@
+import { expirePendingRegistrations } from './privacy/registration.ts'
 import { runDataRetention } from './privacy/maintenance.ts'
 import { startMonitoringCollection } from './admin/collection.ts'
 import { startAdminAlerts } from './admin/management/collection.ts'
@@ -18,6 +19,7 @@ export function startWorkers() {
     startBackgroundTask({ name: 'Rate counter cleanup', intervalMs: 60000, run: async () => {
       await prisma.$executeRaw`DELETE FROM api_rate_limits WHERE reset_at < now() - interval '1 hour'`
       await prisma.accountDeletionChallenge.deleteMany({ where: { expiresAt: { lt: new Date() } } })
+      await expirePendingRegistrations()
       await prisma.refreshTokenUse.deleteMany({ where: { expiresAt: { lt: new Date() } } })
     } }),
   ]

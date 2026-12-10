@@ -25,11 +25,22 @@ export function createLiveHub(options: { validationIntervalMs?: number } = {}) {
   const peers = new Set<Peer>(), perUser = new Map<string, number>()
   const maximum = positiveInteger('LIVE_MAX_CONNECTIONS', 10000, 100000)
   let listener: Client | undefined, retry: ReturnType<typeof setTimeout> | undefined, stopped = false, connected = false, checking = false
+  const remove = (peer: Peer) => {
+    if (!peers.delete(peer)) return
+    const count = (perUser.get(peer.userId) ?? 1) - 1
+    if (count) perUser.set(peer.userId, count)
+    else perUser.delete(peer.userId)
+  }
+  const disconnect = (peer: Peer) => {
+    remove(peer)
+    if (!peer.response.writableEnded && !peer.response.destroyed) peer.response.end()
+  }
   const write = (peer: Peer, event: string, data: unknown) => {
-    if (peer.response.destroyed || peer.response.writableLength > 65536) { peer.response.destroy(); return }
+    if (peer.response.writableEnded || peer.response.destroyed) { remove(peer); return }
+    if (peer.response.writableLength > 65536) { remove(peer); peer.response.destroy(); return }
     peer.response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
-  const disconnectAll = () => { for (const peer of peers) peer.response.end() }
+  const disconnectAll = () => { for (const peer of peers) disconnect(peer) }
   async function listen() {
     if (stopped) return
     const client = new Client({ connectionString: utcDatabaseUrl(process.env.LIVE_DATABASE_URL || databaseUrl), application_name: 'staffly-live', connectionTimeoutMillis: 3000, keepAlive: true })
@@ -51,7 +62,7 @@ export function createLiveHub(options: { validationIntervalMs?: number } = {}) {
       for (const peer of peers) {
         if (hint.userId ? hint.userId !== peer.userId : !hint.organizationId || !peer.organizations.has(hint.organizationId)) continue
         // A role/membership/session change forces a fresh authorization and resync.
-        if (hint.topic === 'access') { write(peer, 'reset', {}); peer.response.end(); continue }
+        if (hint.topic === 'access') { write(peer, 'reset', {}); disconnect(peer); continue }
         // Only identifiers and a topic are sent, never business data or credentials.
         peer.dirty.set(`${hint.topic}:${hint.organizationId ?? ''}`, hint)
       }
@@ -75,7 +86,7 @@ export function createLiveHub(options: { validationIntervalMs?: number } = {}) {
   flush.unref()
   const heartbeat = setInterval(() => {
     for (const peer of peers) {
-      if (peer.expires <= Date.now()) peer.response.end()
+      if (peer.expires <= Date.now()) disconnect(peer)
       else write(peer, 'ping', {})
     }
   }, 15000)
@@ -92,7 +103,7 @@ export function createLiveHub(options: { validationIntervalMs?: number } = {}) {
           idleExpiresAt: { gt: now }, absoluteExpiresAt: { gt: now }, user: { deletedAt: null, emailVerifiedAt: { not: null } } }, select: { id: true } })
         sessions.forEach(session => valid.add(session.id))
       }
-      for (const peer of peers) if (!valid.has(peer.sessionId)) peer.response.end()
+      for (const peer of peers) if (!valid.has(peer.sessionId)) disconnect(peer)
       // Visible streams replace thousands of per-tab HTTP presence heartbeats.
       // Update only freshly validated sessions, in bounded batches.
       const active = [...peers].filter(peer => valid.has(peer.sessionId))
@@ -129,12 +140,9 @@ export function createLiveHub(options: { validationIntervalMs?: number } = {}) {
     // Avoid synchronized full-query resyncs at a common JWT expiry after mass login.
     const peer: Peer = { response, ...auth, organizations, activeOrganizationId:organizationId, expires: Math.min((auth.accessExpiresAt ?? Infinity) - 30000 - Math.random() * 120000, Date.now() + 8 * 60000 + Math.random() * 4 * 60000), dirty: new Map() }
     peers.add(peer); perUser.set(auth.userId, (perUser.get(auth.userId) ?? 0) + 1)
+    response.once('close', () => remove(peer))
+    response.once('error', () => { remove(peer); response.destroy() })
     write(peer, 'ready', {})
-    response.once('close', () => {
-      peers.delete(peer)
-      const count = (perUser.get(auth.userId) ?? 1) - 1
-      if (count) perUser.set(auth.userId, count); else perUser.delete(auth.userId)
-    })
   }
   return { handler, connected: () => connected, size: () => peers.size, stop: async () => {
     stopped = true; connected = false; setReadCacheLive(false)
