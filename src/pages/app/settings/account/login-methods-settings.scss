@@ -1,7 +1,7 @@
 .login-methods { scroll-margin-top: 180px; }
 .login-methods.sessions-editor > header > div:last-child { display: block; min-width: 0; }
 .login-methods__list {display:grid;gap:12px;padding:0 26px 26px;}
-.login-methods__notice a { display: block; width: fit-content; margin-top: 8px; color: var(--theme-text-strong, #292630); text-decoration: underline; text-underline-offset: 3px; }
+.login-methods__notice a { display: block; width: fit-content; margin-top: 8px; }
 .login-methods__list article {display:flex;align-items:center;gap:14px;padding:18px;min-width:0;border:1px solid var(--theme-border,#e6e4ec);border-radius:12px;background:var(--theme-surface,#fff);}
 .login-methods__list article >div {display:grid;gap:6px;flex:1;min-width:0;overflow-wrap:anywhere;}
 .login-methods__list article strong {font-size:15px;font-weight:650;color:var(--theme-text-strong,#292630);line-height:1.4;}

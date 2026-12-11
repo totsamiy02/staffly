@@ -34,6 +34,32 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
   await prisma.organization.update({ where: { id: org.id }, data: { coverageEnabled: true, discussionEnabled: true } })
   const position = await prisma.organizationPosition.create({ data: { organizationId: org.id, name: 'Оператор упаковки' } })
 
+  await check('planning: selected-day shifts scroll from the cards and from the keyboard', async () => {
+    const day = today.slice(0, 7) + '-16'
+    const staff = people
+    const { zonedDateTimeToUtc } = await import('../../src/server/schedule/timezone.ts')
+    await prisma.workShift.createMany({ data: staff.map(person => ({
+      organizationId: org.id, locationId: mainPoint.id, memberId: person.id, createdByMemberId: member.id,
+      scheduledStartAt: zonedDateTimeToUtc(day, '09:00', mainPoint.timezone), scheduledEndAt: zonedDateTimeToUtc(day, '17:00', mainPoint.timezone),
+    })) })
+    await page.getByRole('link', exact('Расписание')).click()
+    await page.locator('.schedule-day:not(.schedule-day--outside)').filter({
+      has: page.locator('.schedule-day__number', { hasText: new RegExp('^' + Number(day.slice(-2)) + '$') }),
+    }).locator('.staffly-action-surface__open').press('Enter')
+    const preview = page.getByRole('complementary', exact('Смены выбранного дня'))
+    const scroll = preview.getByRole('region', exact('Список смен и отсутствий'))
+    const cards = scroll.locator('.schedule-preview-shift')
+    await expect(cards).toHaveCount(staff.length)
+    assert(await scroll.evaluate(element => element.scrollHeight > element.clientHeight), 'The fixture must overflow the day preview')
+    await cards.first().hover({ position: { x: 12, y: 12 } })
+    await page.mouse.wheel(0, 340)
+    await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
+    await scroll.focus()
+    await page.keyboard.press('End')
+    await expect(cards.last()).toBeInViewport()
+    await record('day-preview-scrolled')
+  })
+
   await check('planning: demand protects unsaved edits during navigation and saves overnight staffing', async () => {
     await page.goto(`${base}/demand?location=${mainPoint.id}`)
     const editor = page.locator('.demand-editor-card')

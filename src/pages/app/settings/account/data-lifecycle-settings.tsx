@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
@@ -16,6 +16,8 @@ const date = (value: string) => new Date(value).toLocaleDateString('ru-RU')
 
 export default function DataLifecycleSettings() {
   const { apiRequest, logout, user } = useAuth()
+  const commentId = useId()
+  const commentHelpId = useId()
   const [page, setPage] = useState(1)
   const status = useQuery({ queryKey: ['data-lifecycle', user?.id], queryFn: () => apiRequest<Lifecycle>('/profile/data-lifecycle') })
   const requests = useQuery({ queryKey: ['privacy-requests', user?.id, page], queryFn: () => apiRequest<RequestList>(`/profile/privacy-requests?page=${page}`) })
@@ -77,23 +79,30 @@ export default function DataLifecycleSettings() {
     finally { setBusy(false) }
   }
 
-  return <section className="account-data-lifecycle" aria-labelledby="my-data-title">
-    <header><h2 id="my-data-title">Мои данные</h2><p>Обращения к оператору и управление доступом к аккаунту.</p></header>
+  return <section className="account-data-lifecycle" aria-label="Мои данные">
     <div className="account-data-lifecycle__grid">
       <div>
         <section className="settings-card account-data-lifecycle__card">
           <h3>Обращение по данным</h3>
-          <form onSubmit={submit}>
+          <form className="organization-profile-fields account-data-lifecycle__form" onSubmit={submit}>
             <label><span>Что нужно сделать</span>
               <Select value={kind} disabled={sending} onChange={event => { setKind(event.target.value as PrivacyRequestKind); setSubmissionKey(crypto.randomUUID()) }}>
                 {privacyRequestKinds.map(value => <option key={value} value={value}>{privacyRequestLabels[value]}</option>)}
               </Select>
             </label>
-            <label>Комментарий <span className="profile-settings-note">Необязательно</span>
-              <textarea value={comment} disabled={sending} maxLength={1000} rows={3} onChange={event => { setComment(event.target.value); setSubmissionKey(crypto.randomUUID()) }} />
-            </label>
-            <p className="profile-settings-note">Укажите, какие сведения нужно проверить. Оставьте паспортные и медицинские данные у себя.</p>
-            <button type="submit" className="app-primary" disabled={sending}>{sending ? 'Отправляем…' : 'Отправить обращение'}</button>
+            <div className="account-data-lifecycle__comment">
+              <div className="account-data-lifecycle__field-heading">
+                <label htmlFor={commentId}><span>Комментарий</span></label>
+                <small>Необязательно</small>
+              </div>
+              <textarea id={commentId} aria-describedby={commentHelpId} value={comment} disabled={sending} maxLength={1000} rows={3}
+                placeholder="Кратко опишите, какие сведения нужно проверить"
+                onChange={event => { setComment(event.target.value); setSubmissionKey(crypto.randomUUID()) }} />
+              <small id={commentHelpId} className="account-data-lifecycle__field-help">Паспортные и медицинские данные указывать не нужно.</small>
+            </div>
+            <div className="account-data-lifecycle__actions">
+              <button type="submit" className="app-primary" disabled={sending}>{sending ? 'Отправляем…' : 'Отправить обращение'}</button>
+            </div>
           </form>
           {requestError && <p className="form-inline-error" role="alert">{requestError}</p>}
           {notice && <p role="status">{notice}</p>}
@@ -101,7 +110,7 @@ export default function DataLifecycleSettings() {
         <section className="settings-card account-data-lifecycle__card">
           <h3>Мои обращения</h3>
           {requests.isPending ? <p role="status">Загрузка…</p> : requests.isError ? <p role="alert">Не удалось загрузить обращения. <button className="app-secondary" onClick={() => void requests.refetch()}>Повторить</button></p> : <>
-            {requests.data.requests.length === 0 && <p>У вас пока нет обращений.</p>}
+            {requests.data.requests.length === 0 && <p>У вас пока нет обращений. После отправки здесь появится статус.</p>}
             {requests.data.requests.map(item => <article className="account-data-lifecycle__request" key={item.id}>
               <strong>{privacyRequestLabels[item.kind]}</strong>
               <small>{date(item.createdAt)} · {privacyStatusLabels[item.status]}</small>
@@ -129,7 +138,7 @@ export default function DataLifecycleSettings() {
       </div>
     </div>
     {deleting && <AnimatedOverlay variant="modal" dismissible={!busy} onClose={closeDeletion}>{close => <DocumentDialog title="Удалить аккаунт?" eyebrow="Мои данные" busy={busy} onClose={close} className="account-deletion-dialog" scrollBody>
-      <form className="account-data-lifecycle__card" onSubmit={confirm}>
+      <form className="account-deletion-dialog__form" onSubmit={confirm}>
         <p><strong>Закрытие доступа.</strong> Staffly завершит все сеансы и отключит доступ к организациям.</p>
         <p><strong>Рабочие записи.</strong> Смены, документы и другие сведения могут храниться по обязанностям вашей организации.</p>
         <p><strong>Окончательная очистка.</strong> {status.data?.cleanupEnabled ? 'Учётная запись будет поставлена в очередь обработки. Итог зависит от оснований и сроков хранения.' : 'Автоматическая очистка сейчас выключена. Обратитесь к оператору за сведениями о результате.'}</p>

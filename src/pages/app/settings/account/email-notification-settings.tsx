@@ -20,7 +20,6 @@ export default function EmailNotificationSettings() {
   const { query, mutation } = useEmailPreferences(() => setConfirm(false))
   const settings = query.data, busy = mutation.isPending
   return <div className="email-settings">
-    <header className="email-settings__intro"><span className="email-settings__mail"><MailIcon /></span><div><h2>Уведомления на почту</h2><p>Дополнительный канал. Все уведомления доступны на сайте.</p></div></header>
     <div className="email-settings__recipient"><div><small>Адрес вашей учётной записи</small><strong>{user?.email}</strong></div><p>Единые настройки для всех ваших организаций</p></div>
     <AsyncPanel pending={query.isPending} minHeight={300} label="Загружаем настройки уведомлений">
       {query.isError && !settings ? <div className="email-settings__feedback is-error" role="alert"><p>Не удалось загрузить настройки.</p><button className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div> : settings && <>

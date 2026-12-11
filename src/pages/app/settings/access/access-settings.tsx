@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
 import { browsePermissionKeys, crossPointPermissionKeys, permissionCatalog } from '../../../../app/access/catalog.ts'
 import { useAccessRoles, useMemberAccess, type AccessRole, type MemberAccess } from '../../../../app/access/queries.ts'
-import { locationTone } from '../../../../app/organizations/format.ts'
+import { useLocationTone } from '../../../../app/organizations/location-tones.ts'
 import type { OrganizationSummary } from '../../../../app/organizations/types.ts'
 import Select from '../../../../component/ui/select/select.tsx'
 import SegmentedNav from '../../../../component/ui/segmented-nav/segmented-nav.tsx'
@@ -97,6 +97,7 @@ export function MemberAccessDialog({ org, memberId, onClose }: { org: string; me
 }
 
 function MemberAccessEditor({ org, memberId, data, onClose }: { org: string; memberId: string; data: MemberAccess; onClose: () => void }) {
+  const locationTone = useLocationTone()
   const { apiRequest } = useAuth()
   const client = useQueryClient()
   const toast = useToast()

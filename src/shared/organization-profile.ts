@@ -21,7 +21,9 @@ export const openingHoursSchema = z.array(daySchema).length(7).superRefine((days
   }
 }).transform(days=>days.sort((a,b)=>a.day-b.day))
 export type OpeningHours = z.infer<typeof openingHoursSchema>
-export type LocationProfile = {kind?:'PHYSICAL'|'REMOTE';phone?:string|null;description?:string|null;openingHours?:OpeningHours|null;inheritsTimezone?:boolean;revision?:number}
+export const locationColors = ['teal', 'cyan', 'rose', 'clay'] as const
+export type LocationColor = typeof locationColors[number]
+export type LocationProfile = {kind?:'PHYSICAL'|'REMOTE';phone?:string|null;description?:string|null;openingHours?:OpeningHours|null;inheritsTimezone?:boolean;revision?:number;color?:LocationColor|null}
 export function emptyOpeningHours():OpeningHours{return weekDays.map((_,day)=>({day,status:'UNSET'}))}
 export function hoursLabel(day:OpeningHours[number]){
   if(day.status==='UNSET')return 'Не заданы'

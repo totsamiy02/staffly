@@ -1175,6 +1175,7 @@ enum LocationRole {
 model OrganizationLocation {
   timesheetPeriods TimesheetPeriod[]
   kind String @default("PHYSICAL") @db.VarChar(16)
+  color String? @db.VarChar(8)
   phone String? @db.VarChar(12)
   description String? @db.VarChar(1000)
   openingHours Json? @map("opening_hours")

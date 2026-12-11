@@ -38,7 +38,6 @@ export default function ProfileMenu({ user, organization, open, busy, error, onT
       <nav>
         {organization?.viewerMemberId && profile && <button type="button" className="profile-menu-member" onClick={() => { onClose(); profile.open(organization.viewerMemberId!) }}><span>Мой профиль в организации</span><small>{organization.name} · смены, документы и заявки</small></button>}
         <Link to="/app/settings" state={{ returnTo: location.pathname + location.search }} onClick={onClose}><span>Настройки профиля</span><small>Данные, безопасность и уведомления</small></Link>
-        <a href="/privacy-policy" target="_blank" rel="noopener" onClick={onClose}><span>Политика обработки данных</span></a>
       </nav>
       {error && <p className="profile-menu-error" role="alert"><RequestErrorMessage error={error} /></p>}
       <button className="profile-preview__logout" type="button" disabled={busy} onClick={onLogout}>{busy ? 'Выходим…' : 'Выйти из аккаунта'}</button>

@@ -153,7 +153,7 @@ export default function LocationSettings({ organization }: { organization: Organ
       ) : (
         <div className="location-settings-list">
           {points.data?.locations.map(point => (
-            <article className="location-settings-item" data-tone={locationTone(point.id)} key={point.id}>
+            <article className="location-settings-item" data-tone={locationTone(point.id, point.color)} key={point.id}>
               <div className="location-settings-item__heading">
                 <span className="location-mark">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -185,6 +185,7 @@ export default function LocationSettings({ organization }: { organization: Organ
                           address: point.address,
                           timezone: point.timezone,
                           kind: point.kind,
+                          color: point.color,
                           phone: point.phone,
                           description: point.description,
                           openingHours: point.openingHours,

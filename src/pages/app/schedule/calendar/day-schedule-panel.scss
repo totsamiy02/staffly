@@ -108,9 +108,7 @@
         min-height: 40px;
         padding: 8px;
         color: var(--theme-muted, #777);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-      }
+        }
       > .schedule-cancel-button { grid-column: 1 / -1; order: 3; margin-top: 4px; border-top: 1px solid var(--theme-border, #e4e6eb); border-radius: 0; }
     }
   }

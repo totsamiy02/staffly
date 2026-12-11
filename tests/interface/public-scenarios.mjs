@@ -90,6 +90,15 @@ export async function publicScenarios({ page, origin, browser, preset, results, 
       const choice = JSON.parse(localStorage.getItem('staffly-cookie-consent') ?? '{}')
       return choice.necessary && !choice.analytics && !choice.advertising && !document.getElementById('root').inert
     }))
+    const storedChoice = await page.evaluate(() => localStorage.getItem('staffly-cookie-consent'))
+    const footerOpener = page.locator('footer').getByRole('button', { name: 'Настройки cookie', exact: true })
+    await footerOpener.click()
+    await cookie.getByRole('heading', { name: 'Настройки cookie', exact: true }).click()
+    await capture('cookie-dialog-footer', page)
+    await page.locator('.modal').click({ position: { x: 5, y: 5 } })
+    await cookie.waitFor({ state: 'hidden' })
+    check('footer-cookie-backdrop-dismisses-without-saving', await footerOpener.evaluate((button, choice) =>
+      button === document.activeElement && !document.getElementById('root').inert && localStorage.getItem('staffly-cookie-consent') === choice, storedChoice))
     await page.locator('main:not(.route-loading):not(.app-loading)').waitFor()
     const broken = await page.locator('footer a').evaluateAll(links => links.filter(link => { const url = new URL(link.href); return url.origin === location.origin && url.pathname === '/' && url.hash && !document.getElementById(decodeURIComponent(url.hash.slice(1))) }).map(link => link.getAttribute('href')))
     check('footer-home-anchors', broken.length === 0)
@@ -110,10 +119,21 @@ async function publicNavigation({ page, origin, check, capture }) {
     await route.fulfill({ json: path === '/api/public/content' ? { items: Object.keys(bodies).filter(k => k.startsWith('guide:')).map(item) } : bodies[key] ? item(key) : null })
   }
   await page.route('**/api/public/content**', mock)
+  const headerAppearance = async () => {
+    const header = page.locator('.site-header')
+    await header.getByRole('link', { name: 'Регистрация', exact: true }).waitFor()
+    return header.evaluate(element => {
+      const inner = element.querySelector('.site-header__inner')
+      const logo = element.querySelector('.site-header__brand img')
+      const controls = element.querySelector('.site-header__actions')
+      return [getComputedStyle(element).backgroundColor, inner.clientHeight, inner.clientWidth, logo.clientWidth, getComputedStyle(controls).gap]
+    })
+  }
   try {
     await page.goto(origin + '/#benefits')
     await page.reload()
     await page.getByRole('heading', { name: 'Публикация home · 1', exact: true }).waitFor()
+    const homeHeader = await headerAppearance()
     for (const id of ['about', 'benefits', 'pricing']) await page.locator('#' + id).waitFor({ state: 'attached' })
     check('published-home-keeps-footer-anchors', true)
     await page.locator('footer').getByRole('link', { name: 'Контакты и реквизиты', exact: true }).click()
@@ -131,6 +151,8 @@ async function publicNavigation({ page, origin, check, capture }) {
     check('published-documents-keep-legacy-anchors', true)
     await page.goto(origin + '/guide/profile')
     await page.getByRole('heading', { name: 'Публикация guide:profile · 1', exact: true }).waitFor()
+    assert.deepEqual(await headerAppearance(), homeHeader, 'The guide header uses the same public styling as the home page')
+    check('shared-public-guide-header', true)
     await page.getByRole('link', { name: 'Контакты', exact: true }).click()
     await page.getByRole('heading', { name: 'Публикация contacts · 1', exact: true }).waitFor()
     check('published-article-links-to-contacts', new URL(page.url()).pathname === '/contacts')

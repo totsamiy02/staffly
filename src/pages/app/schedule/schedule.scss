@@ -237,7 +237,7 @@
 .absence-item > footer, .absence-form > footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 0; }
 .absence-item > footer .app-secondary { padding: 9px 12px; font-size: 12px; }
 .absence-conflicts { display: grid; gap: 10px; margin-top: 16px; padding: 14px; border: 1px solid var(--theme-warning-border,#e8d9bb); border-radius: 10px; background: var(--theme-warning-bg,#faf6ed); }
-.absence-conflicts a { font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.absence-conflicts a { font-size: 12px; }
 .absence-panel .absence-form { display: grid; gap: 18px; margin:0; padding:0; }
 .absence-form label { display: grid; gap: 8px; font-size: 13px; }
 .absence-form textarea { width: 100%; padding: 12px; border: 1px solid var(--theme-border,#ddd); border-radius: 10px; }

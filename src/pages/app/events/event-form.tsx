@@ -10,7 +10,7 @@ import type { OrganizationSummary } from '../../../app/organizations/types.ts'
 import { useEventActions, useEventMembers } from '../../../app/events/queries.ts'
 import type { EventFormInput, StaffEvent } from '../../../app/events/types.ts'
 import { zonedDateAndTime } from '../../../app/schedule/date-utils.ts'
-import { locationTone } from '../../../app/organizations/format.ts'
+import { useLocationTone } from '../../../app/organizations/location-tones.ts'
 import DatePicker, { TimeInput } from '../../../component/ui/date-picker/date-picker.tsx'
 import Select from '../../../component/ui/select/select.tsx'
 import SegmentedNav from '../../../component/ui/segmented-nav/segmented-nav.tsx'
@@ -25,6 +25,7 @@ function initial(organization: OrganizationSummary, event?: StaffEvent): EventFo
   return { submissionKey: event?.id ?? crypto.randomUUID(), important: event?.important ?? false, title: event?.title ?? '', description: event?.description ?? '', typeLabel: event?.typeLabel ?? '', startDate: start.date, startTime: start.time, endDate: end?.date ?? null, endTime: end?.time ?? null, place: event?.place ?? '', meetingUrl: event?.meetingUrl ?? '', shared: event?.shared ?? false, locationIds: event?.locations.map(point => point.id) ?? (canAccess(organization,'events.create') && organization.locationId ? [organization.locationId] : []), audienceMode: event?.audienceMode ?? 'ALL', audienceRoles: event?.audienceRoles ?? [], audienceAccessRoleIds:event?.audienceAccessRoleIds??[], memberIds: event?.recipients.map(member => member.id) ?? [], refreshRecipients: false, ...(event ? { revision: event.revision } : {}) }
 }
 export default function EventForm({ organization, event, onClose, onSaved }: { organization: OrganizationSummary; event?: StaffEvent; onClose: () => void; onSaved: (event: StaffEvent) => void }) {
+  const locationTone = useLocationTone()
   const [form, setForm] = useState(() => initial(organization, event))
   const [withEnd, setWithEnd] = useState(Boolean(event?.endAt)), [memberSearch, setMemberSearch] = useState(''), [error, setError] = useState('')
   const locations = useLocations(organization.id), actions = useEventActions(organization.id), toast = useToast()

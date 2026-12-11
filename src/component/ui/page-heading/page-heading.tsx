@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import './page-heading.scss'
 
-export default function PageHeading({ title, description, actions, className = '' }: { title: string; description: string; actions?: ReactNode; className?: string }) {
-  return <header className={`workspace-page-heading ${className}`}><div><h1>{title}</h1><p>{description}</p></div>{actions && <div className="workspace-page-heading__actions">{actions}</div>}</header>
+export default function PageHeading({ title, description, actions, className = '', level = 1 }: { title: string; description: string; actions?: ReactNode; className?: string; level?: 1 | 2 }) {
+  const Heading = level === 1 ? 'h1' : 'h2'
+  return <header className={`workspace-page-heading ${className}`}><div><Heading>{title}</Heading><p>{description}</p></div>{actions && <div className="workspace-page-heading__actions">{actions}</div>}</header>
 }

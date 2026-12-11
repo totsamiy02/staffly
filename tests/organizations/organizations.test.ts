@@ -1810,7 +1810,7 @@ describe('documents: privacy, immutable storage and acknowledgement lifecycle', 
 // Multi-location regressions exercise the same request scope used by the API.
 import { locationContext } from '../../src/server/organizations/location-context.ts'
 import { requestLocationClosure, locationOverview, archiveLocation, assignLocationMember, deleteTeam, listLocations, listTeams, removeLocationMember, saveLocation, saveTeam, transferMember } from '../../src/server/organizations/location-service.ts'
-import { createOrganizationBody } from '../../src/server/organizations/schemas.ts'
+import { createOrganizationBody, locationBody } from '../../src/server/organizations/schemas.ts'
 async function locationFixture() {
   const organization = await createOrganization(owner.id, { name: 'Сеть кофеен', description: null, timezone: 'Europe/Moscow', firstLocation: { name: 'На Пушкина', city: 'Москва', address: 'Пушкина, 10', timezone: 'Europe/Moscow', teamNames: ['Утренняя команда'] } })
   const first = organization.locations[0]
@@ -1976,6 +1976,22 @@ describe('locations, teams and point authorization', { concurrency: false }, () 
 })
 
 describe('location workflow refinements', { concurrency: false }, () => {
+  it('stores the chosen point color, preserves it for older edits and accepts an explicit reset', async () => {
+    const data = { name: 'Основная точка', city: 'Москва', address: 'Дом 1', timezone: 'Europe/Moscow' }
+    assert.equal(locationBody.safeParse({ ...data, color: '#123456' }).success, false)
+    const organization = await createOrganization(owner.id, createOrganizationBody.parse({
+      name: 'Организация с цветом точки', timezone: 'Europe/Moscow', firstLocation: { ...data, color: 'teal' },
+    }))
+    assert.equal(organization.locations[0].color, 'teal')
+    const point = await saveLocation(owner.id, organization.id, null, locationBody.parse({ ...data, name: 'Запасная точка', color: 'rose' }))
+    const renamed = await saveLocation(owner.id, organization.id, point.id, locationBody.parse({ ...data, name: 'Новая запасная точка' }))
+    assert.equal(renamed.color, 'rose')
+    await saveLocation(owner.id, organization.id, point.id, locationBody.parse({ ...data, name: renamed.name, color: null }))
+    const locations = await listLocations(owner.id, organization.id)
+    assert.equal(locations.find(item => item.id === organization.locations[0].id)?.color, 'teal')
+    assert.equal(locations.find(item => item.id === point.id)?.color, null)
+  })
+
   it('creates multiple points at once and filters the organization directory without unassigned people', async () => {
     const f = await locationFixture()
     await prisma.organizationMember.create({ data: { organizationId: f.organizationId, userId: outsider.id } })

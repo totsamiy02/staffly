@@ -1,0 +1,29 @@
+.location-color-picker__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 5px 10px;
+    border: 1px solid var(--theme-border, #dedce2);
+    border-radius: 8px;
+    background: var(--theme-surface, white);
+    color: var(--theme-text-strong, #232127);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  button[aria-pressed='true'] {
+    border-color: var(--theme-border-strong, #827b89);
+    background: var(--theme-raised, #efedf1);
+    font-weight: 600;
+  }
+
+  button:disabled { cursor: default; opacity: .65; }
+  span { width: 10px; height: 10px; border-radius: 50%; background: var(--point-color); }
+}

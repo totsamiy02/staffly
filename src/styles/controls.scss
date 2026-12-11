@@ -85,7 +85,7 @@ input[aria-invalid=true]:focus-visible, textarea[aria-invalid=true]:focus-visibl
 [data-tone=gold] { --point-color: var(--accent-gold); --point-bg: var(--accent-gold-bg); --point-border: var(--accent-gold-border); }
 .location-badge[data-tone] { color: var(--point-color); background: var(--point-bg); border-color: var(--point-border); }
 [data-tone=teal] { --point-color: var(--theme-teal,#23766b); --point-bg: var(--theme-success-bg,#eaf6f2); --point-border: var(--theme-success-border,#cbe7dd); }
-[data-tone=cyan] { --point-color: var(--theme-teal,#257386); --point-bg: var(--theme-teal-bg,#edf7fa); --point-border: var(--theme-teal-border,#cde6ec); }
+[data-tone=cyan] { --point-color: var(--theme-cyan,#257386); --point-bg: var(--theme-teal-bg,#edf7fa); --point-border: var(--theme-teal-border,#cde6ec); }
 [data-tone=rose] { --point-color: var(--theme-rose,#ac526d); --point-bg: var(--theme-rose-bg,#fcf0f4); --point-border: var(--theme-rose-border,#f0d4dd); }
 [data-tone=clay] { --point-color: var(--theme-warning,#996145); --point-bg: var(--theme-warning-bg,#faf1e9); --point-border: var(--theme-warning-border,#ead8c9); }
 .staffly-select__options--floating { z-index: 2000; min-width: 0; overscroll-behavior: contain; scrollbar-width: thin; box-sizing: border-box; }

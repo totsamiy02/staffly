@@ -25,7 +25,7 @@ export type UpdateOrganizationInput = Pick<CreateOrganizationInput,'name'|'descr
 function fingerprint(value:unknown):string {return createHash('sha256').update(stableJson(value)).digest('hex')}
 
 export function locationMetadata(item:NewLocation,timezone:string){
- return {name:item.name,city:item.kind==='REMOTE'?'':item.city,address:item.kind==='REMOTE'?'':item.address,timezone:item.inheritsTimezone?timezone:item.timezone,kind:item.kind??'PHYSICAL',phone:item.phone??null,description:item.description??null,inheritsTimezone:item.inheritsTimezone??false,openingHours:item.openingHours==null?Prisma.DbNull:item.openingHours}
+ return {name:item.name,city:item.kind==='REMOTE'?'':item.city,address:item.kind==='REMOTE'?'':item.address,timezone:item.inheritsTimezone?timezone:item.timezone,kind:item.kind??'PHYSICAL',phone:item.phone??null,description:item.description??null,inheritsTimezone:item.inheritsTimezone??false,openingHours:item.openingHours==null?Prisma.DbNull:item.openingHours,...(item.color !== undefined ? { color: item.color } : {})}
 }
 export async function createOrganization(userId:string,input:CreateOrganizationInput){
  if(input.initialPlan==='TRIAL')throw new ApiError(403,'SUBSCRIPTION_MANUAL_ONLY','Новые организации начинают с Бесплатного тарифа. После создания владелец может выбрать другой тариф в настройках без оплаты.')

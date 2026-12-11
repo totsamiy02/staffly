@@ -1,10 +1,11 @@
 import MemberAvatar from '../../../component/ui/member-avatar.tsx'
-import { locationTone } from '../../../app/organizations/format.ts'
+import { useLocationTone } from '../../../app/organizations/location-tones.ts'
 import DocumentActionsMenu from './document-actions-menu.tsx'
 import Avatar from '../../../component/ui/avatar/avatar.tsx'
 import type { DocumentItem } from '../../../app/documents/types.ts'
 import { sizeLabel, stateLabels } from '../../../app/documents/types.ts'
 export default function DocumentRow({ item, onOpen, onMenu, onEdit, onAssign, onDelete, onPurge, onRestore, columns = false, highlighted = false, acknowledgementHighlight = false, path }: { item: DocumentItem; onOpen: () => void; onMenu?: () => void; onEdit?: () => void; onAssign?: () => void; onDelete?: () => void; onPurge?: () => void; onRestore?: () => void; columns?: boolean; highlighted?: boolean; acknowledgementHighlight?: boolean; path?: string }) {
+  const locationTone = useLocationTone()
   const ack = item.acknowledgement
   const progress = item.progress
   return <article className={`document-row${columns ? ' document-row--columns' : ''}${highlighted ? ' document-row--highlighted' : ''}${acknowledgementHighlight ? ack?.acknowledgedAt ? ' document-row--acknowledged' : ' document-row--awaiting' : ''}`}>
@@ -17,6 +18,7 @@ export default function DocumentRow({ item, onOpen, onMenu, onEdit, onAssign, on
 }
 
 export function DocumentAccess({ visibility, locationId, locationName }: { visibility: string; locationId?: string | null; locationName?: string | null }) {
+  const locationTone = useLocationTone()
   const restricted = visibility === 'ADMINS' || visibility === 'SELECTED', personal = visibility === 'PRIVATE_MEMBER'
   return <span data-tone={locationId ? locationTone(locationId) : undefined} className={`document-access-badge${restricted ? ' document-access-badge--restricted' : ''}${locationId ? ' document-access-badge--point' : ''}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">{restricted || personal ? <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></> : locationId ? <><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></> : <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z" /></>}</svg><span>{visibility === 'SELECTED' ? 'Выбранные роли и сотрудники' : restricted ? 'Администраторы' : personal ? 'Личный документ' : locationId ? locationName ?? 'Точка' : 'Вся организация'}{(restricted || personal) && <small> · {locationName ?? 'Вся организация'}</small>}</span></span>
 }

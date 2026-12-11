@@ -81,8 +81,7 @@
         text-decoration:none;
         overflow-wrap:anywhere;
         &:hover {
-          text-decoration:underline;
-          text-underline-offset:3px;
+          background:var(--theme-raised,#efedf1);
         }
       }
     }

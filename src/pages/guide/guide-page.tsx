@@ -3,13 +3,12 @@ import { usePublishedContent,usePublishedGuideCatalog,usePublishedGuideCatalogSt
 import { GuideJourney, GuideModule } from './guide-journey.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import HeaderFrame from '../../component/header/header-frame.tsx'
+import Header from '../../component/header/header.tsx'
 import { guideArticles, guideArticleBySlug, guideCategories, guideCollections, guideCollectionFor, audienceLabels, guideHref, readingMinutes, searchGuide, guidePlural } from './content/index.ts'
 import type { GuideArticle } from './content/index.ts'
 import GuideArticleContent from './guide-article-content.tsx'
 import GuideIcon from './guide-icon.tsx'
 import GuideArtwork from './guide-artwork.tsx'
-import ThemeToggle from '../../component/ui/theme-toggle/theme-toggle.tsx'
 import { useToast } from '../../component/ui/toast/toast-context.ts'
 import '../app/app.scss'
 import './guide.scss'
@@ -159,7 +158,7 @@ export default function GuidePage() {
     }
   }, [location.pathname, location.hash, location.search, location.key])
   return <div ref={root} className="guide-page"><a className="guide-skip" href="#guide-content">К содержимому</a>
-    <HeaderFrame><div className="site-header__actions"><ThemeToggle /><Link className="app-secondary" to="/app">К работе</Link></div></HeaderFrame>
+    <Header />
 
     <main ref={main} tabIndex={-1} id="guide-content" className={`guide-main${article ? ' guide-main--article' : ''}`} key={location.pathname}>{home || categoryId ? <GuideCatalog categoryId={categoryId} /> : article ? <GuideArticleView key={article.slug} article={article} /> :slug&&catalog.isPending?<p role="status">Загружаем статью…</p>: <GuideNotFound />}</main>
     <footer className="guide-footer"><span>Staffly · Справочник для всех команд</span><span>Примеры вымышлены</span></footer>

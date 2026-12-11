@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { locationTone, participantLabel } from '../../../app/organizations/format.ts'
+import { participantLabel } from '../../../app/organizations/format.ts'
+import { useLocationTone } from '../../../app/organizations/location-tones.ts'
 import { eventDate, eventTime, eventTimezoneLabel } from '../../../app/events/format.ts'
 import type { StaffEvent } from '../../../app/events/types.ts'
 import './events.scss'
@@ -11,6 +12,7 @@ export function EventDateTile({ event }: { event: StaffEvent }) {
   return <span className="event-date-tile"><strong>{date.getUTCDate()}</strong><small>{date.toLocaleDateString('ru-RU', { month: 'short', timeZone: 'UTC' }).replace('.', '')}</small></span>
 }
 export function EventScope({ event }: { event: StaffEvent }) {
+  const locationTone = useLocationTone()
   return <span className="event-scope">{event.shared ? <span className="event-point">Вся организация</span> : event.locations.map(point => <span className="event-point" data-tone={locationTone(point.id)} key={point.id}><EventIcon kind="place" />{point.name}{point.archivedAt ? ' · закрыта' : ''}</span>)}</span>
 }
 export function EventRowContent({ event, compact = false }: { event: StaffEvent; compact?: boolean }) {

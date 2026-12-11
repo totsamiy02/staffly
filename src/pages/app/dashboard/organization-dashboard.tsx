@@ -12,7 +12,7 @@ import DocumentDialog from '../../../component/ui/modal/document-dialog.tsx'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 import { formatTime } from '../../../app/schedule/date-utils.ts'
 import DashboardOverview from './dashboard-overview.tsx'
-import { locationTone } from '../../../app/organizations/format.ts'
+import { useLocationTone } from '../../../app/organizations/location-tones.ts'
 import { useState } from 'react'
 import type { OrganizationSummary } from '../../../app/organizations/types.ts'
 import { formatRussianPhone } from '../../../app/profile/phone.ts'
@@ -21,6 +21,7 @@ import { useAuth } from '../../../app/auth/auth-context.tsx'
 
 
 export default function OrganizationDashboard({ organization }: { organization: OrganizationSummary }) {
+  const locationTone = useLocationTone()
   const { apiRequest } = useAuth()
   type Point = OrganizationLocation & { today: string; todayMemberCount: number; shifts: Array<{ id: string; memberId: string; name: string; avatarUrl: string | null; startAt: string; endAt: string; position: string | null }> }
   const dashboard = organization.owner || !!organization.permissionLocations?.['dashboard.view']?.length

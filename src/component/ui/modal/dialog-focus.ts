@@ -13,6 +13,7 @@ export function useHasOpenDialogs() {
 }
 
 export const DialogOpenerContext = createContext<HTMLElement | null | undefined>(undefined)
+const focusedElement = () => document.activeElement instanceof HTMLElement ? document.activeElement : null
 let pointerOpener: HTMLElement | null = null
 if (typeof document !== 'undefined') {
   // Safari does not focus a button on pointer click. Remember the actual opener
@@ -23,7 +24,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', keyboard, true)
   import.meta.hot?.dispose(() => { document.removeEventListener('pointerdown', pointer, true); document.removeEventListener('keydown', keyboard, true) })
 }
-export function dialogOpener() { return pointerOpener?.isConnected ? pointerOpener : document.activeElement instanceof HTMLElement ? document.activeElement : null }
+export function dialogOpener() { return pointerOpener?.isConnected ? pointerOpener : focusedElement() }
 const inertLocks = new WeakMap<HTMLElement, { count: number; original: boolean }>()
 const selector = 'button,a[href],input,textarea,select,summary,[tabindex],[contenteditable="true"]'
 function tabbable(root: HTMLElement) {
@@ -35,12 +36,12 @@ function ownedPortal(dialog: HTMLElement, root: HTMLElement) {
 
 // Shared by public and workspace dialogs. Portal controls keep their own keyboard
 // handling; unrelated page content is inert until every overlapping dialog closes.
-export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true) {
+export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true, getOpener = focusedElement) {
   const opener = useContext(DialogOpenerContext)
   useLayoutEffect(() => {
     const dialog = ref.current
     if (!active || !dialog) return
-    const previous = opener !== undefined ? opener : document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previous = opener !== undefined ? opener : getOpener()
     const releaseScroll = lockBodyScroll(), locked = new Set<HTMLElement>()
     dialogs.push(dialog)
     if (dialogs.length === 1) dialogListeners.forEach(listener => listener())
@@ -84,5 +85,5 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true
       releaseScroll()
       if (previous?.isConnected && !previous.closest('[inert]')) previous.focus({ preventScroll: true })
     }
-  }, [ref, active, opener])
+  }, [ref, active, opener, getOpener])
 }

@@ -66,7 +66,7 @@
   .report-column-title { gap: 3px; small { font-size: 10px; color: var(--theme-muted,#7b7f87); } }
   .report-grip { color: var(--theme-muted,#969aa1); cursor: grab; user-select: none; }
   .report-editor-footer { display: grid; gap: 8px; padding-top: 10px; }
-  .report-link { color: var(--theme-muted,#656972); text-decoration: underline; text-underline-offset: 3px; font-size: 11px; background: transparent; border: 0; padding: 5px 0; text-align: left; justify-self: start; cursor: pointer; }
+  .report-link { color: var(--theme-text-strong,#232127); font-weight: 600; font-size: 11px; background: transparent; border: 0; padding: 5px 0; text-align: left; justify-self: start; cursor: pointer; }
   .report-state { min-height: 180px; display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--theme-text,#666); text-align: center; font-size: 13px; p { margin: 0; } }
   .report-export-error { padding: 12px 24px; }
   .report-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

@@ -14,7 +14,7 @@ import { MemberAccessDialog } from '../settings/access/access-settings.tsx'
 import { canAccess } from '../../../app/access/catalog.ts'
 import './members.scss'
 import MemberInvitations from './member-invitations.tsx'
-import { locationTone } from '../../../app/organizations/format.ts'
+import { useLocationTone } from '../../../app/organizations/location-tones.ts'
 import DocumentActionsMenu from '../documents/document-actions-menu.tsx'
 import DocumentDialog from '../../../component/ui/modal/document-dialog.tsx'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
@@ -41,6 +41,7 @@ export default function OrganizationMembers({ organization }: { organization: Or
   return archive&&allowed?<MemberArchive organization={organization} navigation={navigation}/>:<ActiveMembers organization={organization} navigation={navigation}/>
 }
 function ActiveMembers({ organization,navigation }: { organization: OrganizationSummary;navigation:ReactNode }) {
+  const locationTone = useLocationTone()
   const subscription = useSubscription()
   const { apiRequest, user } = useAuth()
   const queryClient = useQueryClient()

@@ -9,16 +9,18 @@ import NavigationIcon from '../../../component/ui/module-icon.tsx'
 import TimeCorrectionProvider from '../schedule/time/time-correction-provider.tsx'
 import MemberProfileProvider from '../members/profile/member-profile-provider.tsx'
 import { canAccess, type Permission } from '../../../app/access/catalog.ts'
+import { LocationColorsContext } from '../../../app/organizations/location-tones.ts'
 import { locationTone } from '../../../app/organizations/format.ts'
 import { useAuth } from '../../../app/auth/auth-context.tsx'
 import LocationSwitcher from '../../../component/ui/location-switcher/location-switcher.tsx'
 import { Navigate, Link, NavLink, Route, Routes, useLocation, useParams, useNavigate, useNavigationType } from 'react-router-dom'
-import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useOrganization, useLocations } from '../../../app/organizations/queries.ts'
 import AppTopbar from '../topbar/app-topbar.tsx'
 import ModuleErrorBoundary from './module-error-boundary.tsx'
 import GuideIcon from '../../guide/guide-icon.tsx'
 import Avatar from '../../../component/ui/avatar/avatar.tsx'
+import RoleBadge from '../../../component/ui/role-badge/role-badge.tsx'
 import OrganizationInfoDialog from '../organizations/organization-info-dialog.tsx'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 import { useDocuments } from '../../../app/documents/queries.ts'
@@ -80,6 +82,7 @@ export default function OrganizationLayout() {
   useLayoutEffect(() => { if (previousPath.current !== location.pathname && navigationType !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' }); previousPath.current = location.pathname }, [location.pathname, navigationType])
   const query = useOrganization(organizationId)
   const locations = useLocations(organizationId)
+  const locationColors = useMemo(() => new Map(locations.data?.locations.map(point => [point.id, point.color])), [locations.data])
   const { user, locationId: requestedLocationId } = useAuth()
   const navigate = useNavigate()
   const selectedId = query.data?.organization.locationId
@@ -108,16 +111,23 @@ export default function OrganizationLayout() {
       return !value
     })
   }
-  return <SubscriptionProvider key={organization.id} organization={organization}><TimeCorrectionProvider key={organization.id + organization.locationId} organization={organization}><MemberProfileProvider organization={organization}><div className="app-page"><AppTopbar key={organization.locationId} organization={organization} /><div className={`workspace-shell${sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
+  return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><TimeCorrectionProvider key={organization.id + organization.locationId} organization={organization}><MemberProfileProvider organization={organization}><div className="app-page"><AppTopbar key={organization.locationId} organization={organization} /><div className={`workspace-shell${sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
     <aside className="workspace-sidebar" aria-label="Навигация организации">
-      <button className="workspace-sidebar__organization workspace-organization-card" type="button" onClick={() => setInfoOrganizationId(organization.id)} aria-label={`Об организации: ${organization.name}`} aria-haspopup="dialog" aria-expanded={infoOrganizationId === organization.id}><Avatar url={organization.logoUrl} name={organization.name} className="workspace-sidebar__organization-avatar" eager /><span className="workspace-organization-card__body"><strong>{organization.name}</strong>{organization.subscription && <PlanBadge plan={organization.subscription.effectivePlan} trial={organization.subscription.phase === 'trial'} />}</span></button>
+      <button className="workspace-sidebar__organization workspace-organization-card" type="button" onClick={() => setInfoOrganizationId(organization.id)} aria-label={`Об организации: ${organization.name}`} aria-describedby="workspace-organization-meta" aria-haspopup="dialog" aria-expanded={infoOrganizationId === organization.id}>
+        <Avatar url={organization.logoUrl} name={organization.name} className="workspace-sidebar__organization-avatar" eager />
+        <strong className="workspace-organization-card__name">{organization.name}</strong>
+        <span className="organization-card__meta workspace-organization-card__meta" id="workspace-organization-meta">
+          {organization.subscription && <PlanBadge plan={organization.subscription.effectivePlan} trial={organization.subscription.phase === 'trial'} />}
+          <RoleBadge role={organization.organizationRole ?? organization.role} />
+        </span>
+      </button>
       <LocationSwitcher compact={compactPoints} onOpen={() => { if (sidebarCollapsed) toggleSidebar() }} points={points} value={requestedLocationId ?? organization.locationId ?? ''} onChange={pointId => { const next = new URLSearchParams(sectionParams); next.set('location', pointId); for (const key of ['request', 'event', 'document', 'changeShift', 'dayOffShift', 'reportAbsence', 'proposeShift', 'staffing']) next.delete(key); navigate({ pathname: location.pathname, search: `?${next}` }) }} />
       <button className="workspace-sidebar__collapse" type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}><CollapseIcon collapsed={sidebarCollapsed} /><span>{sidebarCollapsed ? '' : 'Свернуть меню'}</span></button>
       <nav aria-label="Разделы организации">{navigation.filter(([path]) => !path || path === 'settings' && organization.owner || (modulePermissions[path] ?? []).some(p => canAccess(organization,p))).map(([path, label]) => <NavLink end title={sidebarCollapsed ? label : undefined} to={moduleRoute(user?.id ?? '', organization.id, path, organization.locationId)} key={label}><NavigationIcon section={path} /><span>{label}</span>{path === 'documents' && <DocumentNavBadge organizationId={organization.id} />}</NavLink>)}</nav>
       <div className="workspace-sidebar__footer"><NavLink className="workspace-sidebar__back" title={sidebarCollapsed ? 'Все организации' : undefined} to="/app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h16" /></svg><span>Все организации</span></NavLink><Link className="workspace-sidebar__guide" to="/guide" title="Справочник" aria-label="Справочник"><GuideIcon name="book" /><span>Справочник</span></Link></div>
     </aside>
     <main className="workspace-content" key={currentSegment ? organization.locationId : organization.id}>
-      {currentSegment && <div className="workspace-location-banner" data-tone={locationTone(organization.locationId ?? '')}>
+      {currentSegment && <div className="workspace-location-banner" data-tone={locationTone(organization.locationId ?? '', organization.location?.color)}>
         <span className="workspace-location-banner__organization" title={organization.name}>{organization.name}</span>
         <NavigationIcon section="location" />
         <span className="workspace-location-banner__label">Рабочая точка:</span>
@@ -142,5 +152,5 @@ export default function OrganizationLayout() {
         <Route path="*" element={<ModuleNotFound organizationPath={organizationPath} />} />
       </Routes>}
     <AvailabilityWorkspace organization={organization} /><SelfExitWorkspace organization={organization} /></main>
-  </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</MemberProfileProvider></TimeCorrectionProvider></SubscriptionProvider>
+  </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</MemberProfileProvider></TimeCorrectionProvider></SubscriptionProvider></LocationColorsContext.Provider>
 }

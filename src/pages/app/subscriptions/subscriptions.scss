@@ -19,7 +19,7 @@
 .subscription-banner { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; padding:15px 18px; margin:0 0 20px; background:var(--theme-warning-bg,#fff7e8); border:1px solid var(--theme-warning-border,#ead3a6); border-radius:12px; > div { display:grid; gap:5px; min-width:0; flex:1; } strong,p { font-size:13px; margin:0; } small { font-size:12px; line-height:1.5; color:var(--theme-muted,#77717e); } >button {flex-shrink:0;} }
 .subscription-banner--expired { background:var(--theme-surface,#fff); border-color:var(--theme-border,#dedbe3); }
 .subscription-test-label { display:inline-flex; width:fit-content; padding:6px 9px; border-radius:6px; font-size:11px; color:var(--theme-accent,#77598f); background:var(--theme-accent-bg,#f1ebf7); }
-.subscription-text-button { color:var(--theme-accent,#77598f); background:none; border:0; padding:4px 0; font:inherit; text-decoration:underline; cursor:pointer; }
+.subscription-text-button { color:var(--theme-text-strong,#232127); background:none; border:0; padding:4px 0; font:inherit; font-weight:600; cursor:pointer; }
 .subscription-history { h2 {font-size:18px;margin:0 0 16px;} >p {font-size:13px;color:var(--theme-muted,#77717e);} article {display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--theme-border,#dedbe3); >div {flex:1;min-width:0;display:grid;gap:5px;} strong {font-size:13px;} small {font-size:11px;color:var(--theme-muted,#77717e);} } }
 .subscription-organization { font-size:13px; padding:14px; border-radius:9px; background:var(--theme-surface-muted,#f7f7f9); margin:18px 0; overflow-wrap:anywhere; }
 
@@ -39,7 +39,6 @@
 .subscription-success__limits {display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0;span{font-size:12px;padding:8px 10px;border:1px solid var(--theme-border,#dedbe3);border-radius:7px;}}
 .subscription-pick-organization {display:grid;gap:10px;margin:20px 0;button{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:15px;border:1px solid var(--theme-border,#dedbe3);border-radius:10px;background:var(--theme-surface,#fff);color:inherit;font:inherit;cursor:pointer;>span:first-child{display:grid;gap:6px;}small{color:var(--theme-muted,#77717e);font-size:12px;}&:hover{border-color:var(--theme-accent-border,#bda8d0);background:var(--theme-accent-bg,#f1ebf7);}}}
 .schedule-module-tabs .plan-lock {margin-left:6px;font-size:9px;padding:3px 5px;}
-.workspace-sidebar .plan-badge {margin-top:7px;}.workspace-shell--collapsed .workspace-sidebar .plan-badge {display:none;}
 .organization-card .plan-badge {font-size:11px;}
 @keyframes subscription-confirm {from{transform:scale(.5);opacity:0;}to{transform:scale(1);opacity:1;}}
 @keyframes subscription-loading {to{transform:rotate(360deg);}}
