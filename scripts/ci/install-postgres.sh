@@ -5,6 +5,15 @@ set -euo pipefail
 # shellcheck source=/dev/null
 source /etc/os-release
 test "$ID" = ubuntu
+
+# PostgreSQL and the browser dependencies use Ubuntu and PGDG. Disable the
+# runner's unrelated Microsoft package feed before either installer updates APT.
+for source_file in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+  if [ -f "$source_file" ] && grep -Eq '^[[:space:]]*(deb[[:space:]]+(\[[^]]+\][[:space:]]+)?|URIs:[[:space:]]*)https://packages\.microsoft\.com/ubuntu/' "$source_file"; then
+    sudo mv -- "$source_file" "$source_file.disabled"
+  fi
+done
+
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends curl ca-certificates gnupg locales tzdata tzdata-legacy
 sudo install -d /usr/share/postgresql-common/pgdg

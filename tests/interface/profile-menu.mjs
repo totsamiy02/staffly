@@ -121,7 +121,17 @@ export async function profileMenuScenarios({page,origin,fixture,browser,preset,r
       const dataFile = `${browser}-${preset}-account-data-policy.png`
       await card.screenshot({ path: path.join(output, dataFile) })
       results.screenshots.push(dataFile)
-      await policy.click()
+      // The bundled policy is visible before its public reads complete.
+      // Verify the live responses before the next scenario leaves the document.
+      const policyEndpoints = ['/api/public/content/legal%3Aprivacy', '/api/public/legal-operator', '/api/public/service-notice']
+      await Promise.all([
+        ...policyEndpoints.map(async endpoint => {
+          const request = await page.waitForEvent('requestfinished', request => request.method() === 'GET' && request.url() === origin + endpoint)
+          const response = await request.response()
+          assert(response?.ok(), `Expected a successful GET ${endpoint}`)
+        }),
+        policy.click(),
+      ])
       await expect(page).toHaveURL(origin + '/privacy-policy')
       await expect(page.locator('main.legal-document')).toBeVisible()
     }
