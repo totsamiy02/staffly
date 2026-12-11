@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { holdRequests } from './hold-requests.mjs'
 
 export async function checkOperations({page,nav,check,expect,org,user,pin,context,databasePool,prisma,output,result,tag,operationsJob,operationsErrorId,noOverflow,parentPage,publishOperationsSnapshot,operationsNodeId,organizationReadFailures}){
   const shot=async name=>{await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));const file=`operations-${tag}-${name}.png`;await page.screenshot({path:path.join(output,file),fullPage:true});result.screenshots.push(file)}
@@ -64,12 +65,39 @@ export async function checkOperations({page,nav,check,expect,org,user,pin,contex
 
   })
   await check('support separates email failures and shows the safe SMTP cause and exhausted attempts',async()=>{
-    await nav('Поддержка');const box=page.getByRole('searchbox',{name:'Поиск диагностики',exact:true})
-    result.searchTransitions??=[]
-    const trace=async stage=>{result.searchTransitions.push({tag,stage,url:page.url(),value:await box.inputValue(),expected:user.id});await import('node:fs/promises').then(fs=>fs.writeFile(path.join(output,'admin-interface.json'),JSON.stringify(result,null,2)))}
-    await trace('before-fill');await box.fill(user.id);await trace('after-fill');await page.getByRole('combobox',{name:'Источник',exact:true}).click();await trace('after-open');await page.getByRole('option',{name:'Доставка писем',exact:true}).click();await trace('after-filter')
-    await expect(box).toHaveValue(user.id);await expect.poll(()=>new URL(page.url()).searchParams.get('search')).toBe(user.id)
-    await expect(page.locator('[data-admin-record]')).toHaveCount(1);await page.getByRole('link',{name:'Разобрать',exact:true}).click();await expect(page.locator('.admin-main')).toContainText('EAUTH');await expect(page.locator('.admin-main')).toContainText('7 из 7');await expect(page.locator('.admin-main')).toContainText('Почтовый сервер отклонил авторизацию');await noOverflow();await shot('email-diagnostic')
+    await page.goto(new URL(page.url()).origin + '/admin/operations/support?' + new URLSearchParams({ search: operationsJob.id, source: 'report' }))
+    const box = page.getByRole('searchbox', { name: 'Поиск диагностики', exact: true })
+    const rows = page.locator('[data-admin-record]')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first()).toContainText('Подготовка отчёта')
+    const emailSearch = request => {
+      const { pathname, searchParams } = new URL(request.url())
+      return pathname === '/api/admin/operations/support' && searchParams.get('source') === 'email' && searchParams.get('search') === user.id
+    }
+    const resume = await holdRequests(page, url => url.pathname === '/api/admin/operations/support')
+    try {
+      await Promise.all([
+        page.waitForRequest(emailSearch),
+        (async () => {
+          await box.fill(user.id)
+          await page.getByRole('combobox', { name: 'Источник', exact: true }).click()
+          await page.getByRole('option', { name: 'Доставка писем', exact: true }).click()
+        })(),
+      ])
+      await expect(box).toHaveValue(user.id)
+      await expect(rows.first()).toContainText('Подготовка отчёта')
+      const staleAction = rows.first().getByRole('link', { name: 'Разобрать', exact: true })
+      await expect(staleAction).toBeVisible()
+      assert.equal(await staleAction.evaluate(link => {
+        link.focus()
+        return document.activeElement === link
+      }), false, 'A stale diagnostic action must not receive focus while the new filter is loading')
+    } finally {
+      await resume()
+    }
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first()).toContainText('Доставка письма')
+    await page.getByRole('link',{name:'Разобрать',exact:true}).click();await expect(page.locator('.admin-main')).toContainText('EAUTH');await expect(page.locator('.admin-main')).toContainText('7 из 7');await expect(page.locator('.admin-main')).toContainText('Почтовый сервер отклонил авторизацию');await noOverflow();await shot('email-diagnostic')
   })
   await check('job filters preserve the mounted page and retry confirmation handles failure, focus and safe requeue',async()=>{
     await nav('Фоновые задачи');await expect(page.getByRole('heading',{name:'Фоновые задачи',exact:true})).toBeVisible()

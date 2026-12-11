@@ -7,8 +7,15 @@ import path from 'node:path'
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { checkNetworkFailures } from './network-failures.mjs'
+import { requireMatchingSelection, testSelection } from '../support/test-selection.mjs'
 
 export async function runWorkspaceSafety({ prisma, env, root, temporary, output, options, startApi }) {
+  const selected = testSelection(options.checks, 'checks')
+  const selectedBrowsers = testSelection(options.browsers ?? 'chrome', 'browsers')
+  const selectedViewports = testSelection(options.viewports ?? 'desktop,mobile', 'viewports')
+  const selectsGroup = prefix => selected?.some(entry => entry.startsWith(prefix))
+  requireMatchingSelection(selectedBrowsers, name => ['chrome', 'firefox', 'webkit'].includes(name), 'browsers')
+  requireMatchingSelection(selectedViewports, name => ['desktop', 'mobile', 'zoom-200', 'iphone', 'pixel'].includes(name), 'viewports')
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= path.join(root, 'artifacts/browser-binaries')
   const { chromium, firefox, webkit, devices, expect } = await import('playwright/test')
   const { addBrowserSession, interfaceFixtures } = await import('./fixtures.ts')
@@ -30,10 +37,11 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
   const result = { status: 'running', checks: [], errors: [], screenshots: [] }
   const save = () => writeFile(path.join(output, 'workspace-progress.json'), JSON.stringify(result, null, 2))
   try {
-    for (const name of (options.browsers ?? 'chrome').split(',')) {
+    for (const name of selectedBrowsers) {
       const browser = await launch[name]()
       try {
-        for (const viewport of (options.viewports ?? 'desktop,mobile').split(',')) {
+        for (const viewport of selectedViewports) {
+          const completedLabels = []
           const fixture = await interfaceFixtures('-' + name + '-' + viewport)
           const points = await prisma.organizationLocation.findMany({ where: { organizationId: fixture.org.id }, orderBy: { createdAt: 'asc' } })
           const base = '/app/organizations/' + fixture.org.id, location = '?location=' + fixture.org.locationId
@@ -48,13 +56,25 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
           await context.addInitScript(theme => { localStorage.setItem('staffly-cookie-consent', 'necessary'); localStorage.setItem('staffly.theme', theme) }, options.theme ?? 'light')
           await addBrowserSession(context, origin, fixture.owner.id)
           const page = await context.newPage()
+          const recentRequests = []
+          const recordRequest = (request, outcome) => {
+            const { pathname } = new URL(request.url())
+            if (!pathname.startsWith('/api/')) return
+            recentRequests.push({ method: request.method(), pathname, outcome })
+            if (recentRequests.length > 30) recentRequests.shift()
+          }
+          page.on('request', request => recordRequest(request, 'started'))
+          page.on('response', response => recordRequest(response.request(), response.status()))
+          page.on('requestfailed', request => recordRequest(request, request.failure()?.errorText ?? 'failed'))
           page.on('pageerror', error => result.errors.push({ browser: name, viewport, message: error.message, stack: error.stack }))
           const check = async (label, run) => {
-            if (options.checks && !options.checks.split(',').some(value => label.includes(value))) return
-            try { await run(); result.checks.push({ browser: name, viewport, label, status: 'passed' }); await save() }
+            if (selected && !selected.some(value => label.includes(value))) return
+            try { await run(); completedLabels.push(label); result.checks.push({ browser: name, viewport, label, status: 'passed' }); await save() }
             catch (error) {
               const file = name + '-' + viewport + '-failure.png'
               await page.screenshot({ path: path.join(output, file), fullPage: true }).catch(() => {})
+              const { pathname } = new URL(page.url())
+              await writeFile(path.join(output, name + '-' + viewport + '-network.json'), JSON.stringify({ pathname, recentRequests }, null, 2))
               result.screenshots.push(file); result.checks.push({ browser: name, viewport, label, status: 'failed', error: error.message }); await save(); throw new Error(label + ': ' + error.message.slice(0,1200))
             }
           }
@@ -77,31 +97,31 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
           try {
             await page.goto(origin + base + '/events' + location)
             await expect(page.getByRole('button', { name: 'Открыть профиль', exact: true })).toBeVisible({ timeout: 20000 })
-            if (options.checks?.includes('multitab:')) {
+            if (selectsGroup('multitab:')) {
               const { checkMultipleOrganizationTabs } = await import('./multiple-organization-tabs.mjs')
               await checkMultipleOrganizationTabs({ context, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
             }
-            if (options.checks?.includes('forms:')) {
+            if (selectsGroup('forms:')) {
               const { checkOrganizationForms } = await import('./organization-forms.mjs')
               await checkOrganizationForms({ page, origin, fixture, prisma, check, expect, result, output, name, viewport })
               await page.goto(origin + base + '/events' + location)
             }
-            if (options.checks?.includes('request-submit:')) {
+            if (selectsGroup('request-submit:')) {
               const { checkRequestSubmissions } = await import('./request-submissions.mjs')
               await checkRequestSubmissions({ page, origin, fixture, prisma, check, expect, result, output, name, viewport })
               await page.goto(origin + base + '/events' + location)
             }
-            if (options.checks?.includes('planning:')) {
+            if (selectsGroup('planning:')) {
               const { checkPlanningWorkflows } = await import('./planning-workflows.mjs')
               await checkPlanningWorkflows({ page, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
               await page.goto(origin + base + '/events' + location)
             }
-            if (options.checks?.includes('shift-offers:')) {
+            if (selectsGroup('shift-offers:')) {
               const { checkShiftOfferWorkflows } = await import('./shift-offer-workflows.mjs')
               await checkShiftOfferWorkflows({ browser, page, origin, fixture, prisma, check, expect, result, output, name, viewport })
               await page.goto(origin + base + '/events' + location)
             }
-            if (options.checks?.includes('event-audience:')) {
+            if (selectsGroup('event-audience:')) {
               const { checkEventAudiences } = await import('./event-audiences.mjs')
               await checkEventAudiences({ browser, page, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
               await page.goto(origin + base + '/events' + location)
@@ -494,15 +514,17 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
               await page.getByRole('button', { name: 'Выйти', exact: true }).click()
               await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).filter(key => ['staffly:form-draft:', 'staffly:module-filters:', 'staffly:module-route:', 'staffly:report-job:'].some(prefix => key.startsWith(prefix))).length)).toBe(0)
             })
-            if (!options.checks || options.checks.includes('lifecycle:')) {
+            if (!selected || selectsGroup('lifecycle:')) {
               const { checkLifecycleBoundaries } = await import('./lifecycle-boundaries.mjs')
               await page.goto(origin + base + location)
               await checkLifecycleBoundaries({ browser, page, origin, base, location, fixture, prisma, check, expect, result, output, name, viewport })
             }
-            if (options.checks?.includes('release-boundaries:')) {
+            if (selectsGroup('release-boundaries:')) {
               const { checkReleaseBoundaries } = await import('./release-boundaries.mjs')
               await checkReleaseBoundaries({ browser, page, context, contextOptions, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
             }
+            requireMatchingSelection(selected, entry => completedLabels.some(label => label.includes(entry)), 'checks')
+            assert(completedLabels.length > 0, `No workspace checks ran for ${name}/${viewport}`)
           } finally { await context.close() }
         }
       } finally { await browser.close() }

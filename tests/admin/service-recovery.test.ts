@@ -82,7 +82,14 @@ it('suppresses duplicate external signals, escalates and records actual provider
   await runExternalProbe({...options,now:base+45000});assert.equal(messages.length,1)
   await runExternalProbe({...options,now:base+100000});assert.equal(messages.length,2);assert.equal(messages[1].recipient,'on-call')
   await runExternalProbe({...options,now:base+110000,probe:async()=>true});assert.equal(messages.length,3);assert.equal(messages[2].message.stage,'resolved')
-  const {rows}=await databasePool.query('SELECT status FROM staffly_admin.signal_deliveries WHERE incident_id=$1',[messages[0].message.incidentId]);assert(rows.every(r=>r.status==='ACCEPTED'))
+  assert.deepEqual(messages.map(({ recipient, message }) => [recipient, message.stage]), [
+   ['primary', 'initial'], ['on-call', 'escalation'], ['primary', 'resolved'],
+  ])
+  const { rows } = await databasePool.query(`SELECT id, stage, recipient, status, provider_id
+   FROM staffly_admin.signal_deliveries WHERE incident_id=$1 ORDER BY attempted_at, id`, [messages[0].message.incidentId])
+  assert.deepEqual(rows, messages.map(({ recipient, message }) => ({
+   id: message.id, stage: message.stage, recipient, status: 'ACCEPTED', provider_id: message.id,
+  })))
  }finally{await databasePool.query('UPDATE staffly_admin.delivery_settings SET enabled=false WHERE id=1')}
 })
 it('keeps a cached incident policy during database failure and flushes delivery metadata after recovery',async()=>{

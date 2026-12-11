@@ -68,19 +68,21 @@ describe('vacation balance permissions, lifecycle and workflow integration', () 
       reason: 'Дополнительные дни по договору',
       submissionKey: randomUUID()
     }
-    const results = await Promise.allSettled([
-      changeVacationBalance(owner, org, member, input),
-      changeVacationBalance(owner, org, member, { ...input, amount: 5, submissionKey: randomUUID() }),
-    ])
+    const operations = [input, { ...input, amount: 5, submissionKey: randomUUID() }]
+    const results = await Promise.allSettled(operations.map(operation => changeVacationBalance(owner, org, member, operation)))
     assert.equal(results.filter(item => item.status === 'fulfilled').length, 1)
     const rejected = results.find(item => item.status === 'rejected') as PromiseRejectedResult
     assert.equal(rejected.reason.code, 'VACATION_BALANCE_CHANGED')
-    const winner = results[0].status === 'fulfilled' ? input : { ...input, amount: 5 }
+    const winner = operations[results.findIndex(item => item.status === 'fulfilled')]
     const after = (await getVacationBalance(employee, org)).balance
     assert.equal(after.remaining, before.remaining! + winner.amount)
-    if (results[0].status === 'fulfilled') assert.equal((await changeVacationBalance(owner, org, member, input)).balance.remaining, after.remaining)
+    const replay = await changeVacationBalance(owner, org, member, winner)
+    assert.equal(replay.balance.remaining, after.remaining)
+    assert.equal((await getVacationBalance(employee, org)).balance.revision, after.revision)
     const history = await vacationBalanceHistory(employee, org, member)
-    const correction = history.items.find(item => item.type === 'ADJUSTMENT')!
+    const corrections = history.items.filter(item => item.type === 'ADJUSTMENT')
+    assert.equal(corrections.length, 1)
+    const [correction] = corrections
     assert.equal(correction.before, before.remaining)
     assert.equal(correction.after, after.remaining)
     assert.ok(correction.actor)

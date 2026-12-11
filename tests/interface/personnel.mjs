@@ -7,6 +7,7 @@ import path from 'node:path'
 import { createServer as socketServer } from 'node:net'
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
+import { holdRequests } from './hold-requests.mjs'
 
 export async function runPersonnel({ prisma, env, root, output, options, temporary, startApi }) {
   assert.equal(env.ISOLATED_TEST_CLUSTER,'true','Personnel acceptance requires the disposable cluster runner')
@@ -92,7 +93,30 @@ export async function runPersonnel({ prisma, env, root, output, options, tempora
           const assign=mp.getByRole('dialog',{name:'Получатели ознакомления',exact:true});await assign.getByRole('checkbox',{name:'Выбрать: Сотрудник',exact:true}).check();await assign.locator('footer button.app-primary').click();await expect(assign.locator('.member-bulk-summary')).toContainText('Выполнено: 1');await assign.getByRole('button',{name:'Готово',exact:true}).click();await expect(assign).toBeHidden();document=await prisma.document.findFirstOrThrow({where:{organizationId:org.id,displayName:'Инструкция '+suffix}})
         })
         await check('employee opens the document and explicitly acknowledges it',async()=>{
-          await ep.goto(origin+base+'/documents'+location);await ep.locator('.document-row__name').filter({hasText:'Инструкция '+suffix}).click();await ep.getByRole('button',{name:'Подтвердить ознакомление',exact:true}).click();await expect(ep.locator('.document-viewer-own-ack')).toContainText('Подтверждено');assert((await prisma.documentAcknowledgement.findFirstOrThrow({where:{documentId:document.id,memberId:member.id}})).acknowledgedAt)
+          await ep.goto(origin + base + '/documents' + location)
+          const confirm = ep.getByRole('button', { name: 'Подтвердить ознакомление', exact: true })
+          const acknowledgement = () => prisma.documentAcknowledgement.findFirstOrThrow({ where: { documentId: document.id, memberId: member.id } })
+          const isPreview = url => url.pathname.endsWith('/documents/' + document.id + '/content') && url.searchParams.get('action') === 'preview'
+          const resume = await holdRequests(ep, isPreview)
+          try {
+            await Promise.all([
+              ep.waitForRequest(request => request.method() === 'POST' && isPreview(new URL(request.url()))),
+              ep.locator('.document-row__name').filter({ hasText: 'Инструкция ' + suffix }).click(),
+            ])
+            await expect(confirm).toBeDisabled()
+            const pending = await acknowledgement()
+            assert.equal(pending.openedAt, null)
+            assert.equal(pending.acknowledgedAt, null)
+          } finally {
+            await resume()
+          }
+          await expect(confirm).toBeEnabled()
+          const opened = await acknowledgement()
+          assert.ok(opened.openedAt)
+          assert.equal(opened.acknowledgedAt, null)
+          await confirm.click()
+          await expect(ep.locator('.document-viewer-own-ack')).toContainText('Подтверждено')
+          assert.ok((await acknowledgement()).acknowledgedAt)
         })
         await check('employee is denied managerial archive and foreign organization access',async()=>{
           const denied=await ep.request.get(origin+'/api/organizations/'+org.id+'/members?state=former',{headers:{Authorization:tokens.get(ep)}});assert.equal(denied.status(),403)

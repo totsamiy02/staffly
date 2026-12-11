@@ -17,7 +17,16 @@ import { resolveAdminSuite } from '../interface/admin-suites.mjs'
 // Always creates its own disposable PostgreSQL cluster. No .env or existing DB is used.
 // Run: npm run test:load -- --seconds=20
 const root = fileURLToPath(new URL('../../', import.meta.url))
-const options = Object.fromEntries(process.argv.slice(2).map(arg => arg.replace(/^--/, '').split('=')))
+const options = Object.fromEntries(process.argv.slice(2).map(arg => {
+  const option = /^--([a-z][a-z0-9-]*)=(.*)$/.exec(arg)
+  assert(option, 'Test options must use --name=value')
+  return option.slice(1)
+}))
+const profiles = ['load', 'admin', 'attention', 'member-bulk', 'shift-batch', 'availability', 'self-exit', 'vacation-balances',
+  'timesheet', 'organization-profile', 'personnel', 'workspace', 'interface', 'frontend', 'scale']
+assert(options.profile === undefined || profiles.includes(options.profile), `Unknown test profile: ${options.profile}`)
+assert(options.tests || (options['test-file'] === undefined && options.coverage === undefined),
+  '--test-file and --coverage require the isolated server test run')
 if (options.profile === 'attention' && !options.output) options.output = await mkdtemp(path.join(os.tmpdir(), 'staffly-attention-'))
 if (options.profile === 'member-bulk' && !options.output) options.output = await mkdtemp(path.join(os.tmpdir(), 'staffly-member-bulk-'))
 if (options.profile === 'shift-batch' && !options.output) options.output = await mkdtemp(path.join(os.tmpdir(), 'staffly-shift-batch-'))
@@ -75,7 +84,7 @@ async function command(command, args, extra = {}) {
   let text = ''
   child.stdout?.on('data', chunk => { text += chunk })
   child.stderr?.on('data', chunk => { text += chunk })
-  const [code] = await once(child, 'exit')
+  const [code] = await once(child, 'close')
   if (logFile) await writeFile(logFile, text)
   if (code !== 0) throw new Error(`${path.basename(command)} failed (${code}): ${text.slice(-5000)}`)
   return text
@@ -222,6 +231,12 @@ async function httpPhase(name, clients, concurrency, { thinkMs = 750, writes = 0
       phase.persistedWrites = persisted
     }
   })
+  const unexpected = records.find(({ operation, status, code }) =>
+    status !== (operation === 'create-request' ? 201 : 200) && !(status === 429 && code === 'IP_RATE_LIMIT'))
+  assert(!unexpected, `${name}: unexpected response ${JSON.stringify(unexpected)}`)
+  assert(burst || phase.statuses[200] > 0, `${name}: no reads succeeded`)
+  assert(writes === 0 || phase.persistedWrites > 0, `${name}: no writes persisted`)
+  if (burst) assert.equal(phase.persistedWrites, writes, `${name}: every burst write must persist`)
 }
 async function serviceBurst(name, clients) {
   await stopApi()
@@ -243,6 +258,7 @@ async function serviceBurst(name, clients) {
     statuses: Object.fromEntries([...new Set(records.map(r => r.status))].map(status => [status, records.filter(r => r.status === status).length])),
     persistedWrites: saved.length, errorExamples: records.filter(r => r.status !== 'saved').slice(0, 3) }
   results.phases.push(phase); console.log(JSON.stringify(phase))
+  assert.equal(saved.length, clients.length, `${name}: every service call must save one request`)
 }
 async function cleanup() {
   if (stopping) return
@@ -284,14 +300,16 @@ try {
   `)
   if (options.tests) {
     console.log('Running regression tests against the disposable database…')
-    const testLog = await command(process.execPath, options['test-file']
-      ? ['--import', 'tsx', '--test', '--test-concurrency=1', ...options['test-file'].split(',')]
-      : ['scripts/run-tests.mjs'], { logFile: path.join(output, 'tests.log') })
-    await mkdir(output, { recursive: true })
-    results.regression = Object.fromEntries(['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped'].map(key => {
-      const value = testLog.match(new RegExp(`(?:^|\\n)[ℹ#]?\\s*${key}\\s+(\\d+)`, 'm'))?.[1]
+    const args = ['scripts/run-tests.mjs', options.coverage ?? 'false']
+    if (options['test-file'] !== undefined) args.push(options['test-file'])
+    const testLog = await command(process.execPath, args, { logFile: path.join(output, 'tests.log') })
+    results.regression = Object.fromEntries(['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped', 'todo'].map(key => {
+      const value = testLog.match(new RegExp(`^# ${key} (\\d+)$`, 'm'))?.[1]
       return [key, value === undefined ? null : Number(value)]
     }))
+    const { tests, pass, fail, cancelled, skipped, todo } = results.regression
+    assert(pass > 0 && pass === tests && fail === 0 && cancelled === 0 && skipped === 0 && todo === 0,
+      'Regression runner must report a non-empty suite with every selected test executed and passed')
     console.log(testLog.slice(-2500))
   }
   if (options.profile === 'admin') {

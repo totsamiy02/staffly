@@ -36,7 +36,11 @@ test('attention handles an empty result and every plan/resource immediately belo
         if (resource === 'storageBytes') await databasePool.query('UPDATE organization_resource_budgets SET storage_bytes=$2 WHERE organization_id=$1', [org.id, count])
         const found = await monitoringOrganizations({ status: 'attention', search: org.name, plan: plan.id })
         assert.equal(found.total, count >= boundary ? 1 : 0, `${plan.id}/${resource}/${count}`)
-        if (found.items[0]) { assert.equal(found.items[0].subscription.effectivePlan, plan.id); assert.equal(found.items[0].attention, true) }
+        assert.deepEqual(found.items.map(item => item.id), count >= boundary ? [org.id] : [], `${plan.id}/${resource}/${count}`)
+        if (count >= boundary) {
+          assert.equal(found.items[0].subscription.effectivePlan, plan.id)
+          assert.equal(found.items[0].attention, true)
+        }
       }
     }
   }
@@ -56,8 +60,12 @@ test('attention uses effective plans after trial, grace, expiry and scheduled tr
   for (const item of cases) {
     await prisma.organizationSubscription.update({ where: { organizationId: org.id }, data: { trialEndsAt: null, periodStart: new Date(Date.now()-60*86400000), periodEnd: null, nextPlan: null, nextStartsAt: null, nextEndsAt: null, ...item.data } })
     const all = await monitoringOrganizations({ search: org.name, plan: item.effective })
-    assert.equal(all.total, 1); assert.equal(all.items[0].subscription.effectivePlan, item.effective)
-    assert.equal((await monitoringOrganizations({ search: org.name, status: 'attention' })).total, item.attention ? 1 : 0)
+    assert.equal(all.total, 1)
+    assert.deepEqual(all.items.map(result => result.id), [org.id])
+    assert.equal(all.items[0].subscription.effectivePlan, item.effective)
+    const attention = await monitoringOrganizations({ search: org.name, status: 'attention' })
+    assert.equal(attention.total, item.attention ? 1 : 0)
+    assert.deepEqual(attention.items.map(result => result.id), item.attention ? [org.id] : [])
   }
   const analytics = await monitoringAnalytics({ days: 30 })
   assert(analytics.lifetimeStartedAt); assert(analytics.cohorts.every(row => 'state' in row && 'total' in row))

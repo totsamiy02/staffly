@@ -10,6 +10,7 @@ import { interfaceRoutes } from './routes.mjs'
 import { modalScenarios } from './modal-scenarios.mjs'
 import { visualRegression } from './visual-regression.mjs'
 import { publicScenarios } from './public-scenarios.mjs'
+import { requireMatchingSelection, testSelection } from '../support/test-selection.mjs'
 
 async function freePort() { const server = netServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); const port = server.address().port; await new Promise(resolve => server.close(resolve)); return port }
 
@@ -39,11 +40,24 @@ async function settle(page) {
 }
 
 export async function runInterface({ prisma, env, root, temporary, output, options, startApi }) {
+  const selectedRoutes = testSelection(options.routes, 'routes')
+  const selectedViewports = testSelection(options.viewports, 'viewports')
+  const selectedBrowsers = testSelection(options.browsers ?? 'chrome,firefox,webkit', 'browsers')
+  const availablePresets = [['desktop', 1440, 1000, 1], ['tablet', 768, 900, 1], ['mobile', 320, 740, 1], ['zoom-200', 720, 500, 2]]
+  requireMatchingSelection(selectedViewports, name => availablePresets.some(([preset]) => preset === name), 'viewports')
+  requireMatchingSelection(selectedBrowsers, name => ['chrome', 'firefox', 'webkit'].includes(name), 'browsers')
+  const presets = availablePresets.filter(([name]) => !selectedViewports || selectedViewports.includes(name))
+  const theme = options.theme ?? 'light'
+  assert(['light', 'dark'].includes(theme), 'Unknown interface theme')
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= path.join(root, 'artifacts/browser-binaries')
   const { chromium, firefox, webkit } = await import('playwright')
   const { default: AxeBuilder } = await import('@axe-core/playwright')
   const { interfaceFixtures } = await import('./fixtures.ts')
   const fixture = await interfaceFixtures()
+  const availableRoutes = interfaceRoutes(fixture)
+  requireMatchingSelection(selectedRoutes, part => availableRoutes.some(([name]) => name.includes(part)), 'routes')
+  const routes = availableRoutes.filter(([name]) => !selectedRoutes || selectedRoutes.some(part => name.includes(part)))
+  assert(routes.length && presets.length, 'No interface routes or viewports selected')
   const port = await freePort(), origin = `http://127.0.0.1:${port}`
   env.APP_ORIGIN = origin
   const api = await startApi(), apiPort = Number(new URL(api).port)
@@ -52,18 +66,12 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
   await server.listen()
   await writeFile(path.join(output, 'fixture.json'), JSON.stringify({ origin, organizationId: fixture.org.id, email: fixture.owner.email }), { mode: 0o600 })
   console.log(`Isolated interface server: ${origin}`)
-  const routes = interfaceRoutes(fixture).filter(([name]) => !options.routes || options.routes.split(',').some(part => name.includes(part)))
-  const presets = [ ['desktop', 1440, 1000, 1], ['tablet', 768, 900, 1], ['mobile', 320, 740, 1], ['zoom-200', 720, 500, 2] ].filter(([name]) => !options.viewports || options.viewports.split(',').includes(name))
-  assert(routes.length && presets.length, 'No interface routes or viewports selected')
   const firefoxHome = path.join(temporary, 'firefox-app-data'); await mkdir(firefoxHome, { recursive: true, mode: 0o700 })
   const browsers = { chrome: () => chromium.launch({ executablePath: options.chrome ?? process.env.CHROME_PATH ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : undefined), headless: true }), firefox: () => firefox.launch({ headless: true, env: { ...process.env, CFFIXED_USER_HOME: firefoxHome } }), webkit: () => webkit.launch({ headless: true }) }
-  const theme = options.theme ?? 'light'
-  assert(['light', 'dark'].includes(theme), 'Unknown interface theme')
   const results = { formatVersion: 1, methodology: 'Real isolated API/PostgreSQL, synthetic long names, Chrome/Firefox/WebKit. zoom-200 uses equivalent CSS viewport (1440/2) and pixel ratio 2; native Safari zoom requires a separate check. axe WCAG 2/2.1/2.2 A/AA and best practices, geometry, real keyboard input, screenshots.', theme, browsers: {}, checks: [], visual: [], pages: [], errors: [], screenshots: [] }
   const save = () => writeFile(path.join(output, 'interface-progress.json'), JSON.stringify(results, null, 2))
   try {
-    for (const name of (options.browsers ?? 'chrome,firefox,webkit').split(',')) {
-      assert(browsers[name], `Unknown interface browser: ${name}`)
+    for (const name of selectedBrowsers) {
       let browser
       try { browser = await browsers[name]() } catch (error) { results.errors.push({ browser: name, error: error.message }); await save(); continue }
       results.browsers[name] = browser.version()

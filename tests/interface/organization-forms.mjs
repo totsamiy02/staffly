@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { holdRequests } from './hold-requests.mjs'
 import { assertResponseStatus } from '../support/response-status.mjs'
 
 const exact = name => ({ name, exact: true })
@@ -173,15 +174,8 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
     const discussion = page.getByRole('switch', exact('Согласование графика'))
     await expect(coverage).toBeEnabled()
     const initial = (await organization()).coverageEnabled
-    const responseGate = Promise.withResolvers()
     const matches = url => url.pathname === api + '/schedule/team-settings'
-    const holdRead = async route => {
-      if (route.request().method() === 'GET') await responseGate.promise
-      await route.continue().catch(error => {
-        if (!/Route is already handled|closed/i.test(error.message)) throw error
-      })
-    }
-    await page.route(matches, holdRead)
+    const resume = await holdRequests(page, matches, request => request.method() === 'GET')
     try {
       await Promise.all([
         page.waitForRequest(item => item.method() === 'GET' && matches(new URL(item.url()))),
@@ -195,8 +189,7 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
       await submit('PUT', '/schedule/team-settings', coverage)
       assert.equal((await organization()).coverageEnabled, initial)
     } finally {
-      responseGate.resolve()
-      await page.unroute(matches, holdRead)
+      await resume()
     }
   })
 

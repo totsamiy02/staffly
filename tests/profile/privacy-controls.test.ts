@@ -145,3 +145,29 @@ it('requires explicit POST with a valid scoped unsubscribe link and preserves se
   assert.equal((await prisma.emailDelivery.findUniqueOrThrow({ where: { id: jobs[0].id } })).status, 'PENDING')
   assert.equal((await prisma.emailDelivery.findUniqueOrThrow({ where: { id: jobs[1].id } })).status, 'SKIPPED')
 })
+
+it('rejects an expired link and invalidates earlier links after a security version change without touching preferences or the outbox', async () => {
+  const { user } = await account()
+  const job = await prisma.emailDelivery.create({ data: {
+    userId: user.id, sourceKey: randomUUID(), sourceKind: 'NOTIFICATION', category: 'shiftChanges',
+  } })
+  const tokenFor = async (version: number, issuedAt?: Date) => (await workEmailUnsubscribePath(user.id, version, issuedAt)).split('#')[1]
+  const retired = await tokenFor(user.securityVersion)
+  const { securityVersion } = await prisma.user.update({
+    where: { id: user.id }, data: { securityVersion: { increment: 1 } }, select: { securityVersion: true },
+  })
+  const expired = await tokenFor(securityVersion, new Date(Date.now() - 91 * day))
+  for (const token of [expired, retired]) {
+    const response = await send('/api/public/email/unsubscribe', 'POST', { token, confirm: true })
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).code, 'UNSUBSCRIBE_LINK_INVALID')
+    const accountState = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
+    assert.equal(accountState.emailNotificationsEnabled, true)
+    assert.equal(accountState.emailPreferencesRevision, user.emailPreferencesRevision)
+    assert.equal((await prisma.emailDelivery.findUniqueOrThrow({ where: { id: job.id } })).status, 'PENDING')
+  }
+  const current = await send('/api/public/email/unsubscribe', 'POST', { token: await tokenFor(securityVersion), confirm: true })
+  assert.equal(current.status, 200)
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).emailNotificationsEnabled, false)
+  assert.equal((await prisma.emailDelivery.findUniqueOrThrow({ where: { id: job.id } })).status, 'SKIPPED')
+})
