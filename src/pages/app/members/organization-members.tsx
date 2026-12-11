@@ -14,7 +14,7 @@ import { MemberAccessDialog } from '../settings/access/access-settings.tsx'
 import { canAccess } from '../../../app/access/catalog.ts'
 import './members.scss'
 import MemberInvitations from './member-invitations.tsx'
-import { useLocationTone } from '../../../app/organizations/location-tones.ts'
+import { useLocationAccent, type LocationAccent } from '../../../app/organizations/location-tones.ts'
 import DocumentActionsMenu from '../documents/document-actions-menu.tsx'
 import DocumentDialog from '../../../component/ui/modal/document-dialog.tsx'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
@@ -41,7 +41,7 @@ export default function OrganizationMembers({ organization }: { organization: Or
   return archive&&allowed?<MemberArchive organization={organization} navigation={navigation}/>:<ActiveMembers organization={organization} navigation={navigation}/>
 }
 function ActiveMembers({ organization,navigation }: { organization: OrganizationSummary;navigation:ReactNode }) {
-  const locationTone = useLocationTone()
+  const locationAccent = useLocationAccent()
   const subscription = useSubscription()
   const { apiRequest, user } = useAuth()
   const queryClient = useQueryClient()
@@ -115,7 +115,7 @@ function ActiveMembers({ organization,navigation }: { organization: Organization
         </div>
         <div className="member-tags member-positions-cell" role="cell" data-label="Должности">{!member.positions?.length && <span className="member-empty">Не назначены</span>}
           <MemberLabels labels={(member.positions ?? []).map(position => ({ id: position.id, name: position.name }))} limit={3} label="Должности" />
-        </div><div className="member-tags member-locations-cell" role="cell" data-label="Точки">{isOwner ? <span className="member-empty">Все точки</span> : !member.locations?.length ? <span className="member-empty">Не назначены</span> : <MemberLabels labels={(member.locations ?? []).flatMap(point => { const location = points.data?.locations.find(item => item.id === point.locationId); return location && !location.archivedAt ? [{ id: location.id, name: location.name, tone: locationTone(location.id) }] : [] })} limit={2} label="Точки" />}
+        </div><div className="member-tags member-locations-cell" role="cell" data-label="Точки">{isOwner ? <span className="member-empty">Все точки</span> : !member.locations?.length ? <span className="member-empty">Не назначены</span> : <MemberLabels labels={(member.locations ?? []).flatMap(point => { const location = points.data?.locations.find(item => item.id === point.locationId); return location && !location.archivedAt ? [{ id: location.id, name: location.name, accent: locationAccent(location.id) }] : [] })} limit={2} label="Точки" />}
         </div>
         <div role="cell" data-label="Роль" className="member-role-cell"><RoleBadge role={member.role} name={member.accessRoleName ?? member.accessAssignments?.find(a=>a.locationId===organization.locationId)?.roleName ?? undefined} />{member.accessAssignments?.map(a => <small className="member-access-scope" key={a.locationId}>{a.roleName} · {points.data?.locations.find(p => p.id === a.locationId)?.name ?? "Точка"}</small>)}</div>
 
@@ -166,8 +166,8 @@ export function MemberPositions({ organization, member, onClose, onSaved }: { or
   </div></DocumentDialog>}</AnimatedOverlay>
 }
 
-function MemberLabels({ labels, limit, label }: { labels: { id: string; name: string; tone?: string }[]; limit: number; label: string }) {
+function MemberLabels({ labels, limit, label }: { labels: { id: string; name: string; accent?: LocationAccent }[]; limit: number; label: string }) {
   if (!labels.length) return null
-  const badge = (item: typeof labels[number]) => <span className={`member-tag${item.tone ? ' location-badge' : ''}`} data-tone={item.tone} key={item.id} title={item.name}>{item.tone && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>}<span>{item.name}</span></span>
+  const badge = (item: typeof labels[number]) => <span className={`member-tag${item.accent ? ' location-badge' : ''}`} {...item.accent} key={item.id} title={item.name}>{item.accent && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>}<span>{item.name}</span></span>
   return <div className="member-tags-group" aria-label={label}>{labels.slice(0, limit).map(badge)}{labels.length > limit && <DocumentActionsMenu className="member-tags-more" label={`${label}: ещё ${labels.length - limit}`} trigger={`+${labels.length - limit}`}><strong>{label}</strong>{labels.slice(limit).map(badge)}</DocumentActionsMenu>}</div>
 }

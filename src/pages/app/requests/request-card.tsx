@@ -2,14 +2,14 @@ import RequestIcon from './request-icon.tsx'
 import MemberAvatar from '../../../component/ui/member-avatar.tsx'
 import ActionSurface from '../../../component/ui/action-surface.tsx'
 import MemberProfileLink from '../../../component/ui/member-profile-link.tsx'
-import { useLocationTone } from '../../../app/organizations/location-tones.ts'
+import { useLocationAccent } from '../../../app/organizations/location-tones.ts'
 import { absenceDays } from '../../../app/schedule/absence-format.ts'
 import type { StaffRequest } from '../../../app/requests/types.ts'
 import DocumentActionsMenu from '../documents/document-actions-menu.tsx'
 import { shiftWindow, requestStatusLabel, periodLabel } from './request-format.ts'
 
 export default function RequestCard({ request, incoming, onOpen }: { request: StaffRequest; incoming: boolean; onOpen: () => void }) {
-  const locationTone = useLocationTone()
+  const locationAccent = useLocationAccent()
   const unread = incoming && request.status === 'PENDING' && !request.readByViewer
   const original = request.originalStartAt && request.originalEndAt ? shiftWindow(request.originalStartAt, request.originalEndAt, request.timezone) : 'Исходная смена не указана'
   return <div className="request-table-item">
@@ -44,7 +44,7 @@ export default function RequestCard({ request, incoming, onOpen }: { request: St
         <span className="request-type-label">
           {request.typeNameSnapshot}
         </span>
-        <small className="location-badge" data-tone={locationTone(request.locationId ?? '')}>⌖ {request.locationName}</small>
+        <small className="location-badge" {...locationAccent(request.locationId ?? '')}>⌖ {request.locationName}</small>
         {request.staffingPositionName && <small>
           {request.staffingPositionName}
         </small>}

@@ -10,7 +10,7 @@ import TimeCorrectionProvider from '../schedule/time/time-correction-provider.ts
 import MemberProfileProvider from '../members/profile/member-profile-provider.tsx'
 import { canAccess, type Permission } from '../../../app/access/catalog.ts'
 import { LocationColorsContext } from '../../../app/organizations/location-tones.ts'
-import { locationTone } from '../../../app/organizations/format.ts'
+import { locationAccent } from '../../../app/organizations/format.ts'
 import { useAuth } from '../../../app/auth/auth-context.tsx'
 import LocationSwitcher from '../../../component/ui/location-switcher/location-switcher.tsx'
 import { Navigate, Link, NavLink, Route, Routes, useLocation, useParams, useNavigate, useNavigationType } from 'react-router-dom'
@@ -116,7 +116,7 @@ export default function OrganizationLayout() {
       <button className="workspace-sidebar__organization workspace-organization-card" type="button" onClick={() => setInfoOrganizationId(organization.id)} aria-label={`Об организации: ${organization.name}`} aria-describedby="workspace-organization-meta" aria-haspopup="dialog" aria-expanded={infoOrganizationId === organization.id}>
         <Avatar url={organization.logoUrl} name={organization.name} className="workspace-sidebar__organization-avatar" eager />
         <strong className="workspace-organization-card__name">{organization.name}</strong>
-        <span className="organization-card__meta workspace-organization-card__meta" id="workspace-organization-meta">
+        <span className="workspace-organization-card__meta" id="workspace-organization-meta">
           {organization.subscription && <PlanBadge plan={organization.subscription.effectivePlan} trial={organization.subscription.phase === 'trial'} />}
           <RoleBadge role={organization.organizationRole ?? organization.role} />
         </span>
@@ -127,7 +127,7 @@ export default function OrganizationLayout() {
       <div className="workspace-sidebar__footer"><NavLink className="workspace-sidebar__back" title={sidebarCollapsed ? 'Все организации' : undefined} to="/app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h16" /></svg><span>Все организации</span></NavLink><Link className="workspace-sidebar__guide" to="/guide" title="Справочник" aria-label="Справочник"><GuideIcon name="book" /><span>Справочник</span></Link></div>
     </aside>
     <main className="workspace-content" key={currentSegment ? organization.locationId : organization.id}>
-      {currentSegment && <div className="workspace-location-banner" data-tone={locationTone(organization.locationId ?? '', organization.location?.color)}>
+      {currentSegment && <div className="workspace-location-banner" {...locationAccent(organization.locationId ?? '', organization.location?.color)}>
         <span className="workspace-location-banner__organization" title={organization.name}>{organization.name}</span>
         <NavigationIcon section="location" />
         <span className="workspace-location-banner__label">Рабочая точка:</span>

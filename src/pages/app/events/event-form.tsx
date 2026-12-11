@@ -10,7 +10,7 @@ import type { OrganizationSummary } from '../../../app/organizations/types.ts'
 import { useEventActions, useEventMembers } from '../../../app/events/queries.ts'
 import type { EventFormInput, StaffEvent } from '../../../app/events/types.ts'
 import { zonedDateAndTime } from '../../../app/schedule/date-utils.ts'
-import { useLocationTone } from '../../../app/organizations/location-tones.ts'
+import { useLocationAccent } from '../../../app/organizations/location-tones.ts'
 import DatePicker, { TimeInput } from '../../../component/ui/date-picker/date-picker.tsx'
 import Select from '../../../component/ui/select/select.tsx'
 import SegmentedNav from '../../../component/ui/segmented-nav/segmented-nav.tsx'
@@ -25,7 +25,7 @@ function initial(organization: OrganizationSummary, event?: StaffEvent): EventFo
   return { submissionKey: event?.id ?? crypto.randomUUID(), important: event?.important ?? false, title: event?.title ?? '', description: event?.description ?? '', typeLabel: event?.typeLabel ?? '', startDate: start.date, startTime: start.time, endDate: end?.date ?? null, endTime: end?.time ?? null, place: event?.place ?? '', meetingUrl: event?.meetingUrl ?? '', shared: event?.shared ?? false, locationIds: event?.locations.map(point => point.id) ?? (canAccess(organization,'events.create') && organization.locationId ? [organization.locationId] : []), audienceMode: event?.audienceMode ?? 'ALL', audienceRoles: event?.audienceRoles ?? [], audienceAccessRoleIds:event?.audienceAccessRoleIds??[], memberIds: event?.recipients.map(member => member.id) ?? [], refreshRecipients: false, ...(event ? { revision: event.revision } : {}) }
 }
 export default function EventForm({ organization, event, onClose, onSaved }: { organization: OrganizationSummary; event?: StaffEvent; onClose: () => void; onSaved: (event: StaffEvent) => void }) {
-  const locationTone = useLocationTone()
+  const locationAccent = useLocationAccent()
   const [form, setForm] = useState(() => initial(organization, event))
   const [withEnd, setWithEnd] = useState(Boolean(event?.endAt)), [memberSearch, setMemberSearch] = useState(''), [error, setError] = useState('')
   const locations = useLocations(organization.id), actions = useEventActions(organization.id), toast = useToast()
@@ -69,7 +69,7 @@ export default function EventForm({ organization, event, onClose, onSaved }: { o
       <label className="event-form-check"><input type="checkbox" checked={form.important ?? false} onChange={action => field('important', action.target.checked)} /><span>Важное событие<small>Участники смогут получить письмо, если включили эту категорию в личных настройках.</small></span></label>
 
       <fieldset className="event-form-scope"><legend>Для кого событие</legend>{sharedAllowed && <SegmentedNav label="Область события"><button type="button" aria-pressed={!form.shared} onClick={() => { if (form.shared) changeScope(false) }}>Выбранные точки</button><button type="button" aria-pressed={form.shared} onClick={() => { if (!form.shared) changeScope(true) }}>Вся организация</button></SegmentedNav>}
-        {!form.shared && <div className="event-point-picker">{points.map(point => <label className="event-point-option" data-selected={form.locationIds.includes(point.id)} data-tone={locationTone(point.id)} key={point.id}><EventIcon kind="place" /><span>{point.name}</span><input type="checkbox" checked={form.locationIds.includes(point.id)} onChange={() => togglePoint(point.id)} /></label>)}</div>}
+        {!form.shared && <div className="event-point-picker">{points.map(point => <label className="event-point-option" data-selected={form.locationIds.includes(point.id)} {...locationAccent(point.id)} key={point.id}><EventIcon kind="place" /><span>{point.name}</span><input type="checkbox" checked={form.locationIds.includes(point.id)} onChange={() => togglePoint(point.id)} /></label>)}</div>}
         {locations.isLoading && <p className="event-muted">Загружаем точки…</p>}{locations.isError && <p className="form-inline-error">Не удалось загрузить точки. <button type="button" onClick={() => void locations.refetch()}>Повторить</button></p>}
         {!owner && <p className="event-muted">Доступны только точки, которыми вы управляете.</p>}
       </fieldset>

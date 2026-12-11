@@ -22,7 +22,15 @@ export const openingHoursSchema = z.array(daySchema).length(7).superRefine((days
 }).transform(days=>days.sort((a,b)=>a.day-b.day))
 export type OpeningHours = z.infer<typeof openingHoursSchema>
 export const locationColors = ['teal', 'cyan', 'rose', 'clay'] as const
-export type LocationColor = typeof locationColors[number]
+export type CustomLocationColor = `#${string}`
+export function isCustomLocationColor(value: unknown): value is CustomLocationColor {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+}
+export const locationColorSchema = z.union([
+  z.enum(locationColors),
+  z.custom<CustomLocationColor>(isCustomLocationColor).transform(value => value.toLowerCase() as CustomLocationColor),
+])
+export type LocationColor = z.infer<typeof locationColorSchema>
 export type LocationProfile = {kind?:'PHYSICAL'|'REMOTE';phone?:string|null;description?:string|null;openingHours?:OpeningHours|null;inheritsTimezone?:boolean;revision?:number;color?:LocationColor|null}
 export function emptyOpeningHours():OpeningHours{return weekDays.map((_,day)=>({day,status:'UNSET'}))}
 export function hoursLabel(day:OpeningHours[number]){

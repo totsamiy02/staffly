@@ -1978,14 +1978,17 @@ describe('locations, teams and point authorization', { concurrency: false }, () 
 describe('location workflow refinements', { concurrency: false }, () => {
   it('stores the chosen point color, preserves it for older edits and accepts an explicit reset', async () => {
     const data = { name: 'Основная точка', city: 'Москва', address: 'Дом 1', timezone: 'Europe/Moscow' }
-    assert.equal(locationBody.safeParse({ ...data, color: '#123456' }).success, false)
+    for (const color of ['red', '#123', '#12345678', '#123456; color: red']) {
+      assert.equal(locationBody.safeParse({ ...data, color }).success, false)
+    }
     const organization = await createOrganization(owner.id, createOrganizationBody.parse({
       name: 'Организация с цветом точки', timezone: 'Europe/Moscow', firstLocation: { ...data, color: 'teal' },
     }))
     assert.equal(organization.locations[0].color, 'teal')
-    const point = await saveLocation(owner.id, organization.id, null, locationBody.parse({ ...data, name: 'Запасная точка', color: 'rose' }))
+    const point = await saveLocation(owner.id, organization.id, null, locationBody.parse({ ...data, name: 'Запасная точка', color: '#12AB56' }))
+    assert.equal(point.color, '#12ab56')
     const renamed = await saveLocation(owner.id, organization.id, point.id, locationBody.parse({ ...data, name: 'Новая запасная точка' }))
-    assert.equal(renamed.color, 'rose')
+    assert.equal(renamed.color, '#12ab56')
     await saveLocation(owner.id, organization.id, point.id, locationBody.parse({ ...data, name: renamed.name, color: null }))
     const locations = await listLocations(owner.id, organization.id)
     assert.equal(locations.find(item => item.id === organization.locations[0].id)?.color, 'teal')

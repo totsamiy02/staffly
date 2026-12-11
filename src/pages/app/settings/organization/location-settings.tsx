@@ -8,7 +8,7 @@ import { isCompleteRussianPhone } from '../../../../app/profile/phone.ts'
 import RequestErrorMessage from '../../../../component/ui/request-error-message.tsx'
 import { useFormSafety } from '../../../../app/forms/use-form-safety.ts'
 import { canAccess } from '../../../../app/access/catalog.ts'
-import { locationTone } from '../../../../app/organizations/format.ts'
+import { locationAccent } from '../../../../app/organizations/format.ts'
 import { useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
@@ -153,7 +153,7 @@ export default function LocationSettings({ organization }: { organization: Organ
       ) : (
         <div className="location-settings-list">
           {points.data?.locations.map(point => (
-            <article className="location-settings-item" data-tone={locationTone(point.id, point.color)} key={point.id}>
+            <article className="location-settings-item" {...locationAccent(point.id, point.color)} key={point.id}>
               <div className="location-settings-item__heading">
                 <span className="location-mark">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -228,6 +228,7 @@ export default function LocationSettings({ organization }: { organization: Organ
             title={pointDialog.id ? 'Данные точки' : 'Новая точка'} busy={busy} onClose={close}>
             <form onSubmit={savePoint}>
               <LocationFields organizationTimezone={organization.organizationTimezone ?? organization.timezone}
+                pointId={pointDialog.id ?? undefined}
                 value={pointDialog.value} disabled={busy}
                 onChange={value => setPointDialog({ ...pointDialog, value })} />
               {error && <p className="form-inline-error" role="alert"><RequestErrorMessage error={error} /></p>}

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { participantLabel } from '../../../app/organizations/format.ts'
-import { useLocationTone } from '../../../app/organizations/location-tones.ts'
+import { useLocationAccent } from '../../../app/organizations/location-tones.ts'
 import { eventDate, eventTime, eventTimezoneLabel } from '../../../app/events/format.ts'
 import type { StaffEvent } from '../../../app/events/types.ts'
 import './events.scss'
@@ -12,8 +12,8 @@ export function EventDateTile({ event }: { event: StaffEvent }) {
   return <span className="event-date-tile"><strong>{date.getUTCDate()}</strong><small>{date.toLocaleDateString('ru-RU', { month: 'short', timeZone: 'UTC' }).replace('.', '')}</small></span>
 }
 export function EventScope({ event }: { event: StaffEvent }) {
-  const locationTone = useLocationTone()
-  return <span className="event-scope">{event.shared ? <span className="event-point">Вся организация</span> : event.locations.map(point => <span className="event-point" data-tone={locationTone(point.id)} key={point.id}><EventIcon kind="place" />{point.name}{point.archivedAt ? ' · закрыта' : ''}</span>)}</span>
+  const locationAccent = useLocationAccent()
+  return <span className="event-scope">{event.shared ? <span className="event-point">Вся организация</span> : event.locations.map(point => <span className="event-point" {...locationAccent(point.id)} key={point.id}><EventIcon kind="place" />{point.name}{point.archivedAt ? ' · закрыта' : ''}</span>)}</span>
 }
 export function EventRowContent({ event, compact = false }: { event: StaffEvent; compact?: boolean }) {
   return <><EventDateTile event={event} /><span className="event-row__body"><strong>{event.title}</strong><span>{eventTime(event)}{event.place ? ` · ${event.place}` : event.meetingUrl ? ' · Онлайн' : ''}{compact ? ` · ${eventTimezoneLabel(event.timezone)}` : ''}</span>{!compact && <small>{event.recipientCount} {participantLabel(event.recipientCount)} · {eventTimezoneLabel(event.timezone)}</small>}</span><span className="event-row__meta"><EventScope event={event} />{event.cancelledAt ? <span className="event-status event-status--cancelled">Отменено</span> : event.status === 'ONGOING' ? <span className="event-status">Идёт сейчас</span> : event.typeLabel && !compact ? <small>{event.typeLabel}</small> : null}</span></>

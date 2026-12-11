@@ -825,12 +825,73 @@
   }
 
   .workspace-organization-card__meta {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    margin: 0;
-  }
+    --role-fill: var(--theme-warning-bg, #fff1d2);
+    --role-edge: var(--theme-warning-border, #e6bf78);
+    --role-ink: var(--theme-warning, #83510b);
+    --plan-fill: var(--role-fill);
+    --plan-edge: var(--role-edge);
+    --plan-ink: var(--role-ink);
 
-  .plan-badge { margin: 0; font-size: 10px; }
+    display: flex;
+    grid-column: 1 / -1;
+    justify-self: center;
+    justify-content: center;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 28px;
+    padding: 4px 12px;
+    gap: 13px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background:
+      linear-gradient(105deg in oklab, var(--plan-fill) 8%, var(--role-fill) 92%) padding-box,
+      linear-gradient(105deg in oklab, var(--plan-edge), var(--role-edge)) border-box;
+
+    &:has(> .plan-badge--business) {
+      --plan-fill: var(--theme-accent-bg, #eee8f5);
+      --plan-edge: var(--theme-accent-border, #d6c6e7);
+      --plan-ink: var(--theme-accent, #654580);
+    }
+
+    &:has(> .plan-badge--team) {
+      --plan-fill: var(--theme-success-bg, #e6f4eb);
+      --plan-edge: var(--theme-success-border, #b1d6c0);
+      --plan-ink: var(--theme-success, #286447);
+    }
+
+    &:has(> .plan-badge--free) {
+      --plan-fill: var(--theme-raised, #f1f1f3);
+      --plan-edge: var(--theme-border, #dddde2);
+      --plan-ink: var(--theme-text, #55535d);
+    }
+
+    &:has(> .role-badge--admin) {
+      --role-fill: var(--theme-accent-bg, #eee8f5);
+      --role-edge: var(--theme-accent-border, #d6c6e7);
+      --role-ink: var(--theme-accent, #654580);
+    }
+
+    &:has(> .role-badge--member) {
+      --role-fill: var(--theme-teal-bg, #e5f3f4);
+      --role-edge: var(--theme-teal-border, #abd3d1);
+      --role-ink: var(--theme-teal, #28646b);
+    }
+
+    > :is(.plan-badge, .role-badge) {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    > .plan-badge { color: var(--plan-ink); }
+    > .role-badge { color: var(--role-ink); }
+
+    @media (forced-colors: active) { border-color: ButtonBorder; }
+  }
 }
 .workspace-sidebar>.location-switcher{margin-bottom:20px;}
 .workspace-sidebar .location-switcher__popover{z-index:90;}
@@ -870,7 +931,6 @@
    border-radius: 16px;
    transition: background .22s, border-color .22s, box-shadow .22s;
 
-   .plan-badge { padding: 4px 6px; }
    .workspace-sidebar__organization-avatar { transition: transform .22s; }
    &:hover {
      background: var(--theme-accent-bg, #f4eff9);

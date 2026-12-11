@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
 import { browsePermissionKeys, crossPointPermissionKeys, permissionCatalog } from '../../../../app/access/catalog.ts'
 import { useAccessRoles, useMemberAccess, type AccessRole, type MemberAccess } from '../../../../app/access/queries.ts'
-import { useLocationTone } from '../../../../app/organizations/location-tones.ts'
+import { useLocationAccent } from '../../../../app/organizations/location-tones.ts'
 import type { OrganizationSummary } from '../../../../app/organizations/types.ts'
 import Select from '../../../../component/ui/select/select.tsx'
 import SegmentedNav from '../../../../component/ui/segmented-nav/segmented-nav.tsx'
@@ -97,7 +97,7 @@ export function MemberAccessDialog({ org, memberId, onClose }: { org: string; me
 }
 
 function MemberAccessEditor({ org, memberId, data, onClose }: { org: string; memberId: string; data: MemberAccess; onClose: () => void }) {
-  const locationTone = useLocationTone()
+  const locationAccent = useLocationAccent()
   const { apiRequest } = useAuth()
   const client = useQueryClient()
   const toast = useToast()
@@ -132,7 +132,7 @@ function MemberAccessEditor({ org, memberId, data, onClose }: { org: string; mem
       {data.owner ? <AccessNote protectedNote><strong>Полный доступ владельца</strong><p>Владелец имеет все права в организации. Сменить его можно на вкладке «Владение».</p></AccessNote> : tab === 'assignments' ? <div className="access-assignments">
         <section className="access-scope-card"><div className="access-section-heading"><span className="access-tile access-tile--rose"><AccessIcon name="building" /></span><div><h3>Вся организация</h3><p>Все действующие и будущие точки</p></div></div><label className="access-field"><span>Общая роль</span><Select value={global} onChange={event => setGlobal(event.target.value)}><option value="">Не назначена</option>{options.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}</Select></label><p className="access-caption">Права общей роли действуют во всех точках и складываются с локальными.</p></section>
         <section className="access-scope-card"><div className="access-section-heading"><span className="access-tile access-tile--teal"><AccessIcon name="pin" /></span><div><h3>Роли в точках</h3><p>Отдельные возможности для каждого места работы</p></div><span className="access-tag">{assignments.length} из {data.locations.length}</span></div>
-          <div className="access-points">{data.locations.map(location => <label className="access-point" key={location.id}><span><span className="access-point-icon" data-tone={locationTone(location.id)}><AccessIcon name="pin" /></span>{location.name}</span><Select aria-label={`Роль в точке «${location.name}»`} value={assignments.find(assignment => assignment.locationId === location.id)?.roleId ?? ''} onChange={event => setAssignments(previous => [...previous.filter(assignment => assignment.locationId !== location.id), ...(event.target.value ? [{ locationId: location.id, roleId: event.target.value }] : [])])}><option value="">Не назначена</option>{options.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}</Select></label>)}</div>
+          <div className="access-points">{data.locations.map(location => <label className="access-point" key={location.id}><span><span className="access-point-icon" {...locationAccent(location.id)}><AccessIcon name="pin" /></span>{location.name}</span><Select aria-label={`Роль в точке «${location.name}»`} value={assignments.find(assignment => assignment.locationId === location.id)?.roleId ?? ''} onChange={event => setAssignments(previous => [...previous.filter(assignment => assignment.locationId !== location.id), ...(event.target.value ? [{ locationId: location.id, roleId: event.target.value }] : [])])}><option value="">Не назначена</option>{options.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}</Select></label>)}</div>
           {!data.locations.length && <p className="access-caption">Нет действующих точек.</p>}
         </section>
         <AccessNote>Назначение роли не меняет должность и не добавляет сотрудника в состав точки. Новые точки включаются автоматически только при общей роли.</AccessNote>

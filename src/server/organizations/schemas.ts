@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { locationColors, openingHoursSchema } from '../../shared/organization-profile.ts'
+import { locationColorSchema, openingHoursSchema } from '../../shared/organization-profile.ts'
 import { russianPhone } from '../profile/schemas.ts'
 import { RUSSIAN_TIMEZONE_VALUES } from '../../app/organizations/russian-timezones.ts'
 
@@ -29,7 +29,7 @@ const contacts = {
 export const locationBody = z.object({
  name:z.string().trim().min(2).max(120), city:z.string().trim().max(120).default(''),address:z.string().trim().max(300).default(''),
  timezone:z.enum(RUSSIAN_TIMEZONE_VALUES), kind:z.enum(['PHYSICAL','REMOTE']).default('PHYSICAL'),
- color:z.enum(locationColors).nullable().optional(),
+ color:locationColorSchema.nullable().optional(),
  phone:russianPhone.optional().transform(v=>v||null),description:optionalText(1000),
  openingHours:openingHoursSchema.nullable().optional(),inheritsTimezone:z.boolean().optional(),revision:z.number().int().positive().optional(),
  teamNames:z.array(z.string().trim().max(120)).max(50).optional().transform(values=>[...new Set((values??[]).filter(Boolean))]),
