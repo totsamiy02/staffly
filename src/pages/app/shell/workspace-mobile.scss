@@ -117,6 +117,9 @@
     .workspace-nav-badge { margin-left: auto; }
   }
   .workspace-mobile-nav :is(a, summary) svg { width: 18px; height: 18px; flex: none; }
+  .workspace-shell:has(.workspace-content .document-actions-menu[open]) > .workspace-sidebar > .workspace-mobile-nav {
+    display: none;
+  }
   .workspace-sidebar .location-switcher__popover { z-index: 32; }
   .workspace-sidebar .workspace-mobile-nav .workspace-mobile-more:not([open]) > div { display: none; }
 }
