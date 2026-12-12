@@ -49,7 +49,7 @@ export function formatMonth(month: string) {
   return dateFormatter('month', 'UTC', 'ru-RU', { month: 'long', year: 'numeric' }).format(new Date(Date.UTC(year, number - 1, 1)))
 }
 
-export function zonedDateAndTime(value: string, timezone: string) {
+export function zonedDateAndTime(value: string | number, timezone: string) {
   const parts = dateFormatter('date-time', timezone, 'en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value))
   const get = (name: string) => parts.find((part) => part.type === name)?.value ?? ''
   return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` }
@@ -88,23 +88,28 @@ export function shiftTimeRange(startAt: string, endAt: string, timezone: string,
   return `${start.time}–${end.time}`
 }
 
-export function shiftCoversDate(shift: Pick<WorkShift, 'scheduledStartAt' | 'scheduledEndAt'>, day: string, timezone: string) {
-  const start = zonedDateAndTime(shift.scheduledStartAt, timezone)
-  const end = zonedDateAndTime(shift.scheduledEndAt, timezone)
-  const lastDay = end.time === '00:00' && end.date !== start.date ? addDays(end.date, -1) : end.date
-  return day >= start.date && day <= lastDay
+type ScheduledInterval = Pick<WorkShift, 'scheduledStartAt' | 'scheduledEndAt'>
+
+function occupiedDates(shift: ScheduledInterval, timezone: string) {
+  // The end is exclusive. Local midnight can occur twice or be skipped.
+  const firstDay = zonedDateAndTime(shift.scheduledStartAt, timezone).date
+  const lastDay = zonedDateAndTime(Date.parse(shift.scheduledEndAt) - 1, timezone).date
+  return { firstDay, lastDay }
+}
+
+export function shiftCoversDate(shift: ScheduledInterval, day: string, timezone: string) {
+  const { firstDay, lastDay } = occupiedDates(shift, timezone)
+  return day >= firstDay && day <= lastDay
 }
 
 /** Convert each shift's timezone boundaries once, then place it in the requested calendar days. */
-export function shiftsByDate<T extends Pick<WorkShift, 'scheduledStartAt' | 'scheduledEndAt'>>(shifts: readonly T[], days: readonly string[], timezone: string) {
+export function shiftsByDate<T extends ScheduledInterval>(shifts: readonly T[], days: readonly string[], timezone: string) {
   const result = new Map(days.map(day => [day, [] as T[]]))
   if (!days.length) return result
   const sortedDays = [...days].sort(), first = sortedDays[0], last = sortedDays.at(-1)!
   for (const shift of shifts) {
-    const start = zonedDateAndTime(shift.scheduledStartAt, timezone)
-    const end = zonedDateAndTime(shift.scheduledEndAt, timezone)
-    const lastDay = end.time === '00:00' && end.date !== start.date ? addDays(end.date, -1) : end.date
-    for (let day = start.date < first ? first : start.date; day <= last && day <= lastDay; day = addDays(day, 1)) result.get(day)?.push(shift)
+    const { firstDay, lastDay } = occupiedDates(shift, timezone)
+    for (let day = firstDay < first ? first : firstDay; day <= last && day <= lastDay; day = addDays(day, 1)) result.get(day)?.push(shift)
   }
   return result
 }

@@ -54,3 +54,21 @@ test('calendar index matches day selection across DST, month/year and fractional
   assert.equal(zonedDateAndTime('2026-10-18T20:30:00Z', 'Europe/Moscow').date, '2026-10-18')
   assert.equal(formatTime('2026-10-18T20:30:00Z', 'Asia/Kathmandu'), '02:15')
 })
+
+test('shift coverage uses the last occupied instant even when local midnight skips or repeats', () => {
+  const cases = [
+    ['America/Santiago', '2026-09-06', '2026-09-06T04:00:00Z', false],
+    ['America/Havana', '2026-11-01', '2026-11-01T04:00:00Z', false],
+    ['America/Havana', '2026-11-01', '2026-11-01T05:00:00Z', true],
+    ['Europe/Moscow', '2026-12-01', '2026-11-30T21:00:00.001Z', true],
+  ] as const
+  for (const [zone, day, scheduledEndAt, covered] of cases) {
+    const scheduledStartAt = new Date(Date.parse(scheduledEndAt) - 3 * 3600000).toISOString()
+    const shift = { scheduledStartAt, scheduledEndAt }
+    const previous = addDays(day, -1)
+    const index = shiftsByDate([shift], [previous, day], zone)
+    assert.deepEqual(index.get(previous), [shift])
+    assert.deepEqual(index.get(day), covered ? [shift] : [], zone)
+    assert.equal(shiftCoversDate(shift, day, zone), covered, zone)
+  }
+})

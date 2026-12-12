@@ -271,6 +271,23 @@ export async function runShiftBatch({ prisma, env, root, temporary, output, opti
                 await expect(page.getByRole('complementary', { name: 'Смены выбранного дня', exact: true })).toContainText('Соколов Михаил')
                 await shot('schedule-page', true)
               })
+              await check('calendar keeps the selected month on reload and excludes shifts ending at its start', async () => {
+                await prisma.workShift.create({ data: {
+                  organizationId: org.id, locationId: point.id, memberId: member.id, createdByMemberId: ownerMember.id,
+                  scheduledStartAt: new Date('2031-01-31T17:00:00Z'), scheduledEndAt: new Date('2031-01-31T21:00:00Z'),
+                } })
+                await page.goto(`${origin}/app/organizations/${org.id}/schedule?location=${point.id}&month=2031-01`)
+                const january = page.getByRole('button', { name: /^31 января 2031 г., смен: 1/ })
+                await expect(january).toBeVisible()
+                await page.getByRole('button', { name: 'Следующий период', exact: true }).click()
+                await expect(page.locator('.schedule-toolbar h2')).toContainText('февраль')
+                await expect(january).toBeVisible()
+                await expect(page.getByRole('button', { name: /^1 февраля 2031 г., смен: 0/ })).toBeVisible()
+                await expect(page.getByText('На этот месяц смен пока нет', { exact: true })).toBeVisible()
+                await expect(page).toHaveURL(/[?&]month=2031-02(?:&|$)/)
+                await page.reload()
+                await expect(page.locator('.schedule-toolbar h2')).toContainText('февраль')
+              })
             } finally { await context.close() }
           }
         }

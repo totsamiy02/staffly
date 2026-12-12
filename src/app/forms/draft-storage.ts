@@ -1,6 +1,5 @@
-import { readTabValue, writeTabValue, removeTabValue, tabKeys } from '../workspace/tab-storage.ts'
+import { isCurrentTabRecord, readTabValue, writeTabValue, removeTabValue, tabKeys } from '../workspace/tab-storage.ts'
 const prefix = 'staffly:form-draft:'
-const ttl = 24 * 60 * 60 * 1000
 const maxBytes = 256 * 1024
 export type FormDraft<T> = { schema: 1; scope: string; savedAt: number; revision?: number; value: T }
 export function draftKey(userId: string, scope: string) { return prefix + userId + ':' + scope }
@@ -10,11 +9,11 @@ export function readDraft<T>(key: string): FormDraft<T> | null {
     if (!raw) return null
     if (raw.length > maxBytes) { removeTabValue(key); return null }
     const draft = JSON.parse(raw) as FormDraft<T>
-    if (draft.schema !== 1 || typeof draft.scope !== 'string' || !Number.isFinite(draft.savedAt) || draft.savedAt > Date.now() + 60000 || Date.now() - draft.savedAt > ttl || !draft.value || typeof draft.value !== 'object') {
+    if (draft.schema !== 1 || typeof draft.scope !== 'string' || !isCurrentTabRecord(draft.savedAt, 'draft') || !draft.value || typeof draft.value !== 'object') {
       removeTabValue(key); return null
     }
     return draft
-  } catch { return null }
+  } catch { removeTabValue(key); return null }
 }
 export function writeDraft<T>(key: string, scope: string, value: T, revision?: number): boolean {
   try {
@@ -31,6 +30,28 @@ export function compatibleDraft(value: unknown, template: unknown, depth = 0): b
   if (typeof template === 'object') return !!value && typeof value === 'object' && !Array.isArray(value) && Object.entries(template).every(([key, child]) => compatibleDraft((value as Record<string, unknown>)[key], child, depth + 1))
   return typeof value === typeof template
 }
+const reportPrefix = 'staffly:report-job:'
+const privatePrefixes = [prefix, 'staffly:module-filters:', 'staffly:module-route:', reportPrefix]
+
 export function clearFormDrafts(exceptUserId?: string) {
-  try { for (const key of tabKeys()) if ([prefix, 'staffly:module-filters:', 'staffly:module-route:', 'staffly:report-job:'].some(value => key.startsWith(value) && (!exceptUserId || !key.startsWith(value + exceptUserId + ':')))) removeTabValue(key) } catch { /* Storage may be disabled. */ }
+  for (const key of tabKeys()) {
+    const group = privatePrefixes.find(item => key.startsWith(item))
+    if (!group) continue
+    if (!exceptUserId || !key.startsWith(group + exceptUserId + ':')) {
+      removeTabValue(key)
+      continue
+    }
+    // A restored tab can outlive the recovery window even for the same account.
+    if (group === prefix) {
+      if (!readDraft(key)) removeTabValue(key)
+      continue
+    }
+    try {
+      const record = JSON.parse(readTabValue(key) ?? 'null')
+      const current = group === reportPrefix
+        ? isCurrentTabRecord(record?.createdAt, 'report')
+        : isCurrentTabRecord(record?.at, 'module')
+      if (!current) removeTabValue(key)
+    } catch { removeTabValue(key) }
+  }
 }

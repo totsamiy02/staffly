@@ -1,4 +1,4 @@
-import { readTabValue, writeTabValue, removeTabValue } from '../../workspace/tab-storage.ts'
+import { isCurrentTabRecord, readTabValue, writeTabValue, removeTabValue } from '../../workspace/tab-storage.ts'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../auth/auth-context.tsx'
@@ -10,7 +10,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 function readIntent(key: string, userId: string, organizationId: string): Intent | null {
   try {
     const value = JSON.parse(readTabValue(key) ?? 'null') as Intent | null
-    return value && value.userId === userId && value.organizationId === organizationId && uuid.test(value.requestKey) && (!value.job || uuid.test(value.job.id)) && Date.now() - value.createdAt < 3600000 && value.createdAt <= Date.now() && value.input && typeof value.input === 'object' ? value : null
+    return value && value.userId === userId && value.organizationId === organizationId && uuid.test(value.requestKey) && (!value.job || uuid.test(value.job.id)) && isCurrentTabRecord(value.createdAt, 'report') && value.input && typeof value.input === 'object' ? value : null
   } catch { return null }
 }
 export function useReportExport(organizationId: string) {

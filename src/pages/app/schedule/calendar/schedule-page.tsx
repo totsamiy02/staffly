@@ -115,11 +115,9 @@ export default function SchedulePage({ organization, historyMode = false }: { or
   const selectedShifts = selectedDate ? visibleShifts.filter((shift) => shiftCoversDate(shift, selectedDate, organization.timezone)) : []
   if (selectedDate && linkedShift && shiftCoversDate(linkedShift, selectedDate, organization.timezone) && !selectedShifts.some(shift => shift.id === linkedShift.id)) selectedShifts.unshift(linkedShift)
   const selectedAbsences = selectedDate ? visibleAbsences.filter((absence) => selectedDate >= absence.startDate && selectedDate <= absence.endDate) : []
-  const monthHasShifts = visibleShifts.some((shift) => {
-    const start = zonedDateAndTime(shift.scheduledStartAt, organization.timezone).date
-    const end = zonedDateAndTime(shift.scheduledEndAt, organization.timezone).date
-    return start < `${moveMonth(month, 1)}-01` && end >= `${month}-01`
-  }) ?? false
+  const monthHasShifts = range.days.some(day => day.startsWith(month) &&
+    calendarShifts.get(day)?.some(shift => shiftView === 'all' || shift.memberId === ownMemberId)
+  )
 
   useEffect(() => {
     const shiftId = searchParams.get('shift')
@@ -173,10 +171,21 @@ export default function SchedulePage({ organization, historyMode = false }: { or
     setFocusedShiftId(null)
   }
 
+  function selectMonth(nextMonth: string) {
+    setMonth(nextMonth)
+    setSearchParams(current => {
+      const next = new URLSearchParams(current)
+      next.delete('day')
+      next.set('month', nextMonth)
+      return next
+    }, { replace: true })
+  }
+
   function movePeriod(amount: number) {
-    if (calendarView === 'month' || calendarView === 'list') { setMonth(moveMonth(month, amount)); return }
+    if (calendarView === 'month' || calendarView === 'list') { selectMonth(moveMonth(month, amount)); return }
     const next = addDays(previewDate, amount * (calendarView === 'week' ? 7 : 1))
-    setPreviewDate(next); setMonth(next.slice(0, 7))
+    setPreviewDate(next)
+    if (next.slice(0, 7) !== month) selectMonth(next.slice(0, 7))
   }
 
   function openPreview(shift?: WorkShift) {
@@ -231,7 +240,7 @@ export default function SchedulePage({ organization, historyMode = false }: { or
 
     {linkedDetails.isError && <p className="app-alert app-alert--error" role="alert">Не удалось открыть смену. Возможно, она больше недоступна.</p>}
     {historyMode ? <ScheduleHistory organization={organization} onShift={shift => { const day = zonedDateAndTime(shift.scheduledStartAt, organization.timezone).date; setSelectedDate(day); setLinkedShift(shift); setFocusedShiftId(shift.id); setActionError('') }} /> : <>
-    <div className="schedule-controls"><div className="schedule-toolbar"><button type="button" className="schedule-today" onClick={() => { setMonth(currentMonth); setPreviewDate(todayDate) }}>Сегодня</button><button className="schedule-toolbar__arrow" type="button" aria-label="Предыдущий период" onClick={() => movePeriod(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m15 5-7 7 7 7" /></svg></button><button className="schedule-toolbar__arrow" type="button" aria-label="Следующий период" onClick={() => movePeriod(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 5 7 7-7 7" /></svg></button><h2>{calendarView === 'day' ? displayDate(previewDate) : formatMonth(month)}</h2></div><SegmentedNav className="schedule-mode-switch" label="Вид расписания">{([['month', 'Месяц'], ['week', 'Неделя'], ['day', 'День'], ['list', 'Список']] as const).map(([view, label]) => <button key={view} aria-pressed={calendarView === view} onClick={() => setCalendarView(view)}>{label}</button>)}</SegmentedNav><label className="schedule-point-filter"><span>Точка</span><Select value={organization.locationId ?? ''} onChange={event => { setSearchParams(current => { const next = new URLSearchParams(current); next.set('location', event.target.value); return next }) }}>{points.data?.locations.filter(point => !point.archivedAt).map(point => <option key={point.id} value={point.id}>{point.name}</option>)}</Select></label><DocumentActionsMenu label="Ещё: настройки календаря" trigger={<><span>Ещё</span><i className={`schedule-display-active${shiftView === 'mine' ? ' is-active' : ''}`} aria-hidden="true" /><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></>} className="schedule-display-options" closeOnSelect={false} closeOnMouseLeave={false}>
+    <div className="schedule-controls"><div className="schedule-toolbar"><button type="button" className="schedule-today" onClick={() => { selectMonth(currentMonth); setPreviewDate(todayDate) }}>Сегодня</button><button className="schedule-toolbar__arrow" type="button" aria-label="Предыдущий период" onClick={() => movePeriod(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m15 5-7 7 7 7" /></svg></button><button className="schedule-toolbar__arrow" type="button" aria-label="Следующий период" onClick={() => movePeriod(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 5 7 7-7 7" /></svg></button><h2>{calendarView === 'day' ? displayDate(previewDate) : formatMonth(month)}</h2></div><SegmentedNav className="schedule-mode-switch" label="Вид расписания">{([['month', 'Месяц'], ['week', 'Неделя'], ['day', 'День'], ['list', 'Список']] as const).map(([view, label]) => <button key={view} aria-pressed={calendarView === view} onClick={() => setCalendarView(view)}>{label}</button>)}</SegmentedNav><label className="schedule-point-filter"><span>Точка</span><Select value={organization.locationId ?? ''} onChange={event => { setSearchParams(current => { const next = new URLSearchParams(current); next.set('location', event.target.value); return next }) }}>{points.data?.locations.filter(point => !point.archivedAt).map(point => <option key={point.id} value={point.id}>{point.name}</option>)}</Select></label><DocumentActionsMenu label="Ещё: настройки календаря" trigger={<><span>Ещё</span><i className={`schedule-display-active${shiftView === 'mine' ? ' is-active' : ''}`} aria-hidden="true" /><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></>} className="schedule-display-options" closeOnSelect={false} closeOnMouseLeave={false}>
         <div className="schedule-calendar-tools" onClick={event => {
           if (event.target instanceof Element && event.target.closest('button')) event.currentTarget.closest('details')?.removeAttribute('open')
         }}>

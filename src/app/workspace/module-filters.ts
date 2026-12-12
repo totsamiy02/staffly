@@ -1,4 +1,4 @@
-import { readTabValue, writeTabValue } from './tab-storage.ts'
+import { isCurrentTabRecord, readTabValue, writeTabValue } from './tab-storage.ts'
 import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/auth-context.tsx'
@@ -12,7 +12,7 @@ export function useModuleFilters<T extends Filters>(module: string, organization
   const cache = useRef<{ key: string; values: Record<string, string> }>({ key: '', values: {} })
   if (cache.current.key !== key) {
     let values: Record<string, string> = {}
-    try { const stored = JSON.parse(readTabValue(key) ?? 'null'); if (stored && Date.now() - stored.at < 86400000 && stored.values && typeof stored.values === 'object' && !Array.isArray(stored.values)) values = stored.values } catch { /* Use defaults when storage is unavailable. */ }
+    try { const stored = JSON.parse(readTabValue(key) ?? 'null'); if (stored && isCurrentTabRecord(stored.at, 'module') && stored.values && typeof stored.values === 'object' && !Array.isArray(stored.values)) values = stored.values } catch { /* Use defaults when storage is unavailable. */ }
     cache.current = { key, values }
   }
   const keys = Object.keys(defaults), explicit = keys.some(name => params.has(name))

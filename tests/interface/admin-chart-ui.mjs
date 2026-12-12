@@ -30,6 +30,13 @@ export async function checkChartUi({ page, nav, check, expect, noOverflow, outpu
    await page.keyboard.press('ArrowRight');await expect(chart.locator('.admin-chart-tooltip')).toContainText('0')
    await page.keyboard.press('End');await expect(chart.locator('.admin-chart-tooltip')).toContainText('0')
    await slider.blur()
+   const users = chart.getByRole('button', { name: 'Пользователи', exact: true })
+   const note = chart.locator('.admin-chart-history-note')
+   await expect(note).toBeVisible()
+   await users.click()
+   await expect(note).toHaveCount(0)
+   await users.click()
+   await expect(note).toBeVisible()
    for(const width of [1920,1440,1280,1024,820,600,390,320]){await page.setViewportSize({width,height:1000});await layout();await noOverflow();if([1440,820,390].includes(width))await shot('dense-'+width)}
    await page.setViewportSize(originalSize)
   })

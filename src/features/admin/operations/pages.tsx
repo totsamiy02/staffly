@@ -2,7 +2,7 @@ import ConsoleLayout from '../console-layout.tsx'
 import { QueueAge,QueueActions,QueueHistory } from '../service/queues.tsx'
 import { AdminLink as Link } from '../admin-link.tsx'
 import { SupportReference } from '../../../component/ui/request-error-message.tsx'
-import { useEffect,useState } from 'react'
+import { useEffect,useMemo,useState } from 'react'
 import { useParams,useSearchParams } from 'react-router-dom'
 import { useAdminData } from '../admin-data.tsx'
 import { Loading,ReadError } from '../admin-feedback.tsx'
@@ -14,10 +14,20 @@ import './operations.scss'
 
 export { default as ServiceStatusPage } from './service-status.tsx'
 export function BackgroundJobsPage(){
-  const [params]=useSearchParams(),{data,error,refresh,readState}=useAdminData<JobsState>('/operations/jobs?'+params.toString()),[selected,setSelected]=useState<Array<{kind:'email'|'report';id:string}>>([])
-  const selectionQuery=params.toString();useEffect(()=>setSelected([]),[selectionQuery])
+  const [params] = useSearchParams()
+  const query = params.toString()
+  const {data,error,refresh,readState,applying} = useAdminData<JobsState>('/operations/jobs?' + query)
+  const [selection,setSelected] = useState<Pick<OperationalJob,'kind'|'id'>[]>([])
+  // A refresh can move a job off this page even when the filters stay the same.
+  const selected = useMemo(() => applying ? [] : selection.filter(ref =>
+    data?.items.some(job => job.kind === ref.kind && job.id === ref.id)
+  ), [applying, data, selection])
+  useEffect(() => setSelected([]), [query])
+  useEffect(() => {
+    if (selected.length !== selection.length) setSelected(selected)
+  }, [selected, selection])
   if(!data)return <Loading error={error} retry={refresh}/>
-  return <ConsoleLayout className="admin-console--jobs" section="Операции"><PageHead title="Фоновые задачи"/><ReadError error={error} retry={refresh} state={readState}/><p className="admin-list-summary" role="status">Найдено задач: {count(data.total)}</p><JobSummary summary={data.summary}/><Panel title="Очередь и история" action={<QueueActions jobs={selected} refresh={()=>{setSelected([]);refresh()}}/>}><OperationsToolbar jobs label="Поиск задач" placeholder="Организация, пользователь или номер" searchHelp={<AdminHelp label="Где взять номер задачи?">ID выгрузки — в окне подготовки отчёта, ID пользователя — в профиле, организации — в её профиле. Письмо ищите по пользователю и времени. Действующие задачи видны при любом периоде; точный интервал ограничивает все записи. Письма хранятся 30 дней, выгрузки — около часа.</AdminHelp>}/><QueueAge/><JobTable data={data} selected={selected} onSelection={setSelected}/></Panel></ConsoleLayout>
+  return <ConsoleLayout className="admin-console--jobs" section="Операции"><PageHead title="Фоновые задачи"/><ReadError error={error} retry={refresh} state={readState}/><p className="admin-list-summary" role="status">Найдено задач: {count(data.total)}</p><JobSummary summary={data.summary}/><Panel title="Очередь и история" action={<QueueActions jobs={selected} refresh={()=>{setSelected([]);refresh()}}/>}><OperationsToolbar jobs label="Поиск задач" placeholder="Организация, пользователь или номер" searchHelp={<AdminHelp label="Где взять номер задачи?">ID выгрузки — в окне подготовки отчёта, ID пользователя — в профиле, организации — в её профиле. Письмо ищите по пользователю и времени. Действующие задачи видны при любом периоде; точный интервал ограничивает все записи. Письма хранятся 30 дней, выгрузки — около часа.</AdminHelp>}/><QueueAge/><JobTable data={data} selected={selected} onSelection={applying ? undefined : setSelected}/></Panel></ConsoleLayout>
 }
 export function OperationalJobPage(){
   const {kind='',id=''}=useParams(),{data,error,refresh,readState}=useAdminData<OperationalJob>(`/operations/jobs/${kind}/${id}`),[retry,setRetry]=useState(false),[notice,setNotice]=useState(false)

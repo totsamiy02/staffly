@@ -84,6 +84,18 @@
   &.is-closing { animation: toast-out 180ms ease both; }
 }
 
+@media (max-width: 800px) {
+  // Keep the profile and notification controls reachable while an alert is paused on hover.
+  .staffly-notification-stack:has(> .notification-alert) {
+    top: auto;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    > .notification-alert {
+      max-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+      overflow-y: auto;
+    }
+  }
+}
+
 @media (max-width: 480px) {
   .staffly-toast { gap: 10px; padding: 14px; }
 }

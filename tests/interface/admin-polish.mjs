@@ -32,6 +32,21 @@ export async function checkPolish({page,nav,check,expect,user,org,operationsJob,
   for(const side of ['С','По']){await page.getByRole('button',{name:side+' дата (МСК)',exact:true}).click();const calendar=page.getByRole('dialog',{name:'Выбор даты',exact:true});await expect(calendar).toBeVisible();await calendar.locator('[data-date]').first().click();await expect(calendar).not.toBeVisible();await page.getByRole('textbox',{name:side+' время (МСК)',exact:true}).fill(side==='С'?'10:00':'11:00')}
   const date=page.locator('.admin-exact-period .staffly-date button').first();await date.click();await expect(page.getByRole('dialog',{name:'Выбор даты',exact:true})).toBeVisible();await page.locator('.admin-topbar').click({position:{x:6,y:6}});await expect(page.getByRole('dialog',{name:'Выбор даты',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Применить интервал',exact:true}).click();await expect(page).toHaveURL(/from=/);await expect(page.locator('.admin-active-filters')).toContainText('10:00');await snapshot('dates');await noOverflow()
  })
+ await check('polish: removing the last date restores the preset and history restores the interval',async()=>{
+  await page.getByRole('button',{name:/^Убрать фильтр: С:/}).click()
+  await expect(page.locator('.admin-exact-period')).toBeVisible()
+  await page.getByRole('button',{name:/^Убрать фильтр: По:/}).click()
+  await expect(page.locator('.admin-exact-period')).toHaveCount(0)
+  await page.goBack()
+  await expect(page.getByRole('textbox',{name:'По время (МСК)'})).toHaveValue('11:00')
+  const before = page.url()
+  await page.getByRole('textbox',{name:'По время (МСК)'}).fill('24:00')
+  await page.getByRole('button',{name:'Применить интервал',exact:true}).click()
+  await expect(page.locator('.admin-exact-period [role="alert"]')).toBeVisible()
+  assert.equal(page.url(), before)
+  await page.goForward()
+  await expect(page.locator('.admin-exact-period')).toHaveCount(0)
+ })
  await check('polish: event details float without changing the row width and close outside',async()=>{
   await nav('События');const record=records().first();await expect(record).toBeVisible();const before=await record.boundingBox();await record.getByRole('button',{name:'Детали',exact:true}).click();const pop=page.getByRole('region',{name:'Детали',exact:true});await expect(pop).toBeVisible();await page.evaluate(()=>window.dispatchEvent(new Event('scroll')));await expect(pop).toBeInViewport();await expect(pop.locator('.copy-reference')).not.toHaveCount(0);const after=await record.boundingBox();assert(Math.abs(before.width-after.width)<1&&Math.abs(before.height-after.height)<1);await snapshot('event-details');await noOverflow();await page.locator('.admin-topbar').click({position:{x:6,y:6}});await expect(pop).not.toBeVisible();assert.equal(await page.locator('summary').count(),0)
  })

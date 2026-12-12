@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, it } from 'node:test'
 import { readDraft, writeDraft, draftKey, clearFormDrafts, compatibleDraft } from '../../src/app/forms/draft-storage.ts'
 import { moduleRoute, rememberModuleRoute } from '../../src/app/workspace/module-route.ts'
+import { isCurrentTabRecord } from '../../src/app/workspace/tab-storage.ts'
 import { readJson, connectionError } from '../../src/app/auth/session-transport.ts'
 const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
 const memory: Record<string, string> = {}
@@ -40,6 +41,42 @@ it('remembers only module filters, preserves explicit work context and clears pr
   clearFormDrafts()
   assert.equal(Object.keys(memory).some(key => key.startsWith('staffly:form-draft:') || key.startsWith('staffly:module-route:') || key.startsWith('staffly:report-job:')), false)
   assert.equal(memory.unrelated, 'preserved')
+})
+it('keeps the existing recovery windows at the hour and day boundaries', context => {
+  const now = Date.UTC(2026, 11, 12)
+  context.mock.timers.enable({ apis: ['Date'], now })
+  assert.equal(isCurrentTabRecord(now - 3599999, 'report'), true)
+  assert.equal(isCurrentTabRecord(now - 3600000, 'report'), false)
+  assert.equal(isCurrentTabRecord(now - 86400000, 'module'), false)
+  assert.equal(isCurrentTabRecord(now - 86400000, 'draft'), true)
+  assert.equal(isCurrentTabRecord(now - 86400001, 'draft'), false)
+  assert.equal(isCurrentTabRecord(now + 60000, 'draft'), true)
+  assert.equal(isCurrentTabRecord(now + 60001, 'draft'), false)
+})
+it('session bootstrap drops stale tab data without losing current drafts, filters or exports', () => {
+  const now = Date.now()
+  const keep = draftKey('current', 'event:active')
+  const expired = draftKey('current', 'event:old')
+  writeDraft(keep, 'event:active', { title: 'Active' })
+  memory[expired] = JSON.stringify({ ...JSON.parse(memory[keep]), savedAt: now - 86400001 })
+  const records = {
+    'staffly:module-route:current:org:events': JSON.stringify({ at: now, query: 'tab=past' }),
+    'staffly:module-filters:current:org:events': JSON.stringify({ at: now, values: { tab: 'past' } }),
+    'staffly:report-job:current:org': JSON.stringify({ createdAt: now, userId: 'current' }),
+    [keep]: memory[keep],
+    unrelated: 'preserved',
+  }
+  Object.assign(memory, records, {
+    'staffly:module-route:current:old:events': JSON.stringify({ at: now - 86400001, query: 'search=old' }),
+    'staffly:module-filters:current:old:events': '{broken',
+    'staffly:report-job:current:old': JSON.stringify({ createdAt: now - 3600001 }),
+    'staffly:module-route:other:org:events': JSON.stringify({ at: now, query: 'tab=past' }),
+    [draftKey('current', 'broken')]: '{broken',
+  })
+  clearFormDrafts('current')
+  assert.deepEqual(memory, records)
+  clearFormDrafts()
+  assert.deepEqual(memory, { unrelated: 'preserved' })
 })
 it('shows a bounded support reference while keeping temporary failures recoverable', async () => {
   const errorId = '6210c551-6270-4480-a4a3-7cb5383160e5'

@@ -1,4 +1,4 @@
-import { readTabValue, writeTabValue } from './tab-storage.ts'
+import { isCurrentTabRecord, readTabValue, writeTabValue } from './tab-storage.ts'
 const fields = new Set(['tab', 'section', 'view', 'pointId', 'dashboardPoint', 'month', 'day', 'from', 'to', 'page', 'search', 'sort', 'status', 'member', 'memberId', 'typeId', 'role', 'folder', 'system', 'attachmentSearch', 'attachmentPage'])
 const key = (userId: string, org: string, module: string) => 'staffly:module-route:' + userId + ':' + org + ':' + module
 export function rememberModuleRoute(userId: string, org: string, module: string, query: string) {
@@ -10,7 +10,7 @@ export function moduleRoute(userId: string, org: string, module: string, locatio
   let params = new URLSearchParams()
   try {
     const stored = JSON.parse(readTabValue(key(userId, org, module)) ?? 'null')
-    if (stored && Date.now() - stored.at < 86400000 && typeof stored.query === 'string') {
+    if (stored && isCurrentTabRecord(stored.at, 'module') && typeof stored.query === 'string') {
       for (const [name, value] of new URLSearchParams(stored.query)) if (fields.has(name) && value.length <= 300) params.set(name, value)
     }
   } catch { /* Use the module defaults. */ }

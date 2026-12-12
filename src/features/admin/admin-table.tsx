@@ -8,14 +8,14 @@ const compact=()=>window.matchMedia('(max-width: 900px)').matches
 const subscribe=(callback:()=>void)=>{const query=window.matchMedia('(max-width: 900px)');query.addEventListener('change',callback);return()=>query.removeEventListener('change',callback)}
 const nodes=(value:ReactNode):Element[]=>Children.toArray(value).flatMap(node=>isValidElement(node)?node.type===Fragment?nodes((node as Element).props.children):[node as Element]:[])
 /** One data tree: desktop rows become readable cards with persistent actions. */
-export default function AdminTable({children,primary=[0,1],actions=[],title=0}:{children:ReactNode;primary?:number[];actions?:number[];title?:number}){
+export default function AdminTable({children,primary=[0,1],actions=[],title=0,mobileToolbar}:{children:ReactNode;mobileToolbar?:ReactNode;primary?:number[];actions?:number[];title?:number}){
  const small=useSyncExternalStore(subscribe,compact,()=>false),contents=Children.toArray(children),table=contents.find(node=>isValidElement(node)&&node.type==='table') as Element|undefined
  if(!table)return <div className="admin-table-wrap">{children}</div>
  const parts=nodes(table.props.children),head=parts.find(node=>node.type==='thead'),body=parts.find(node=>node.type==='tbody')
  const headers=nodes(nodes(head?.props.children)[0]?.props.children),rows=nodes(body?.props.children)
  const after=contents.filter(node=>node!==table)
  if(!small)return <div className="admin-table-wrap">{cloneElement(table,{},parts.map(part=>part.type==='tbody'?cloneElement(part,{},rows.map((row,index)=>cloneElement(row,{'data-admin-record':String(row.key??index)} as never))):part))}{after}</div>
- return <div className="admin-mobile-table"><div className="admin-record-list">{rows.map((row,index)=>{
+ return <div className="admin-mobile-table"><div className="admin-record-list">{mobileToolbar}{rows.map((row,index)=>{
   const cells=nodes(row.props.children),extra:Array<{label:ReactNode;value:ReactNode}>=[]
   const summary=(cell:Element,i:number)=>Children.toArray(cell.props.children).filter(node=>{
    if(isValidElement(node)&&(node.type===SupportReference||node.type===CopyReference||node.type==='details'||node.type===AdminDisclosure||node.type===AdminPopover)){const item=node as Element;extra.push({label:item.props.label??headers[i]?.props.children??'Идентификатор',value:node});return false}return true

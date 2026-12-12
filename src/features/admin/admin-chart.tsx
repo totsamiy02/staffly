@@ -25,7 +25,7 @@ export default function AdminChart({ data, series = [{ key: 'users', label: 'ÐŸÐ
   const firstKnown = times.find((_, i) => visible.some(s => known(data[i], s.key)))
   const available = Number.isFinite(since) ? Math.min(since, firstKnown ?? since) : Date.parse(requested.from)
   const domain = { ...requested, from: new Date(Math.max(Date.parse(requested.from), Math.min(available, Date.parse(requested.to)))).toISOString() }
-  const models = new Map(series.map(s => [s.key, chartSeries(data, s.key, domain.stepMs)]))
+  const models = new Map(visible.map(s => [s.key, chartSeries(data, s.key, domain.stepMs)]))
   const values = data.flatMap(row => visible.filter(s => known(row, s.key)).map(s => Number(row[s.key])))
   const scale = chartScale(values, width < 420 ? 3 : 4)
   const tickFormat = (n: number) => new Intl.NumberFormat('ru-RU', { ...(scale.max >= 10000 ? { notation: 'compact' as const } : {}), maximumFractionDigits: 2 }).format(n)

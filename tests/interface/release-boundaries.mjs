@@ -178,6 +178,13 @@ export async function checkReleaseBoundaries({ browser, page, context, contextOp
           // Events are organization-wide, so the form remains reachable to a manager of another point.
           const notice = guestTab.locator('.notification-alert').filter({ hasText: 'Событие администратора точки' })
           await expect(notice).toBeVisible(visible)
+          if (guestTab.viewportSize().width <= 800) {
+            const profile = guestTab.getByRole('button', exact('Открыть профиль'))
+            await expect(profile).toBeVisible()
+            const button = await profile.boundingBox()
+            const alert = await notice.boundingBox()
+            assert(alert.y >= button.y + button.height, 'Floating notification must leave the profile button visible')
+          }
           await activate(publish(guestTab))
           const form = eventForm(guestTab)
           await expect(notice).toBeHidden({ timeout: 1000 })
