@@ -363,7 +363,12 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
     }
     await page.goto(`${origin}/app/organizations/${trial.id}/settings?section=subscription`)
     await expect(current).toHaveText('Бесплатный')
-    await button(page, 'Подключить Бизнес').click()
+    const connectBusiness = button(page, 'Подключить Бизнес')
+    await page.evaluate(() => document.fonts.ready)
+    await connectBusiness.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await expect(connectBusiness).toBeInViewport()
+    await connectBusiness.click()
+    await expect(modal).toBeVisible()
     await button(modal, 'Отмена').click()
     await expect(modal).toBeHidden()
     assert.equal((await subscription(trial.id)).plan, 'FREE')
