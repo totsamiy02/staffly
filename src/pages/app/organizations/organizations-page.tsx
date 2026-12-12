@@ -1,3 +1,4 @@
+import ModuleIcon from '../../../component/ui/module-icon.tsx'
 import SelfExitDialog, { ExitIcon } from './self-exit-dialog.tsx'
 import DocumentActionsMenu from '../documents/document-actions-menu.tsx'
 import { PlanBadge, PlanIcon } from '../subscriptions/plan-ui.tsx'
@@ -9,7 +10,7 @@ import { participantLabel } from '../../../app/organizations/format.ts'
 import RoleBadge from '../../../component/ui/role-badge/role-badge.tsx'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../app/auth/auth-context.tsx'
 import { useOrganizations, usePendingInvitations } from '../../../app/organizations/queries.ts'
 import type { OrganizationSummary } from '../../../app/organizations/types.ts'
@@ -58,7 +59,6 @@ export default function OrganizationsPage() {
   const invitations = usePendingInvitations()
   const refetchInvitations = invitations.refetch
   const [params, setParams] = useSearchParams()
-  const location = useLocation()
   const [leaving, setLeaving] = useState<string | null>(null)
   const [leftOrganization, setLeftOrganization] = useState<string | null>(null)
   const [code, setCode] = useState('')
@@ -71,17 +71,6 @@ export default function OrganizationsPage() {
   const previewCode = useMutation({ mutationFn: () => apiRequest<{ invitation: typeof preview }>('/invitations/code/preview', { method: 'POST', body: { code } }), onSuccess: (result) => { setPreview(result.invitation); setError('') }, onError: (failure) => setError(failure instanceof Error ? failure.message : 'Код не найден.') })
   const acceptCode = useMutation({ mutationFn: () => apiRequest<{ organizationId: string }>('/invitations/code/accept', { method: 'POST', body: { code } }), onSuccess: async () => { setPreview(null); setCode(''); setMessage('Вы присоединились к организации.'); await refresh() }, onError: (failure) => setError(failure instanceof Error ? failure.message : 'Не удалось принять приглашение.') })
   const emailToken = params.get('invite')
-
-  useEffect(() => {
-    if (!location.hash.startsWith('#invitation-') || invitations.isLoading) return
-    document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [location.hash, invitations.isLoading])
-
-  useEffect(() => {
-    if (location.hash !== '#join-organization') return
-    const frame = window.requestAnimationFrame(() => document.getElementById('join-organization')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
-    return () => window.cancelAnimationFrame(frame)
-  }, [location.hash])
 
   useEffect(() => {
     if (!message) return
@@ -113,7 +102,7 @@ export default function OrganizationsPage() {
   return <div className="app-page">
     <AppTopbar showAdministration />
     <main className="organizations-page">
-      <div className="organizations-page__heading"><div><p>Рабочее пространство</p><h1>Ваши организации</h1></div><Link className="app-primary" to="/app/organizations/new"><span>+</span> Создать организацию</Link></div>
+      <div className="organizations-page__heading"><div><p>Рабочее пространство</p><h1>Ваши организации</h1></div><Link className="app-primary app-action-icon" to="/app/organizations/new"><ModuleIcon section="organization" />Создать организацию</Link></div>
       {leftOrganization && <section className="exit-success" role="status">
         <span aria-hidden="true">✓</span><div><strong>Вы покинули организацию {leftOrganization}</strong><p>Доступ закрыт. Остальные организации по-прежнему доступны.</p></div>
         <button type="button" aria-label="Закрыть сообщение о выходе" onClick={() => setLeftOrganization(null)}>×</button>

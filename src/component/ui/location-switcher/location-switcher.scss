@@ -7,3 +7,50 @@
 .location-switcher__list { display:grid;gap:3px;max-height:280px;overflow:auto;margin-top:8px;overscroll-behavior:contain;p{padding:12px;color:var(--theme-muted,#777);} }
 @keyframes location-open { from{opacity:0;transform:translateY(-5px);}to{opacity:1;transform:translateY(0);} }
 @media(prefers-reduced-motion:reduce){.location-switcher *{animation:none!important;transition:none!important;}}
+
+.location-switcher__chevron { width: 16px; height: 16px; flex: none; }
+.location-switcher__trigger[aria-expanded=true] .location-switcher__chevron { transform: rotate(180deg); }
+.location-switcher--workspace {
+  .location-switcher__label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .location-switcher__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 3px 6px;
+    font-size: 13px;
+    small { padding: 2px 7px; border-radius: 6px; background: var(--theme-raised, #f0eef2); color: var(--theme-muted, #62616a); }
+  }
+  .location-switcher__list { scrollbar-width: thin; }
+
+  .location-switcher__trigger, .location-switcher__current {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 42px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--theme-border, #dedce2);
+    border-radius: 9px;
+    text-align: left;
+    background: var(--theme-surface-muted, #f3f2f5);
+  }
+  .location-switcher__trigger[aria-expanded=true] { border-color: var(--theme-accent-border, #cbb8da); }
+  .location-switcher__current .location-switcher__label { min-width: 0; }
+  .location-switcher__popover {
+    top: calc(100% + 35px);
+    left: auto;
+    right: 0;
+    width: min(298px, calc(100vw - 24px));
+    max-width: none;
+    padding: 8px;
+  }
+  .location-switcher__list {
+    max-height: min(260px, 42dvh);
+    scrollbar-gutter: stable;
+    padding: 2px;
+    .location-choice { min-height: 42px; padding: 6px 8px; }
+  }
+}
+.location-switcher--short .location-switcher__popover { width: min(248px, calc(100vw - 24px)); }
+.location-switcher--short .location-switcher__list { margin: 0; scrollbar-gutter: auto; }

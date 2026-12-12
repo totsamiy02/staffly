@@ -172,3 +172,27 @@
     outline-offset: 3px;
   }
 }
+
+@media (max-width: 760px) {
+  .location-color-picker__popover {
+    position: static;
+    width: 100%;
+    margin-top: 8px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 7px 12px;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--theme-surface-muted, #f3f2f5);
+    box-shadow: none;
+  }
+  .location-color-picker__heading { grid-column: 1 / -1; }
+  .location-color-picker__wheel {
+    width: 96px;
+    height: 96px;
+    margin: 0;
+    &::before { width: 68px; height: 68px; background: var(--theme-surface-muted, #f3f2f5); }
+  }
+  .location-color-picker__marker { transform: rotate(var(--color-angle)) translateY(-41px); }
+  .location-color-picker__shade { margin: 0; }
+}

@@ -48,9 +48,9 @@ export function AttentionPanel(){
   <ReadError error={error} retry={refresh} state={readState}/>
   {!data?!error&&<p className="admin-overview-loading" role="status">Проверяем состояние…</p>:<div className="admin-overview-checks">{rows.map(row=><div key={row.key} className={`admin-overview-check ${row.warning?'is-warning':''} ${row.warning&&row.key==='critical'?'is-critical':''}`}>
    <AdminDisclosure label={<><span className="admin-overview-check-icon"><AdminIcon name={row.warning?'bell':'check'}/></span><span className="admin-overview-check-label"><strong>{row.title}</strong><small>{row.description}</small><AdminBadge tone={row.warning?'amber':'green'}>{row.status}</AdminBadge></span></>}>
-    {row.details}<AdminLink className="admin-text-link" to={row.href}>{row.action} <span aria-hidden="true">→</span></AdminLink>
+    {row.details}<AdminLink className="admin-text-link" to={row.href}>{row.action}</AdminLink>
    </AdminDisclosure>
   </div>)}</div>}
-  <div className="admin-panel-footer"><AdminLink to="/admin/management/alerts">Все оповещения</AdminLink><AdminLink to="/admin/operations/service">Все проверки <span aria-hidden="true">→</span></AdminLink></div>
+  <div className="admin-panel-footer"><AdminLink to="/admin/management/alerts">Все оповещения</AdminLink><AdminLink to="/admin/operations/service">Все проверки</AdminLink></div>
  </Panel>
 }

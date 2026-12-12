@@ -2,7 +2,7 @@ import PublishedMarkdown from '../../features/public-content/published-markdown.
 import { usePublishedContent,usePublishedGuideCatalog,usePublishedGuideCatalogState,mergeGuideArticles } from '../../features/public-content/content.tsx'
 import { GuideJourney, GuideModule } from './guide-journey.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import Header from '../../component/header/header.tsx'
 import { guideArticles, guideArticleBySlug, guideCategories, guideCollections, guideCollectionFor, audienceLabels, guideHref, readingMinutes, searchGuide, guidePlural } from './content/index.ts'
 import type { GuideArticle } from './content/index.ts'
@@ -107,7 +107,8 @@ export default function GuidePage() {
   const home = location.pathname === '/guide' || location.pathname === '/guide/'
   const main = useRef<HTMLElement>(null)
   const root = useRef<HTMLDivElement>(null)
-  const previousPath = useRef<string | null>(null)
+  const previousPage = useRef<string | null>(null)
+  const navigationType = useNavigationType()
   useLayoutEffect(() => {
     const header = root.current?.querySelector<HTMLElement>(':scope > header')
     if (!header) return
@@ -120,7 +121,10 @@ export default function GuidePage() {
   useEffect(() => {
     let anchor = location.hash.slice(1)
     try { anchor = decodeURIComponent(anchor) } catch { /* Keep malformed fragments harmless. */ }
-    const samePath = previousPath.current === location.pathname
+    const currentPage = location.pathname + location.search
+    const stayedOnPage = previousPage.current === currentPage
+    previousPage.current = currentPage
+    if (stayedOnPage && anchor && navigationType === 'PUSH' && document.getElementById(anchor)) return
     let frame = 0, anchoring = true
     let observer: MutationObserver | undefined, resize: ResizeObserver | undefined
     const stop = () => { anchoring = false; observer?.disconnect(); resize?.disconnect() }
@@ -128,9 +132,8 @@ export default function GuidePage() {
       if (!anchoring) return false
       const target = anchor ? document.getElementById(anchor) : null
       if (!target) return false
-      target.scrollIntoView({ behavior: samePath && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant', block: 'start' })
+      target.scrollIntoView({ behavior: 'instant', block: 'start' })
       if (target.matches('.guide-reader-article')) target.focus({ preventScroll: true })
-      previousPath.current = location.pathname
       return true
     }
     const schedule = () => { if (anchoring) { cancelAnimationFrame(frame); frame = requestAnimationFrame(jump) } }
@@ -149,14 +152,13 @@ export default function GuidePage() {
       if (!anchor && !new URLSearchParams(location.search).has('chapter')) {
         window.scrollTo({ top: 0, behavior: 'instant' }); main.current?.focus({ preventScroll: true })
       }
-      previousPath.current = location.pathname
     })
     const timeout = setTimeout(stop, 15000)
     return () => {
       cancelAnimationFrame(frame); stop(); clearTimeout(timeout)
       for (const event of ['pointerdown', 'wheel', 'touchstart', 'keydown']) document.removeEventListener(event, stop, true)
     }
-  }, [location.pathname, location.hash, location.search, location.key])
+  }, [location.pathname, location.hash, location.search, location.key, navigationType])
   return <div ref={root} className="guide-page"><a className="guide-skip" href="#guide-content">К содержимому</a>
     <Header />
 

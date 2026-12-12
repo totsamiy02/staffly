@@ -171,6 +171,8 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
     await button(edit, 'Удалённо').click()
     await expect(field(edit, 'Адрес точки *')).toHaveCount(0)
     await edit.getByRole('checkbox', exact('Использовать часовой пояс организации')).check()
+    await editColor.click()
+    await expect(editWheel).toBeVisible()
     await submit('PATCH', '/locations/' + point.id, button(edit, 'Сохранить'))
     await expect(edit).toBeHidden()
     await expect(row).toContainText('Без физического адреса')

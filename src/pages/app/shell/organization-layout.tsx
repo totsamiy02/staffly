@@ -25,6 +25,9 @@ import OrganizationInfoDialog from '../organizations/organization-info-dialog.ts
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 import { useDocuments } from '../../../app/documents/queries.ts'
 import '../app.scss'
+import DocumentActionsMenu from '../documents/document-actions-menu.tsx'
+import { useHasOpenDialogs } from '../../../component/ui/modal/dialog-focus.ts'
+import './workspace-mobile.scss'
 import RequestErrorMessage from '../../../component/ui/request-error-message.tsx'
 
 const DraftPage = lazy(() => import('../schedule/planning/draft-page.tsx'))
@@ -45,6 +48,9 @@ const modulePermissions:Record<string,Permission[]> = {employees:['members.view'
 const navigation = [
   ['', 'Главная'], ['employees', 'Сотрудники'], ['schedule', 'Расписание'], ['requests', 'Заявки'], ['events', 'События'], ['documents', 'Документы'], ['settings', 'Настройки'],
 ] as const
+
+const mobilePrimary = new Set(['', 'schedule', 'requests'])
+const isMobileWorkspace = () => window.innerWidth <= 760
 
 function CollapseIcon({ collapsed }: { collapsed: boolean }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d={collapsed ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} /></svg>
@@ -93,6 +99,13 @@ export default function OrganizationLayout() {
   }, [selectedId, user?.id, organizationId])
   const [compactPoints, setCompactPoints] = useState(() => window.matchMedia('(max-height:850px)').matches)
   useEffect(() => { const media = window.matchMedia('(max-height:850px)'), update = () => setCompactPoints(media.matches); media.addEventListener('change', update); return () => media.removeEventListener('change', update) }, [])
+  const [mobile, setMobile] = useState(isMobileWorkspace)
+  useEffect(() => {
+    const update = () => setMobile(isMobileWorkspace())
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  const dialogOpen = useHasOpenDialogs()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('staffly:sidebar-collapsed') === 'true' } catch { return false } })
   const [infoOrganizationId, setInfoOrganizationId] = useState<string | null>(null)
   useEffect(() => { setInfoOrganizationId(null) }, [organizationId])
@@ -102,6 +115,10 @@ export default function OrganizationLayout() {
   const organizationPath = `/app/organizations/${organization.id}`
   const currentSegment = location.pathname.slice(organizationPath.length).split('/').filter(Boolean)[0] ?? ''
   const points = locations.data?.locations ?? (organization.location ? [organization.location] : [])
+  const selectablePoints = points.map(point => ({
+    ...point,
+    address: point.kind === 'REMOTE' ? 'Удалённая точка' : [point.city, point.address].filter(Boolean).join(', '),
+  }))
   const locationAddress = organization.location?.kind==='REMOTE'?'Удалённая точка':[organization.location?.city, organization.location?.address].filter(Boolean).join(' · ')
   const allowed = location.pathname.startsWith(organizationPath+'/schedule/drafts') || !currentSegment || currentSegment==='settings' && (organization.owner || sectionParams.get('section') === 'subscription') || (modulePermissions[currentSegment]??[]).some(p=>canAccess(organization,p))
   const module = (content: ReactNode) => !allowed ? <section className="workspace-problem"><h1>Раздел недоступен</h1><p>Владелец может изменить вашу роль и доступ к этой точке.</p><Link className="app-secondary" to={organizationPath}>На главную</Link></section> : <ModuleErrorBoundary key={location.pathname + organization.locationId} organizationPath={organizationPath}><Suspense fallback={<section className="route-loading" role="status">Загрузка раздела…</section>}>{content}</Suspense></ModuleErrorBoundary>
@@ -111,7 +128,29 @@ export default function OrganizationLayout() {
       return !value
     })
   }
-  return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><TimeCorrectionProvider key={organization.id + organization.locationId} organization={organization}><MemberProfileProvider organization={organization}><div className="app-page"><AppTopbar key={organization.locationId} organization={organization} /><div className={`workspace-shell${sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
+  const visibleNavigation = navigation.filter(([path]) => !path || path === 'settings' && organization.owner || (modulePermissions[path] ?? []).some(p => canAccess(organization, p)))
+  const renderLinks = (items: typeof visibleNavigation) => items.map(([path, label]) => {
+    const target = moduleRoute(user?.id ?? '', organization.id, path, organization.locationId)
+    const content = <><NavigationIcon section={path} /><span>{label}</span>{path === 'documents' && <DocumentNavBadge organizationId={organization.id} />}</>
+    return mobile
+      ? <Link to={target} key={label} aria-current={currentSegment === path ? 'page' : undefined}>{content}</Link>
+      : <NavLink end to={target} key={label} title={sidebarCollapsed ? label : undefined}>{content}</NavLink>
+  })
+  const footerLinks = <>
+    <NavLink end className="workspace-sidebar__back" title={sidebarCollapsed ? 'Все организации' : undefined} to="/app">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h16" /></svg><span>Все организации</span>
+    </NavLink>
+    <Link className="workspace-sidebar__guide" to="/guide" title="Справочник" aria-label="Справочник"><GuideIcon name="book" /><span>Справочник</span></Link>
+  </>
+  const moreLinks = visibleNavigation.filter(([path]) => !mobilePrimary.has(path))
+  function selectLocation(pointId: string) {
+    const next = new URLSearchParams(location.search)
+    next.set('location', pointId)
+    for (const key of ['request', 'event', 'document', 'changeShift', 'dayOffShift', 'reportAbsence', 'proposeShift', 'staffing']) next.delete(key)
+    navigate({ pathname: location.pathname, search: `?${next}` })
+  }
+
+  return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><div className={mobile ? "app-page app-page--mobile-workspace" : "app-page"}><AppTopbar key={organization.locationId} organization={organization} /><div className={`workspace-shell${!mobile && sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
     <aside className="workspace-sidebar" aria-label="Навигация организации">
       <button className="workspace-sidebar__organization workspace-organization-card" type="button" onClick={() => setInfoOrganizationId(organization.id)} aria-label={`Об организации: ${organization.name}`} aria-describedby="workspace-organization-meta" aria-haspopup="dialog" aria-expanded={infoOrganizationId === organization.id}>
         <Avatar url={organization.logoUrl} name={organization.name} className="workspace-sidebar__organization-avatar" eager />
@@ -121,12 +160,26 @@ export default function OrganizationLayout() {
           <RoleBadge role={organization.organizationRole ?? organization.role} />
         </span>
       </button>
-      <LocationSwitcher compact={compactPoints} onOpen={() => { if (sidebarCollapsed) toggleSidebar() }} points={points} value={requestedLocationId ?? organization.locationId ?? ''} onChange={pointId => { const next = new URLSearchParams(sectionParams); next.set('location', pointId); for (const key of ['request', 'event', 'document', 'changeShift', 'dayOffShift', 'reportAbsence', 'proposeShift', 'staffing']) next.delete(key); navigate({ pathname: location.pathname, search: `?${next}` }) }} />
-      <button className="workspace-sidebar__collapse" type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}><CollapseIcon collapsed={sidebarCollapsed} /><span>{sidebarCollapsed ? '' : 'Свернуть меню'}</span></button>
-      <nav aria-label="Разделы организации">{navigation.filter(([path]) => !path || path === 'settings' && organization.owner || (modulePermissions[path] ?? []).some(p => canAccess(organization,p))).map(([path, label]) => <NavLink end title={sidebarCollapsed ? label : undefined} to={moduleRoute(user?.id ?? '', organization.id, path, organization.locationId)} key={label}><NavigationIcon section={path} /><span>{label}</span>{path === 'documents' && <DocumentNavBadge organizationId={organization.id} />}</NavLink>)}</nav>
-      <div className="workspace-sidebar__footer"><NavLink className="workspace-sidebar__back" title={sidebarCollapsed ? 'Все организации' : undefined} to="/app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h16" /></svg><span>Все организации</span></NavLink><Link className="workspace-sidebar__guide" to="/guide" title="Справочник" aria-label="Справочник"><GuideIcon name="book" /><span>Справочник</span></Link></div>
+      <LocationSwitcher variant={mobile ? 'workspace' : undefined}
+        compact={compactPoints} onOpen={() => { if (!mobile && sidebarCollapsed) toggleSidebar() }}
+        points={selectablePoints} value={requestedLocationId ?? organization.locationId ?? ''} onChange={selectLocation} />
+      {mobile ? <nav className="workspace-mobile-nav" hidden={dialogOpen} aria-label="Разделы организации">
+        {renderLinks(visibleNavigation.filter(([path]) => mobilePrimary.has(path)))}
+        <DocumentActionsMenu key={currentSegment} label="Ещё" closeOnMouseLeave={false}
+          className={`workspace-mobile-more${moreLinks.some(([path]) => currentSegment === path) ? ' is-current' : ''}`}
+          trigger={<><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></svg><span>Ещё</span></>}>
+          {renderLinks(moreLinks)}
+          {footerLinks}
+        </DocumentActionsMenu>
+      </nav> : <>
+        <button className="workspace-sidebar__collapse" type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}>
+          <CollapseIcon collapsed={sidebarCollapsed} /><span>{sidebarCollapsed ? '' : 'Свернуть меню'}</span>
+        </button>
+        <nav aria-label="Разделы организации">{renderLinks(visibleNavigation)}</nav>
+        <div className="workspace-sidebar__footer">{footerLinks}</div>
+      </>}
     </aside>
-    <main className="workspace-content" key={currentSegment ? organization.locationId : organization.id}>
+    <TimeCorrectionProvider key={organization.id + organization.locationId} organization={organization}><MemberProfileProvider organization={organization}><main className="workspace-content" key={currentSegment ? organization.locationId : organization.id}>
       {currentSegment && <div className="workspace-location-banner" {...locationAccent(organization.locationId ?? '', organization.location?.color)}>
         <span className="workspace-location-banner__organization" title={organization.name}>{organization.name}</span>
         <NavigationIcon section="location" />
@@ -151,6 +204,6 @@ export default function OrganizationLayout() {
         <Route path="documents" element={module(<DocumentsPage organization={organization} />)} />
         <Route path="*" element={<ModuleNotFound organizationPath={organizationPath} />} />
       </Routes>}
-    <AvailabilityWorkspace organization={organization} /><SelfExitWorkspace organization={organization} /></main>
-  </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</MemberProfileProvider></TimeCorrectionProvider></SubscriptionProvider></LocationColorsContext.Provider>
+    <AvailabilityWorkspace organization={organization} /><SelfExitWorkspace organization={organization} /></main></MemberProfileProvider></TimeCorrectionProvider>
+  </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</SubscriptionProvider></LocationColorsContext.Provider>
 }

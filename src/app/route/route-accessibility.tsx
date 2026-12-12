@@ -1,14 +1,41 @@
 import { useEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { anchorTarget, cancelPageAnchorScroll, scrollToPageAnchor } from './page-anchor.ts'
 
 export default function RouteAccessibility() {
-  const { pathname, hash } = useLocation(), previous = useRef<string | null>(null)
+  const { pathname, search, hash, key, state } = useLocation()
+  const navigate = useNavigate()
+  const navigationType = useNavigationType()
+  const previous = useRef<string | null>(null)
+  const clickedHash = useRef<string | null>(null)
+
   useEffect(() => {
-    if (!hash || pathname === '/guide' || pathname.startsWith('/guide/')) return
-    let id: string
-    try { id = decodeURIComponent(hash.slice(1)) } catch { return }
+    function followAnchor(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return
+      const link = event.target.closest<HTMLAnchorElement>('a[href]')
+      if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return
+      const current = window.location
+      if (link.origin !== current.origin || link.pathname !== current.pathname || link.search !== current.search) return
+      const target = anchorTarget(link.hash)
+      if (!target) return
+      event.preventDefault()
+      if (link.hash !== current.hash && !link.matches('.skip-content,.guide-skip')) {
+        clickedHash.current = link.hash
+        navigate({ pathname, search, hash: link.hash }, { state, preventScrollReset: true })
+      }
+      scrollToPageAnchor(target)
+    }
+    document.addEventListener('click', followAnchor, true)
+    return () => document.removeEventListener('click', followAnchor, true)
+  }, [navigate, pathname, search, state])
+
+  useEffect(() => () => cancelPageAnchorScroll(), [pathname, search])
+  useEffect(() => {
+    const handledClick = clickedHash.current === hash && navigationType === 'PUSH'
+    clickedHash.current = null
+    if (!hash || handledClick || pathname === '/guide' || pathname.startsWith('/guide/')) return
     let frame = 0, active = true
-    const jump = () => { if (active) document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'instant' }) }
+    const jump = () => { if (active) anchorTarget(hash)?.scrollIntoView({ block: 'start', behavior: 'instant' }) }
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(jump) }
     const observer = new MutationObserver(schedule)
     observer.observe(document.getElementById('root')!, { childList: true, subtree: true })
@@ -17,7 +44,7 @@ export default function RouteAccessibility() {
     schedule(); void document.fonts.ready.then(schedule)
     const timeout = setTimeout(stop, 15000)
     return () => { stop(); clearTimeout(timeout); for (const event of ['pointerdown', 'wheel', 'touchstart', 'keydown']) document.removeEventListener(event, stop, true) }
-  }, [pathname, hash])
+  }, [pathname, hash, key, navigationType])
   useEffect(() => {
     const moveFocus = previous.current !== null && previous.current !== pathname
     previous.current = pathname
@@ -35,5 +62,5 @@ export default function RouteAccessibility() {
     return () => observer.disconnect()
   }, [pathname])
   if (pathname === '/guide' || pathname.startsWith('/guide/')) return null
-  return <a className="skip-content" href="#main-content" onClick={event => { const main = document.querySelector<HTMLElement>('main:not(.route-loading):not(.app-loading)'); if (main) { event.preventDefault(); main.focus(); main.scrollIntoView({ block: 'start' }) } }}>К основному содержимому</a>
+  return <a className="skip-content" href="#main-content">К основному содержимому</a>
 }

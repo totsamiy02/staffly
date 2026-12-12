@@ -105,8 +105,48 @@ export async function publicScenarios({ page, origin, browser, preset, results, 
     check('footer-links-use-plain-text', await page.locator('.footer__column :is(a, button), .footer__bottom a').evaluateAll(links => links.length > 0 && links.every(link =>
       Number(getComputedStyle(link).fontWeight) === 400 && ['none', 'normal'].includes(getComputedStyle(link, '::after').content),
     )))
+    await inPageNavigation({ page, check })
     await publicNavigation({ page, origin, check, capture })
   } finally { page.off('request', record); await page.evaluate(() => localStorage.removeItem('staffly.interface-cookie-check')).catch(() => {}) }
+}
+
+async function inPageNavigation({ page, check }) {
+  const link = page.getByRole('link', { name: 'Посмотреть возможности', exact: true })
+  try {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await link.focus()
+    const sample = await link.evaluate(async link => {
+      const section = document.getElementById('benefits')
+      const start = scrollY
+      const end = start + section.getBoundingClientRect().top - (parseFloat(getComputedStyle(section).scrollMarginTop) || 0)
+      const positions = []
+      const startTime = performance.now()
+      link.click()
+      while (performance.now() - startTime < 1300) {
+        positions.push(await new Promise(resolve => requestAnimationFrame(() => resolve(scrollY))))
+        if (Math.abs(scrollY - end) < 3) break
+      }
+      return { positions, start, end, focused: document.activeElement === section, hash: location.hash }
+    })
+    check('home-anchor-animates-and-preserves-target', sample.hash === '#benefits' && sample.focused &&
+      sample.positions.filter(position => position > sample.start + 4 && position < sample.end - 4).length > 2 &&
+      Math.abs(sample.positions.at(-1) - sample.end) < 3)
+    await page.goBack()
+    await link.waitFor()
+    check('home-anchor-keeps-browser-history', await page.evaluate(() => location.hash === ''))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await link.focus()
+    check('home-anchor-respects-reduced-motion', await link.evaluate(link => {
+      const target = document.getElementById('benefits')
+      const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0
+      link.click()
+      return Math.abs(target.getBoundingClientRect().top - margin) < 3 && document.activeElement === target
+    }))
+    await page.goBack()
+    await page.waitForLoadState('networkidle')
+  } finally { await page.emulateMedia({ reducedMotion: 'reduce' }) }
 }
 
 async function publicNavigation({ page, origin, check, capture }) {
@@ -131,6 +171,7 @@ async function publicNavigation({ page, origin, check, capture }) {
   }
   try {
     await page.goto(origin + '/#benefits')
+    await page.waitForLoadState('networkidle')
     await page.reload()
     await page.getByRole('heading', { name: 'Публикация home · 1', exact: true }).waitFor()
     const homeHeader = await headerAppearance()

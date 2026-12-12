@@ -225,7 +225,7 @@ function AvailabilityDialog({ organization, memberId, own, members, listError, r
           {tab === 'exceptions' && <>
             <div className="exception-list-heading">
               <div><h3>Отдельные даты</h3><p>Заменяют правило недели на выбранную дату.</p></div>
-              {data.canManage && <button className="app-secondary" onClick={() => setException({ date: today, rule: { mode: 'OFF' } })}>+ Добавить дату</button>}
+              {data.canManage && <button className="app-secondary" onClick={() => setException({ date: today, rule: { mode: 'OFF' } })}>Добавить дату</button>}
             </div>
             <div className="exception-list">
               {!config.exceptions.length && <p className="availability-note">Исключений пока нет. Используются правила недели.</p>}

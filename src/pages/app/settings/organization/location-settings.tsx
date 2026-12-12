@@ -1,3 +1,4 @@
+import ModuleIcon from '../../../../component/ui/module-icon.tsx'
 import { MemberBulkAction } from '../../shared/member-bulk-dialog.tsx'
 import { AccessIcon } from '../access/access-elements.tsx'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
@@ -209,7 +210,7 @@ export default function LocationSettings({ organization }: { organization: Organ
                   </div>
                 )}
               </div>
-              <ProfileDisclosure title="Подробнее о точке">
+              <ProfileDisclosure title="Подробнее о точке" chevron>
                 <LocationProfileDetails point={point} />
               </ProfileDisclosure>
             </article>
@@ -217,20 +218,22 @@ export default function LocationSettings({ organization }: { organization: Organ
         </div>
       )}
       {canAccess(organization, 'locations.create') && (
-        <button className="app-primary" onClick={createPoint}>Добавить точку</button>
+        <button className="app-primary app-action-icon" onClick={createPoint}><ModuleIcon section="location" />Добавить точку</button>
       )}
     </article>
     {pointDialog && (
       <AnimatedOverlay beforeClose={safety.confirmClose} variant="modal" dismissible={!busy}
         onClose={() => setPointDialog(null)}>
         {close => (
-          <DocumentDialog className="location-dialog" eyebrow="Точки организации"
+          <DocumentDialog className="location-dialog location-dialog--form" eyebrow="Точки организации"
             title={pointDialog.id ? 'Данные точки' : 'Новая точка'} busy={busy} onClose={close}>
             <form onSubmit={savePoint}>
-              <LocationFields organizationTimezone={organization.organizationTimezone ?? organization.timezone}
-                pointId={pointDialog.id ?? undefined}
-                value={pointDialog.value} disabled={busy}
-                onChange={value => setPointDialog({ ...pointDialog, value })} />
+              <div className="location-dialog__fields">
+                <LocationFields organizationTimezone={organization.organizationTimezone ?? organization.timezone}
+                  pointId={pointDialog.id ?? undefined}
+                  value={pointDialog.value} disabled={busy}
+                  onChange={value => setPointDialog({ ...pointDialog, value })} />
+              </div>
               {error && <p className="form-inline-error" role="alert"><RequestErrorMessage error={error} /></p>}
               <footer>
                 <button type="button" className="app-secondary" disabled={busy} onClick={close}>Отмена</button>

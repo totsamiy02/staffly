@@ -77,12 +77,23 @@ export async function profileMenuScenarios({page,origin,fixture,browser,preset,r
         await expect(role).toBeVisible()
       }
 
+      if (viewport.width <= 760) {
+        const mobileNav = sidebar.getByRole('navigation', { name: 'Разделы организации' })
+        await expect(mobileNav.getByRole('link', { name: 'Расписание', exact: true })).toBeVisible()
+        await expect(mobileNav.getByRole('link', { name: 'События', exact: true })).toBeHidden()
+        await mobileNav.getByLabel('Ещё', { exact: true }).click()
+      }
       await sidebar.getByRole('link', { name: 'События', exact: true }).click()
-      const currentPoint = page.locator('.workspace-location-banner strong')
-      await expect(currentPoint).toBeVisible()
       const switcher = sidebar.locator('.location-switcher')
+      const currentPoint = viewport.width <= 760
+        ? switcher.locator('.location-switcher__label strong')
+        : page.locator('.workspace-location-banner strong')
+      await expect(currentPoint).toBeVisible()
       const switcherTrigger = switcher.locator('.location-switcher__trigger')
-      if (await switcherTrigger.isVisible()) await switcherTrigger.click()
+      if (await switcherTrigger.isVisible()) {
+        await switcherTrigger.click()
+        if (viewport.width <= 760) await expect(switcher.getByRole('searchbox')).toHaveCount(0)
+      }
       const secondPoint = fixture.org.locations.find(point => point.name === 'Вторая точка')
       await switcher.getByRole('button', { name: /Вторая точка/ }).click()
       await expect(page).toHaveURL(url => url.searchParams.get('location') === secondPoint.id)

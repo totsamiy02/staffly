@@ -17,7 +17,7 @@ async function freePort() { const server = netServer(); await new Promise(resolv
 async function pageGeometry(page) {
   return page.evaluate(() => {
     const visible = element => { const r = element.getBoundingClientRect(), s = getComputedStyle(element); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && Number(s.opacity) !== 0 && !element.closest('[aria-hidden=true],[inert]') }
-    const describe = element => ({ tag: element.tagName.toLowerCase(), classes: element.className?.toString().slice(0, 150), text: (element.getAttribute('aria-label') || element.textContent || '').trim().slice(0, 80), rect: JSON.parse(JSON.stringify(element.getBoundingClientRect())) })
+    const describe = element => ({ tag: element.tagName.toLowerCase(), classes: element.getAttribute('class')?.slice(0, 150), text: (element.getAttribute('aria-label') || element.textContent || '').trim().slice(0, 80), rect: JSON.parse(JSON.stringify(element.getBoundingClientRect())) })
     const width = document.documentElement.clientWidth
     const overflow = [...document.querySelectorAll('body *')].filter(element => {
       if (!visible(element)) return false
@@ -27,9 +27,16 @@ async function pageGeometry(page) {
       return true
     }).slice(0, 12).map(describe)
     const fields = [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select,button[role=combobox]')].filter(visible).map(element => ({ ...describe(element), fontSize: getComputedStyle(element).fontSize, minHeight: getComputedStyle(element).minHeight })).filter(field => field.rect.height < 24 || field.rect.width < 40)
+    const oversizedControlIcons = [...document.querySelectorAll(':is(button, summary, [role=button]) svg[aria-hidden=true]')]
+      .filter(icon => {
+        const { width, height } = icon.getBoundingClientRect()
+        return (width > 64 || height > 64) && getComputedStyle(icon).visibility === 'visible'
+          && visible(icon.closest('button, summary, [role=button]'))
+      })
+      .map(icon => ({ ...describe(icon), control: describe(icon.closest('button, summary, [role=button]')).text }))
     const theme = document.querySelector('.auth-theme-control')?.getBoundingClientRect(), form = document.querySelector('.auth__panel')?.getBoundingClientRect()
     const themeOverlapsForm = !!(theme && form && theme.right > form.left && theme.left < form.right && theme.bottom > form.top && theme.top < form.bottom)
-    return { viewport: { width: innerWidth, height: innerHeight }, scrollWidth: document.documentElement.scrollWidth, overflow, smallFields: fields, themeOverlapsForm, mainCount: document.querySelectorAll('main').length, h1Count: document.querySelectorAll('h1').length }
+    return { viewport: { width: innerWidth, height: innerHeight }, scrollWidth: document.documentElement.scrollWidth, overflow, smallFields: fields, oversizedControlIcons, themeOverlapsForm, mainCount: document.querySelectorAll('main').length, h1Count: document.querySelectorAll('h1').length }
   })
 }
 
@@ -108,12 +115,32 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                 await page.goto(origin + route, { waitUntil: 'domcontentloaded' }); await settle(page)
                 assert.equal(await page.locator('html').getAttribute('data-theme'), theme, 'The requested theme did not initialize')
                 entry.geometry = await pageGeometry(page)
+                const sectionLabel = routeName.startsWith('requests-') ? 'Разделы заявок'
+                  : routeName.startsWith('settings-') ? 'Разделы настроек'
+                  : routeName === 'schedule' ? 'Разделы расписания' : null
+                if (sectionLabel) {
+                  const tabs = page.getByRole('navigation', { name: sectionLabel, exact: true })
+                  const separated = await tabs.evaluate(nav => {
+                    const buttons = [...nav.querySelectorAll(':scope > button, :scope > a')]
+                    const boxes = buttons.map(button => button.getBoundingClientRect())
+                    return buttons.length > 1 && buttons.every((button, index) => {
+                      const box = boxes[index]
+                      return box.width > 0 && box.height > 0 && button.scrollWidth <= button.clientWidth + 1
+                        && box.left >= 0 && box.right <= document.documentElement.clientWidth + 1
+                        && boxes.slice(index + 1).every(other => box.right < other.left || other.right < box.left
+                          || box.bottom < other.top || other.bottom < box.top)
+                    })
+                  })
+                  results.checks.push({ browser: name, preset, name: routeName + '-tabs-separated', passed: separated })
+                }
                 if (routeName === 'employees' && width <= 760) {
-                  const banner = page.locator('.workspace-location-banner')
-                  const pointTextFits = await banner.evaluate(element => {
-                    const label = Array.from(element.querySelectorAll('span')).find(span => span.textContent === 'Рабочая точка:')
-                    const text = [label, element.querySelector('strong'), element.lastElementChild]
-                    return text.every(item => item && item.clientWidth > 0 && item.scrollWidth <= item.clientWidth + 1)
+                  const point = page.locator('.workspace-sidebar .location-switcher--workspace [title]')
+                  const pointTextFits = await point.evaluate(element => {
+                    const name = element.querySelector('strong')
+                    const box = element.getBoundingClientRect()
+                    return name && name.textContent === element.title && name.clientWidth > 0
+                      && box.left >= 0 && box.right <= document.documentElement.clientWidth
+                      && (name.scrollWidth <= name.clientWidth + 1 || getComputedStyle(name).textOverflow === 'ellipsis')
                   })
                   results.checks.push({ browser: name, preset, name: 'workspace-location-text-fits', passed: pointTextFits })
                 }
@@ -134,6 +161,16 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
               if (options.quiet !== 'true') console.log(JSON.stringify({ browser: name, preset, route: routeName, violations: entry.violations.map(v => v.id), overflow: entry.geometry?.scrollWidth > width + 2, error: entry.error?.slice(0, 200) }))
               await save()
             }
+            if (routes.some(([route]) => route === 'documents') && routes.some(([route]) => route === 'settings-locations')) {
+              const nameOfCheck = 'workspace-documents-settings-navigation'
+              try {
+                await verifyWorkspaceNavigation(ownerPage, origin, fixture.org.id)
+                results.checks.push({ browser: name, preset, name: nameOfCheck, passed: true })
+              } catch (error) {
+                results.errors.push({ browser: name, preset, scenario: nameOfCheck, error: error.message })
+                await ownerPage.screenshot({ path: path.join(output, name + '-' + preset + '-workspace-navigation-failure.png') })
+              }
+            }
             const captureState = async (caseName, page, error) => {
               await page.waitForFunction(() => !document.querySelector('[aria-modal=true] .app-spinner'))
               await page.waitForTimeout(220)
@@ -148,7 +185,7 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
         }
       } finally { await browser.close() }
     }
-    results.passed = results.errors.length === 0 && results.checks.every(check => check.passed) && results.visual.every(check => check.passed) && results.pages.every(p => !p.error && !p.violations.length && p.geometry.scrollWidth <= p.geometry.viewport.width + 2 && !p.geometry.smallFields.length && !p.geometry.themeOverlapsForm && !p.focus?.positiveTabIndexes)
+    results.passed = results.errors.length === 0 && results.checks.every(check => check.passed) && results.visual.every(check => check.passed) && results.pages.every(p => !p.error && !p.violations.length && p.geometry.scrollWidth <= p.geometry.viewport.width + 2 && !p.geometry.smallFields.length && !p.geometry.oversizedControlIcons.length && !p.geometry.themeOverlapsForm && !p.focus?.positiveTabIndexes)
     console.log(JSON.stringify({ interface: results.passed ? 'PASS' : 'FAIL', states: results.pages.length, keyboardChecks: results.checks.length, visualComparisons: results.visual.length, errors: results.errors.length }))
     await save()
     if (options.hold === 'true') { const finish = path.join(output, 'finish-native-check'); console.log(`Keeping isolated server ${origin}; create ${finish} to finish.`); await new Promise(resolve => { const poll = setInterval(async () => { try { await readFile(finish); clearInterval(poll); resolve() } catch {} }, 300) }) }
@@ -162,6 +199,24 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
       const child = spawn('/bin/chmod', ['-R', '-P', '-N', firefoxHome], { stdio: 'ignore' })
       await new Promise(resolve => child.once('exit', resolve))
     }
+  }
+}
+
+async function verifyWorkspaceNavigation(page, origin, organizationId) {
+  const root = `/app/organizations/${organizationId}`
+  await page.goto(origin + root + '/settings?section=locations', { waitUntil: 'domcontentloaded' })
+  const settings = page.getByRole('heading', { name: 'Точки организации', exact: true })
+  const sidebar = page.getByRole('navigation', { name: 'Разделы организации' })
+  await settings.waitFor({ timeout: 10000 })
+  for (const [label, path, heading] of [
+    [/^Документы(?:\s|$)/, 'documents', page.getByRole('heading', { name: 'Документы', exact: true })],
+    ['Настройки', 'settings', settings],
+  ]) {
+    const more = sidebar.locator('summary[aria-label="Ещё"]')
+    if (await more.isVisible()) await more.click()
+    await sidebar.getByRole('link', { name: label }).click({ timeout: 10000 })
+    await page.waitForURL(url => url.pathname === `${root}/${path}`, { timeout: 10000 })
+    await heading.waitFor({ timeout: 10000 })
   }
 }
 

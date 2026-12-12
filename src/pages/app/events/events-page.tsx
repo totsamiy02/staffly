@@ -1,3 +1,4 @@
+import ModuleIcon from '../../../component/ui/module-icon.tsx'
 import { useModuleFilters } from '../../../app/workspace/module-filters.ts'
 import PageHeading from '../../../component/ui/page-heading/page-heading.tsx'
 import AsyncPanel from '../../../component/ui/async-panel.tsx'
@@ -35,7 +36,7 @@ export default function EventsPage({ organization }: { organization: Organizatio
   const groups = new Map<string, StaffEvent[]>()
   for (const event of events.data?.events ?? []) { const key = eventDate(event).slice(0, 7); groups.set(key, [...groups.get(key) ?? [], event]) }
   return <section className="events-page">
-    <PageHeading title="События" description="Ближайшие встречи, обучение и проверки." actions={manager && <button className="app-primary" onClick={() => setForm('new')}><span aria-hidden="true">＋</span> Создать событие</button>} />
+    <PageHeading title="События" description="Ближайшие встречи, обучение и проверки." actions={manager && <button className="app-primary app-action-icon" onClick={() => setForm('new')}><ModuleIcon section="events" />Создать событие</button>} />
 
     <SegmentedNav label="Период событий"><button aria-pressed={tab === 'upcoming'} className={tab === 'upcoming' ? 'active' : ''} onClick={() => { setTab('upcoming'); setPage(1); setDay('') }}>Предстоящие</button><button aria-pressed={tab === 'past'} className={tab === 'past' ? 'active' : ''} onClick={() => { setTab('past'); setPage(1); setDay('') }}>Прошедшие</button></SegmentedNav>
     <div className="events-layout"><div className="events-main">

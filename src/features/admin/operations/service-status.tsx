@@ -46,7 +46,7 @@ export default function ServiceStatusPage() {
       <div className="admin-stats"><Stat decorate label="API на связи" value={data.totals.apis} icon="server"/><Stat decorate label="Фоновые процессы" value={data.totals.workers} note="включая обработчики внутри API" icon="layers"/><Stat decorate label="Ответ базы данных" value={count(data.databaseMs)} suffix="мс" icon="database"/><Stat decorate label="Память процессов" value={bytes(rss)} icon="disk"/></div>
     </>}
     <div className="admin-console-split">
-      <Panel title="Сервисы и подключения" subtitle="Фактические результаты и конфигурация компонентов" action={!details && <Link className="admin-text-link" to="/admin/operations/service?view=checks">Детальные проверки →</Link>}><ServiceConnections data={data}/></Panel>
+      <Panel title="Сервисы и подключения" subtitle="Фактические результаты и конфигурация компонентов" action={!details && <Link className="admin-text-link" to="/admin/operations/service?view=checks">Детальные проверки</Link>}><ServiceConnections data={data}/></Panel>
       <Panel title="Сбои API за 24 часа" subtitle={`Ответы 5xx по репликам · до ${date(data.historyRange.to, true)} МСК`} action={
         <AdminBadge tone={apiErrors === null ? 'gray' : data.historyIncomplete || apiErrors > 0 ? 'amber' : 'green'}>
           {apiErrors === null ? 'Нет замеров' : `${data.historyIncomplete ? 'Учтено ' : ''}${count(apiErrors)} ${word(apiErrors, 'сбой', 'сбоя', 'сбоев')}`}

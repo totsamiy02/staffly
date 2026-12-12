@@ -108,12 +108,13 @@ export async function runUiSmoke({ prisma, owner, org, origin, port, root, tempo
     checks.push('organization role stays in the organization card and dashboard locations are paginated')
     await evaluate("document.querySelector('.workspace-sidebar .location-switcher__trigger').click()")
     await shot('location-switcher','.workspace-sidebar','location-switcher')
+    assert.equal(await evaluate("document.querySelector('.workspace-sidebar .location-switcher__trigger').getAttribute('aria-expanded')"), 'true', 'The open location picker survives viewport changes during capture')
     await evaluate("document.querySelector('.workspace-sidebar .location-switcher__trigger').click()")
     const timeOrigin=await evaluate('performance.timeOrigin')
     controls.delayOrganizations(220)
     for(let i=0;i<12;i++){
       await evaluate("document.querySelector('.workspace-sidebar .location-switcher__trigger').click()")
-      await wait("!!document.querySelector('.workspace-sidebar .location-switcher__list')",'Location choices')
+      await wait("!!document.querySelector('.workspace-sidebar .location-switcher__list')",`Location choices on switch ${i+1} of 12`)
       await evaluate(`document.querySelectorAll('.workspace-sidebar .location-switcher__list .location-choice')[${i%8}].click()`)
       await delay(35)
     }

@@ -8,15 +8,14 @@ import type { OrganizationSummary } from '../../../../app/organizations/types.ts
 import '../schedule.scss'
 import '../schedule-redesign.scss'
 
-export default function ScheduleTabs({ organization }: { organization: OrganizationSummary }) {
-  const drafts = useDrafts(organization.id), settings = useTeamSettings(organization.id), subscription = useSubscription(), navigate = useNavigate()
+export default function ScheduleTabs({ organization, showTools = true }: { organization: OrganizationSummary; showTools?: boolean }) {
+  const subscription = useSubscription()
   const base = `/app/organizations/${organization.id}/schedule`
   const [params] = useSearchParams()
   const timesheetParams = new URLSearchParams()
   if (params.get('month')) timesheetParams.set('month', params.get('month')!)
   if (organization.locationId) timesheetParams.set('location', organization.locationId)
   const timesheetHref = `${base}/timesheet${timesheetParams.size ? `?${timesheetParams}` : ''}`
-  const planning = subscription.available('planning')
   const canViewTimesheet = canAccess(organization, 'timesheets.view')
   const canPreviewReport = canAccess(organization, 'reports.preview')
   const timesheetAvailable = canViewTimesheet && subscription.available('timesheets')
@@ -30,8 +29,16 @@ export default function ScheduleTabs({ organization }: { organization: Organizat
     {(canViewTimesheet || canPreviewReport) && (timesheetAvailable
       ? <NavLink to={timesheetHref}>Табель</NavLink>
       : <button type="button" disabled={subscription.pending} onClick={() => subscription.request({ feature: canPreviewReport ? 'reports' : 'timesheets' })}>Табель<LockBadge plan={canPreviewReport ? 'TEAM' : 'BUSINESS'} /></button>)}
-  </SegmentedNav><div className="schedule-navigation__tools" aria-label="Инструменты расписания">
+  </SegmentedNav>{showTools && <ScheduleTools organization={organization} />}</div>
+}
+
+export function ScheduleTools({ organization }: { organization: OrganizationSummary }) {
+  const drafts = useDrafts(organization.id), settings = useTeamSettings(organization.id), subscription = useSubscription(), navigate = useNavigate()
+  const base = `/app/organizations/${organization.id}/schedule`
+  const planning = subscription.available('planning')
+  if (!((settings.data?.discussionEnabled || drafts.data?.drafts.length) || canAccess(organization, 'drafts.view') || canAccess(organization, 'coverage.view'))) return null
+  return <div className="schedule-navigation__tools" aria-label="Инструменты расписания">
     {((settings.data?.discussionEnabled || !!drafts.data?.drafts.length) || canAccess(organization,'drafts.view')) && <button type="button" disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/drafts?location=${organization.locationId}`) : subscription.request({ feature: 'planning' })}>Согласование графика{!planning && <LockBadge plan="BUSINESS" />}</button>}
     {canAccess(organization,'coverage.view') && <button type="button" disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/demand?location=${organization.locationId}`) : subscription.request({ feature: 'planning' })}>Потребность{!planning && <LockBadge plan="BUSINESS" />}</button>}
-  </div></div>
+  </div>
 }

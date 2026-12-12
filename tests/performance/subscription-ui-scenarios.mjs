@@ -57,7 +57,8 @@ export async function runUiSmoke({ prisma, owner, org, origin, port, output, con
           assert.equal(await evaluate("[...document.querySelectorAll('.hero__actions button')].map(e=>e.textContent).join('|')"), 'Мои организации|Создать организацию')
           assert.equal(await evaluate("document.querySelectorAll('.header__navigation,.header__workspace-link,.hero__tariff-link,.footer__database-check').length"), 0)
           assert(await evaluate("![...document.querySelectorAll('.site-header a,.site-header button')].some(e=>e.textContent.trim()==='Мои организации')"), 'No duplicate organization link in header')
-          assert(await evaluate("!!document.querySelector('.footer a[href=\"/#pricing\"]')"))
+          assert(await evaluate("!!document.querySelector('#pricing .subscription-plans')"))
+          assert(await evaluate("!!document.querySelector('.footer a[href=\"/offer\"]')"))
         }
         if (name === 'organizations') assert(await evaluate("[...document.querySelectorAll('.organization-card')].every(e=>{const r=e.getBoundingClientRect(),a=e.querySelector('.organization-card__avatar').getBoundingClientRect();return r.width<=360&&Math.abs(r.x+r.width/2-a.x-a.width/2)<1&&e.scrollWidth<=e.clientWidth+1})"), 'Centered organization cards must fit their cells')
         if (name === 'organizations') await checkOrganizationRows()
@@ -105,8 +106,12 @@ export async function runUiSmoke({ prisma, owner, org, origin, port, output, con
     await cdp.call('Network.clearBrowserCookies')
     await cdp.call('Network.setCookie', { name: 'staffly_refresh', value: restoredSession, url: origin + '/api/auth', path: '/api/auth', httpOnly: true, sameSite: 'Lax' })
     checks.push('one/two/four organization cards keep centered photos and compact widths without stretching')
+    await navigate('/offer', 'main.legal-document')
+    await click('Посмотреть тарифы')
+    await wait("location.hash==='#pricing' && !!document.querySelector('#pricing .subscription-plans')", 'Offer links to the public plan section')
     await navigate(`/app/organizations/${free.id}/schedule`, '.schedule-navigation')
-    await evaluate("[...document.querySelectorAll('.schedule-navigation__tools button')].find(e=>e.textContent.includes('Выгрузка Excel')).click()")
+    await wait("!!document.querySelector('.schedule-module-tabs button:not(:disabled) .plan-lock')", 'Restricted timesheet tab is ready')
+    await evaluate("[...document.querySelectorAll('.schedule-module-tabs button')].find(e=>e.textContent.startsWith('Табель')&&e.querySelector('.plan-lock')).click()")
     await wait("!!document.querySelector('.subscription-gate')", 'Feature upgrade dialog')
     await delay(300)
     const overlayGeometry = await evaluate("(()=>{const e=document.querySelector('.subscription-gate').closest('.schedule-modal'),r=e.getBoundingClientRect(),s=getComputedStyle(e);return {x:r.x,y:r.y,width:r.width,height:r.height,viewport:[innerWidth,innerHeight,document.documentElement.clientWidth],position:s.position,transform:s.transform,parent:e.parentElement.tagName}})()")
@@ -162,14 +167,14 @@ export async function runUiSmoke({ prisma, owner, org, origin, port, output, con
     await shot('organization-fields-edit')
     await click('Отмена')
     checks.push('request attachment system folder on mobile/desktop and stable organization edit fields')
-    // Existing fixture has eight points; exercise ten, then the two-point chips.
+    // Existing fixture has eight points; exercise ten, then two active points.
     for (let i = 9; i <= 10; i++) await prisma.organizationLocation.create({ data: { organizationId: org.id, name: `Точка ${i} — длинное название`, city: 'Москва', address: `Примерная, ${i}`, timezone: 'Europe/Moscow' } })
     for (const width of [390, 1440]) {
       await cdp.call('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 600 })
       await navigate(`/app/organizations/${org.id}`, '.dashboard-scope-picker .location-switcher__trigger')
-      assert(await evaluate("document.querySelector('.dashboard-scope-picker').textContent.includes('10 точек')"))
       await evaluate("document.querySelector('.dashboard-scope-picker .location-switcher__trigger').click()")
       await wait("document.querySelectorAll('.dashboard-scope-picker .location-switcher__list button').length===11", 'Ten locations + all')
+      assert(await evaluate("document.querySelector('.dashboard-scope-picker .location-switcher__heading').textContent.includes('10 точек')"))
       assert(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
       await shot(`ten-locations-${width}`)
     }
@@ -243,15 +248,16 @@ export async function runUiSmoke({ prisma, owner, org, origin, port, output, con
     await prisma.organizationLocation.updateMany({ where: { id: { in: all.slice(2).map(point => point.id) } }, data: { archivedAt: new Date() } })
     for (const width of [320, 390, 1440]) {
       await cdp.call('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 600 })
-      await navigate(`/app/organizations/${org.id}`, '.dashboard-scope-picker .location-switcher--inline')
-      assert.equal(await evaluate("document.querySelectorAll('.dashboard-scope-picker .location-choice').length"), 3)
+      await navigate(`/app/organizations/${org.id}`, '.dashboard-scope-picker .location-switcher__trigger')
+      await evaluate("document.querySelector('.dashboard-scope-picker .location-switcher__trigger').click()")
+      await wait("document.querySelectorAll('.dashboard-scope-picker .location-switcher__list .location-choice').length===3", 'Two active locations and the organization')
       assert(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
       await shot(`two-locations-${width}`)
     }
-    checks.push('two-point chips and ten-point searchable menus fit desktop/mobile without a top banner')
+    checks.push('two- and ten-point dashboard menus fit desktop/mobile without a top banner')
     await cdp.call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
-    await navigate('/', '.hero__preview')
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('.hero__preview-people')).animationName"), 'none')
+    await navigate('/', '.hero__week')
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.hero__week')).animationName"), 'none')
     checks.push('reduced motion disables decorative animations')
     assert.equal(errors.length, 0, errors.join('\n'))
     return { passed: true, checks, screenshots, consoleErrors: errors }

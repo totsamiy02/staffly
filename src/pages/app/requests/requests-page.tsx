@@ -1,3 +1,4 @@
+import ModuleIcon from '../../../component/ui/module-icon.tsx'
 import { useModuleFilters } from '../../../app/workspace/module-filters.ts'
 import AsyncPanel from '../../../component/ui/async-panel.tsx'
 import { useAccessRoles } from '../../../app/access/queries.ts'
@@ -119,14 +120,14 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
   return <RequestsWorkspace
     organization={organization}
     section={scope}
-    actions={(scope === 'mine' && canAccess(organization, 'requests.create') && (organization.assignedToLocation !== false || organization.owner) || scope === 'staffing' && canAccess(organization, 'staffing.create')) && <button className="app-primary" onClick={() => {
+    actions={(scope === 'mine' && canAccess(organization, 'requests.create') && (organization.assignedToLocation !== false || organization.owner) || scope === 'staffing' && canAccess(organization, 'staffing.create')) && <button className="app-primary app-action-icon" onClick={() => {
       if (scope === 'staffing') setParams(current => {
         const next = new URLSearchParams(current)
         next.set('staffing', '1')
         return next
       })
       setCreating(true)
-    }}><span aria-hidden="true">＋</span> Создать заявку</button>}>
+    }}><ModuleIcon section="requests" />Создать заявку</button>}>
     <div className="request-list-toolbar">
       <span>
         {list.data ? requestCountLabel(list.data.pagination.total) : 'Заявки'}

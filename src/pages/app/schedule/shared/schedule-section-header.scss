@@ -21,3 +21,38 @@
 }
 
 @media (max-width:620px) {.schedule-section-header {gap:12px;margin-bottom:16px;}}
+
+.schedule-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  > .schedule-module-tabs { margin: 0; }
+}
+.schedule-navigation__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 8px 11px;
+    width: auto;
+    border: 1px solid var(--theme-border, #e1dce7);
+    border-radius: 8px;
+    background: var(--theme-surface, #fff);
+    color: var(--theme-text, #56515c);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+
+    &:hover { background: var(--theme-accent-bg, #f4eff8); border-color: var(--theme-accent-border, #cdbbdd); }
+    &:focus-visible { outline: 2px solid var(--theme-focus, #a18ab6); outline-offset: 2px; }
+  }
+}

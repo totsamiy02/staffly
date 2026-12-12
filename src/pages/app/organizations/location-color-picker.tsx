@@ -55,18 +55,31 @@ export default function LocationColorPicker({ children, value, pointId, disabled
   const currentColor = value ? isCustomLocationColor(value) ? value : presetNames[value] : 'Авто'
   const accent = value || pointId ? locationAccent(pointId ?? '', value) : undefined
 
+  const pointerInteraction = useRef(false)
   useEffect(() => {
     if (!open) return
-    function outside(event: PointerEvent) {
+    // The mobile palette takes up space in the form. Keep it in place until the
+    // click lands so a button below it cannot shift between pointerdown and click.
+    const startPointer = () => { pointerInteraction.current = true }
+    const resetPointer = () => { pointerInteraction.current = false }
+    function outside(event: MouseEvent) {
+      resetPointer()
       if (!host.current?.contains(event.target as Node)) setSelection(null)
     }
     function otherOpened(event: Event) {
       if ((event as CustomEvent<string>).detail !== panelId) setSelection(null)
     }
-    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('pointerdown', startPointer, true)
+    document.addEventListener('pointercancel', resetPointer, true)
+    document.addEventListener('keydown', resetPointer, true)
+    document.addEventListener('click', outside, true)
     document.addEventListener('staffly:popover-open', otherOpened)
     return () => {
-      document.removeEventListener('pointerdown', outside, true)
+      resetPointer()
+      document.removeEventListener('pointerdown', startPointer, true)
+      document.removeEventListener('pointercancel', resetPointer, true)
+      document.removeEventListener('keydown', resetPointer, true)
+      document.removeEventListener('click', outside, true)
       document.removeEventListener('staffly:popover-open', otherOpened)
     }
   }, [open, panelId])
@@ -116,7 +129,7 @@ export default function LocationColorPicker({ children, value, pointId, disabled
   }
 
   return <div className="location-color-picker" ref={host} onBlur={event => {
-    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setSelection(null)
+    if (!pointerInteraction.current && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setSelection(null)
   }} onKeyDown={event => {
     if (event.key === 'Escape' && open) {
       event.preventDefault()

@@ -1,3 +1,4 @@
+import ModuleIcon from '../../../component/ui/module-icon.tsx'
 import { useSearchParams } from 'react-router-dom'
 import SegmentedNav from '../../../component/ui/segmented-nav/segmented-nav.tsx'
 import MemberArchive from './member-archive.tsx'
@@ -95,7 +96,7 @@ function ActiveMembers({ organization,navigation }: { organization: Organization
   ])
   const assignment = useMutation({ mutationFn: () => apiRequest(`/organizations/${organization.id}/locations/${assignmentPointId}/members`, { method: 'POST', body: { memberId: assignMember!.id } }), onSuccess: async () => { setAssignMember(null); setSavedMessage('Сотрудник назначен в точку'); await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ['locations', organization.id] })]) } })
   const pagination = members.data?.pagination
-  return <section className="members-page">{accessMemberId && <MemberAccessDialog org={organization.id} memberId={accessMemberId} onClose={() => setAccessMemberId(null)} />}<PageHeading title="Сотрудники" description="Управление командой, ролями и доступами." actions={canAccess(organization, 'members.invite') && <button className="app-primary" onClick={() => { const limit = subscription.subscription?.limits.members; if (limit && subscription.usage && subscription.usage.members >= limit) subscription.request({ kind: 'members', requiredPlan: subscription.subscription?.effectivePlan === 'FREE' ? 'TEAM' : subscription.subscription?.effectivePlan === 'TEAM' ? 'BUSINESS' : null, message: `Все ${limit} мест заняты. Бывшие сотрудники не занимают места.` }); else setInviting(true) }}><span aria-hidden="true">+</span> Пригласить сотрудника</button>} />
+  return <section className="members-page">{accessMemberId && <MemberAccessDialog org={organization.id} memberId={accessMemberId} onClose={() => setAccessMemberId(null)} />}<PageHeading title="Сотрудники" description="Управление командой, ролями и доступами." actions={canAccess(organization, 'members.invite') && <button className="app-primary app-action-icon" onClick={() => { const limit = subscription.subscription?.limits.members; if (limit && subscription.usage && subscription.usage.members >= limit) subscription.request({ kind: 'members', requiredPlan: subscription.subscription?.effectivePlan === 'FREE' ? 'TEAM' : subscription.subscription?.effectivePlan === 'TEAM' ? 'BUSINESS' : null, message: `Все ${limit} мест заняты. Бывшие сотрудники не занимают места.` }); else setInviting(true) }}><ModuleIcon section="invitation" />Пригласить сотрудника</button>} />
     {navigation}
     {savedMessage && <p className="app-alert" role="status">{savedMessage}</p>}
 

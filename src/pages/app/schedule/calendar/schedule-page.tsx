@@ -35,6 +35,7 @@ import { addDays, calendarRange, displayDate, formatDuration, formatMonth, month
 import { useSchedule, useShiftDetails } from '../../../../app/schedule/queries.ts'
 import type { WorkShift } from '../../../../app/schedule/types.ts'
 import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx'
+import { ScheduleTools } from '../shared/schedule-tabs.tsx'
 import ScheduleSectionHeader from '../shared/schedule-section-header.tsx'
 import ShiftFormModal from '../shared/shift-form-modal.tsx'
 import DaySchedulePanel from './day-schedule-panel.tsx'
@@ -218,11 +219,27 @@ export default function SchedulePage({ organization, historyMode = false }: { or
   return <section className="schedule-page schedule-redesign">
     {searchParams.has('absences') && <AbsencePanel organization={organization} focusId={searchParams.get('absence')} onClose={() => setSearchParams(current => { const next = new URLSearchParams(current); next.delete('absences'); next.delete('absence'); return next }, { replace: true })} />}
     {returnToRequest && <Link className="app-back" to={returnToRequest}>Вернуться к заявке</Link>}
-    <ScheduleSectionHeader organization={organization} title={historyMode?'История смен':'Расписание'} description={historyMode?'Отменённые смены и история изменений.':'Планирование смен и контроль рабочего времени'}>{!historyMode && <div className="schedule-header-actions"><button className="app-secondary schedule-offers-button" onClick={() => openOffer()}>Предложения смен{!!offers.data && offers.data.counts.mine + offers.data.counts.available + offers.data.counts.approval > 0 && <span className="offer-count">{offers.data.counts.mine + offers.data.counts.available + offers.data.counts.approval}</span>}</button><button className="app-secondary" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('absences', '1'); return next })}>Отсутствия</button>{canAccess(organization,'schedule.create')&&<button className="app-primary" onClick={()=>{setSelectedDate(previewDate);setAdding(true)}}>＋ Добавить смену</button>}</div>}</ScheduleSectionHeader>
+    <ScheduleSectionHeader organization={organization} showTools={historyMode}
+      title={historyMode ? 'История смен' : 'Расписание'}
+      description={historyMode ? 'Отменённые смены и история изменений.' : 'Планирование смен и контроль рабочего времени'}>
+      {!historyMode && canAccess(organization, 'schedule.create') && <div className="schedule-header-actions">
+        <button className="app-primary app-action-icon" onClick={() => { setSelectedDate(previewDate); setAdding(true) }}>
+          <ModuleIcon section="schedule" />Добавить смену
+        </button>
+      </div>}
+    </ScheduleSectionHeader>
 
     {linkedDetails.isError && <p className="app-alert app-alert--error" role="alert">Не удалось открыть смену. Возможно, она больше недоступна.</p>}
     {historyMode ? <ScheduleHistory organization={organization} onShift={shift => { const day = zonedDateAndTime(shift.scheduledStartAt, organization.timezone).date; setSelectedDate(day); setLinkedShift(shift); setFocusedShiftId(shift.id); setActionError('') }} /> : <>
     <div className="schedule-controls"><div className="schedule-toolbar"><button type="button" className="schedule-today" onClick={() => { setMonth(currentMonth); setPreviewDate(todayDate) }}>Сегодня</button><button className="schedule-toolbar__arrow" type="button" aria-label="Предыдущий период" onClick={() => movePeriod(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m15 5-7 7 7 7" /></svg></button><button className="schedule-toolbar__arrow" type="button" aria-label="Следующий период" onClick={() => movePeriod(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 5 7 7-7 7" /></svg></button><h2>{calendarView === 'day' ? displayDate(previewDate) : formatMonth(month)}</h2></div><SegmentedNav className="schedule-mode-switch" label="Вид расписания">{([['month', 'Месяц'], ['week', 'Неделя'], ['day', 'День'], ['list', 'Список']] as const).map(([view, label]) => <button key={view} aria-pressed={calendarView === view} onClick={() => setCalendarView(view)}>{label}</button>)}</SegmentedNav><label className="schedule-point-filter"><span>Точка</span><Select value={organization.locationId ?? ''} onChange={event => { setSearchParams(current => { const next = new URLSearchParams(current); next.set('location', event.target.value); return next }) }}>{points.data?.locations.filter(point => !point.archivedAt).map(point => <option key={point.id} value={point.id}>{point.name}</option>)}</Select></label><DocumentActionsMenu label="Ещё: настройки календаря" trigger={<><span>Ещё</span><i className={`schedule-display-active${shiftView === 'mine' ? ' is-active' : ''}`} aria-hidden="true" /><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></>} className="schedule-display-options" closeOnSelect={false} closeOnMouseLeave={false}>
+        <div className="schedule-calendar-tools" onClick={event => {
+          if (event.target instanceof Element && event.target.closest('button')) event.currentTarget.closest('details')?.removeAttribute('open')
+        }}>
+          <strong>Инструменты</strong>
+          <button className="app-secondary schedule-offers-button" onClick={() => openOffer()}>Предложения смен{!!offers.data && offers.data.counts.mine + offers.data.counts.available + offers.data.counts.approval > 0 && <span className="offer-count">{offers.data.counts.mine + offers.data.counts.available + offers.data.counts.approval}</span>}</button>
+          <button className="app-secondary" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('absences', '1'); return next })}>Отсутствия</button>
+          <ScheduleTools organization={organization} />
+        </div>
         {(canAccess(organization, 'availability.view') || canAccess(organization, 'availability.own')) && <button className="schedule-availability-shortcut" onClick={() => {
           if (!subscription.available('availability')) { subscription.request({ feature: 'availability' }); return }
           setSearchParams(current => { const next = new URLSearchParams(current); next.set('availability', canAccess(organization, 'availability.view') ? 'select' : 'own'); return next })
@@ -289,7 +306,7 @@ export default function SchedulePage({ organization, historyMode = false }: { or
       onAbsence={absence => setSearchParams(current => { const next = new URLSearchParams(current); next.set('absences', '1'); next.set('absence', absence.id); return next })}
       onClose={close}
       actions={!historyMode && <>
-        {canAccess(organization,'schedule.create') && <button type="button" className="app-primary" onClick={() => setAdding(true)}><span aria-hidden="true">＋</span>Добавить смену</button>}
+        {canAccess(organization,'schedule.create') && <button type="button" className="app-primary app-action-icon" onClick={() => setAdding(true)}><ModuleIcon section="schedule" />Добавить смену</button>}
         {canAccess(organization,'requests.create') && !canManage && selectedDate >= todayDate && <Link className="app-primary" to={'/app/organizations/' + organization.id + '/requests?tab=mine&proposeShift=1&proposalDate=' + selectedDate}>Предложить свою смену</Link>}
         {canAccess(organization,'staffing.create') && <Link className="app-secondary" to={`/app/organizations/${organization.id}/requests?location=${organization.locationId ?? ''}&tab=staffing&staffing=1&proposalDate=${selectedDate}`}><ModuleIcon section="employees" />Создать заявку на подмену</Link>}
       </>}

@@ -127,3 +127,15 @@
     padding: 14px;
   }
 }
+
+@media (max-width: 760px) {
+  .request-modal.location-dialog--form {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    > header { flex: none; }
+    > form { display: flex; flex-direction: column; min-height: 0; gap: 10px; margin-top: 14px; }
+    .location-dialog__fields { min-height: 0; padding: 3px; margin: -3px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    > form > footer { flex: none; margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--theme-border, #dedce2); }
+  }
+}
