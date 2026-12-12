@@ -150,7 +150,7 @@ export default function OrganizationLayout() {
     navigate({ pathname: location.pathname, search: `?${next}` })
   }
 
-  return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><div className={mobile ? "app-page app-page--mobile-workspace" : "app-page"}><AppTopbar key={organization.locationId} organization={organization} /><div className={`workspace-shell${!mobile && sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
+  return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><MemberProfileProvider organization={organization}><div className={mobile ? "app-page app-page--mobile-workspace" : "app-page"}><AppTopbar key={organization.locationId} organization={organization} /><div className={`workspace-shell${!mobile && sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
     <aside className="workspace-sidebar" aria-label="Навигация организации">
       <button className="workspace-sidebar__organization workspace-organization-card" type="button" onClick={() => setInfoOrganizationId(organization.id)} aria-label={`Об организации: ${organization.name}`} aria-describedby="workspace-organization-meta" aria-haspopup="dialog" aria-expanded={infoOrganizationId === organization.id}>
         <Avatar url={organization.logoUrl} name={organization.name} className="workspace-sidebar__organization-avatar" eager />
@@ -179,7 +179,7 @@ export default function OrganizationLayout() {
         <div className="workspace-sidebar__footer">{footerLinks}</div>
       </>}
     </aside>
-    <TimeCorrectionProvider key={organization.id + organization.locationId} organization={organization}><MemberProfileProvider organization={organization}><main className="workspace-content" key={currentSegment ? organization.locationId : organization.id}>
+    <TimeCorrectionProvider key={organization.id + organization.locationId} organization={organization}><main className="workspace-content" key={currentSegment ? organization.locationId : organization.id}>
       {currentSegment && <div className="workspace-location-banner" {...locationAccent(organization.locationId ?? '', organization.location?.color)}>
         <span className="workspace-location-banner__organization" title={organization.name}>{organization.name}</span>
         <NavigationIcon section="location" />
@@ -204,6 +204,6 @@ export default function OrganizationLayout() {
         <Route path="documents" element={module(<DocumentsPage organization={organization} />)} />
         <Route path="*" element={<ModuleNotFound organizationPath={organizationPath} />} />
       </Routes>}
-    <AvailabilityWorkspace organization={organization} /><SelfExitWorkspace organization={organization} /></main></MemberProfileProvider></TimeCorrectionProvider>
-  </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</SubscriptionProvider></LocationColorsContext.Provider>
+    <AvailabilityWorkspace organization={organization} /><SelfExitWorkspace organization={organization} /></main></TimeCorrectionProvider>
+  </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</MemberProfileProvider></SubscriptionProvider></LocationColorsContext.Provider>
 }

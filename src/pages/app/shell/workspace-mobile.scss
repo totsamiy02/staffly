@@ -46,6 +46,11 @@
   .workspace-content > .workspace-location-banner { display: none; }
   .workspace-content:has(> .workspace-location-banner) { padding-top: 16px; }
   .workspace-shell .workspace-content { padding-bottom: 24px; }
+  .member-actions-menu {
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 140px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
   .workspace-sidebar > .workspace-mobile-nav:not([hidden]) {
     position: fixed;
     z-index: 31;

@@ -3,6 +3,7 @@ type Area='authentication'|'profile'|'organization'|'reports'|'documents'|'reque
 type Report={id:string;at:string;kind:ClientKind;area:Area;organizationId:string|null;owner:string|null}
 const key='staffly:support-pending:v1',kinds:ClientKind[]=['NETWORK_ERROR','REQUEST_TIMEOUT','INVALID_RESPONSE','CLIENT_RUNTIME_ERROR']
 let queue:Report[]=[],loaded=false,sending=false,departing=false,timer:ReturnType<typeof setTimeout>|undefined,inFlight:AbortController|undefined
+let retryOnReconnect=false
 export const diagnosticsDocumentDeparting=()=>departing
 let identity:()=>{token:string|null;userId:string|null}=()=>({token:null,userId:null})
 function load(){if(loaded||typeof window==='undefined')return;loaded=true;try{const stored=JSON.parse(sessionStorage.getItem(key)??'[]');if(Array.isArray(stored))queue=stored.slice(-20).filter(v=>v&&typeof v.id==='string'&&/^[0-9a-f-]{36}$/.test(v.id)&&kinds.includes(v.kind)&&Date.parse(v.at)>Date.now()-86400_000&&['authentication','profile','organization','reports','documents','requests','schedule','admin','other'].includes(v.area)).map(v=>({id:v.id,at:v.at,kind:v.kind,area:v.area,organizationId:typeof v.organizationId==='string'&&/^[0-9a-f-]{36}$/.test(v.organizationId)?v.organizationId:null,owner:typeof v.owner==='string'?v.owner:null}))}catch{/* Storage may be blocked. */}}
@@ -18,8 +19,16 @@ export function reportClientFailure(kind:ClientKind){
   queue=queue.filter(v=>Date.parse(v.at)>Date.now()-86400_000).slice(-19);queue.push(item);persist();void flush();return item.id
 }
 async function flush(){
-  if(sending||departing||typeof window==='undefined'||!navigator.onLine||document.visibilityState==='hidden')return
-  load();sending=true
+  if(sending||departing||typeof window==='undefined')return
+  load()
+  clearTimeout(timer)
+  if(!navigator.onLine){
+    // A background tab can learn about reconnecting after the network changes.
+    if(queue.length)timer=setTimeout(()=>void flush(),2000)
+    return
+  }
+  if(!queue.length)return
+  sending=true
   try{
     for(const item of [...queue]){
       const current=identity();if(item.owner&&item.owner!==current.userId)continue
@@ -29,11 +38,22 @@ async function flush(){
       if(response.ok||[400,413].includes(response.status)){queue=queue.filter(v=>v.id!==item.id);persist()}else break
     }
   }catch{/* Reporting must never replace the original failure or recurse. */}
-  finally{sending=false;inFlight=undefined;if(queue.length&&!departing){clearTimeout(timer);timer=setTimeout(()=>void flush(),30_000)}}
+  finally{
+    sending=false
+    inFlight=undefined
+    const retry=retryOnReconnect
+    retryOnReconnect=false
+    clearTimeout(timer)
+    if(queue.length&&!departing)timer=setTimeout(()=>void flush(),retry?0:30_000)
+  }
 }
 export function startClientDiagnostics(getIdentity:typeof identity){
   identity=getIdentity;departing=false;load();void flush()
-  const online=()=>void flush(),runtime=(event:Event)=>{
+  const online=()=>{
+    if(sending)retryOnReconnect=true
+    else void flush()
+  }
+  const runtime=(event:Event)=>{
     const message=event instanceof ErrorEvent?event.message:''
     // WebKit also dispatches a native error event for a fetch whose rejection
     // was caught. The reporter retains that request; never report itself again.

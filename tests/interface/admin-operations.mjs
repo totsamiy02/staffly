@@ -40,13 +40,20 @@ export async function checkOperations({page,nav,check,expect,org,user,pin,contex
     await nav('Поддержка');await page.getByRole('searchbox',{name:'Поиск диагностики',exact:true}).fill(code);await expect(page.locator('[data-admin-record]')).toHaveCount(1)
     await page.getByRole('link',{name:'Разобрать',exact:true}).click();await expect(page.locator('.admin-main')).toContainText(code);await expect(page.locator('.admin-main')).toContainText(String(user.publicId));await shot('user-error-diagnostic')
     await parentPage.goto(new URL(page.url()).origin+'/app')
+    await expect(parentPage.locator('.organizations-page')).toBeVisible()
   })
   await check('offline errors retain a visible code and arrive in support when the connection returns',async()=>{
     await context.setOffline(true)
     let code
     try{
-      await nav('Фоновые задачи');const reference=page.locator('[role=alert] .request-error-reference code').first();await expect(reference).toBeVisible();code=await reference.innerText();assert.match(code,/^[0-9a-f-]{36}$/)
-      await expect(page.locator('[role=alert]')).toContainText('после восстановления связи');await noOverflow();await shot('offline-error')
+      await nav('Фоновые задачи')
+      await expect(page).toHaveURL(url=>url.pathname==='/admin/operations/jobs')
+      const failure=page.getByRole('main').getByRole('alert').filter({
+        has:page.getByRole('heading',{name:'Не удалось загрузить страницу',exact:true}),
+      })
+      const reference=failure.locator('.request-error-reference code')
+      await expect(reference).toBeVisible();code=await reference.innerText();assert.match(code,/^[0-9a-f-]{36}$/)
+      await expect(failure).toContainText('после восстановления связи');await noOverflow();await shot('offline-error')
     }finally{await context.setOffline(false)}
     await expect.poll(async()=>await prisma.platformRequestError.count({where:{id:code,source:'client'}})).toBe(1)
     await nav('Поддержка');await page.getByRole('searchbox',{name:'Поиск диагностики',exact:true}).fill(code);await expect(page.locator('[data-admin-record]')).toHaveCount(1);await page.getByRole('link',{name:'Разобрать',exact:true}).click();await expect(page.locator('.admin-main')).toContainText('Сообщение устройства');await shot('browser-diagnostic')
