@@ -1,3 +1,4 @@
+import { clickWorkspaceLink } from './workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { assertResponseStatus } from '../support/response-status.mjs'
@@ -72,7 +73,7 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
     await button(editor, 'Увеличить количество').click()
     const headcount = editor.getByRole('spinbutton', exact('Количество сотрудников'))
     await expect(headcount).toHaveValue('2')
-    await page.getByRole('link', exact('События')).click()
+    await clickWorkspaceLink(page, 'События')
     try { await expect(leave).toBeVisible({ timeout: 5000 }) }
     catch (error) { await record('demand-lost-edits'); throw error }
     await record('demand-navigation-guard')
