@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { holdRequests } from './hold-requests.mjs'
 
@@ -60,6 +61,20 @@ export async function checkOperations({page,nav,check,expect,org,user,pin,contex
   })
   await check('support finds a real error by code and copies safe diagnostics when clipboard access is denied',async()=>{
     await nav('Поддержка');await page.getByRole('searchbox',{name:'Поиск диагностики',exact:true}).fill(operationsErrorId);await page.getByRole('button',{name:'Найти',exact:true}).click();await expect(page.locator('[data-admin-record]')).toHaveCount(1)
+    const filters = page.getByRole('button',{name:'Ещё фильтры',exact:true})
+    await filters.click()
+    await expect(page.getByRole('combobox',{name:'Ответственный',exact:true})).toBeVisible()
+    await page.getByRole('button',{name:'Скрыть фильтры',exact:true}).click()
+    await expect(page.getByRole('combobox',{name:'Ответственный',exact:true})).not.toBeVisible()
+    const incident = page.locator('[data-admin-record]').first()
+    await incident.getByRole('button',{name:'Подробнее',exact:true}).click()
+    const detail = page.locator('.admin-row-detail')
+    await expect(detail.getByRole('heading',{name:'Ответственный за разбор'})).toBeVisible()
+    await expect(detail.locator('.admin-work-owner')).toBeVisible()
+    await noOverflow()
+    await shot('support-inline')
+    await incident.getByRole('button',{name:'Свернуть',exact:true}).click()
+    await expect(detail).toHaveCount(0)
     await page.getByRole('link',{name:'Разобрать',exact:true}).click();await expect(page.getByRole('heading',{name:'Разбор сбоя',exact:true})).toBeVisible();await expect(page.locator('.admin-main')).toContainText('42P01');await expect(page.locator('.admin-main')).toContainText(org.name)
     assert(!(await page.locator('.admin-main').innerText()).includes('private-operations-ui-marker'));assert(!(await page.locator('.admin-main').innerText()).includes(user.email))
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('denied')}}}))
@@ -106,9 +121,59 @@ export async function checkOperations({page,nav,check,expect,org,user,pin,contex
     await expect(rows.first()).toContainText('Доставка письма')
     await page.getByRole('link',{name:'Разобрать',exact:true}).click();await expect(page.locator('.admin-main')).toContainText('EAUTH');await expect(page.locator('.admin-main')).toContainText('7 из 7');await expect(page.locator('.admin-main')).toContainText('Почтовый сервер отклонил авторизацию');await noOverflow();await shot('email-diagnostic')
   })
+  await check('large queues sort across pages and limit a batch to twenty jobs',async()=>{
+    const now = Date.now()
+    const jobs = Array.from({length:320},(_,index)=>({
+      id: randomUUID(), userId:user.id, organizationId:org.id, status:'CANCELLED',
+      input:{fixture:true}, inputHash:randomUUID().replaceAll('-','').padEnd(64,'0'),
+      createdAt:new Date(now-86400000+index*1000), expiresAt:new Date(now+3600000),
+    }))
+    await prisma.reportExport.createMany({data:jobs})
+    try {
+      const url = new URL('/admin/operations/jobs',page.url())
+      url.search = new URLSearchParams({organizationId:org.id,kind:'report',status:'CANCELLED',size:'50',order:'oldest'})
+      await page.goto(url.href)
+      const rows = page.locator('[data-admin-record]')
+      const firstOnPage = index => rows.first().getByRole('checkbox',{name:'Выбрать задачу '+jobs[index].id})
+      await expect(rows).toHaveCount(50)
+      await expect(firstOnPage(0)).toBeVisible()
+      await page.getByRole('checkbox',{name:'Выбрать задачи на странице',exact:true}).check()
+      await expect(rows.locator('input:checked')).toHaveCount(20)
+      await expect(rows.locator('input:disabled')).toHaveCount(30)
+      await page.getByRole('button',{name:'Далее',exact:true}).click()
+      await expect(firstOnPage(50)).toBeVisible()
+      await expect(rows.locator('input:checked')).toHaveCount(0)
+      await noOverflow()
+    } finally {
+      await prisma.reportExport.deleteMany({where:{id:{in:jobs.map(job=>job.id)}}})
+    }
+  })
   await check('job filters preserve the mounted page and retry confirmation handles failure, focus and safe requeue',async()=>{
     await nav('Фоновые задачи');await expect(page.getByRole('heading',{name:'Фоновые задачи',exact:true})).toBeVisible()
     await page.getByRole('searchbox',{name:'Поиск задач',exact:true}).fill(org.name);await expect(page.locator('[data-admin-record]')).toHaveCount(8);await shot('queue-states')
+    const chooseListSetting = async (label,option,key,value) => {
+      const loaded = page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return url.pathname==='/api/admin/operations/jobs' && url.searchParams.get(key)===value && response.ok()
+      })
+      await page.getByRole('combobox',{name:label,exact:true}).click()
+      await page.getByRole('option',{name:option,exact:true}).click()
+      return (await loaded).json()
+    }
+    const ordered = await chooseListSetting('Порядок','Больше попыток','order','attempts')
+    const attempts = ordered.items.map(item=>item.attempts)
+    assert.ok(new Set(attempts).size>1, 'Expected jobs with different attempt counts')
+    assert.deepEqual(attempts,[...attempts].sort((a,b)=>b-a))
+    const resized = await chooseListSetting('Строк на странице','50','size','50')
+    assert.equal(resized.pageSize,50)
+    await expect(page.getByRole('searchbox',{name:'Поиск задач',exact:true})).toHaveValue(org.name)
+    const firstJob = page.locator('[data-admin-record]').first()
+    await firstJob.getByRole('button',{name:'Подробнее',exact:true}).click()
+    await expect(page.locator('.admin-row-detail')).toContainText('Попытки')
+    await noOverflow()
+    await shot('job-inline')
+    await firstJob.getByRole('button',{name:'Свернуть',exact:true}).click()
+    await expect(page.locator('.admin-row-detail')).toHaveCount(0)
     await page.getByRole('searchbox',{name:'Поиск задач',exact:true}).fill('Нет такой организации');await expect(page.locator('[data-admin-record]')).toHaveCount(0);await expect(page.locator('.admin-list-summary').first()).toContainText('Найдено задач: 0')
     await page.getByRole('searchbox',{name:'Поиск задач',exact:true}).fill(operationsJob.id);await page.getByRole('button',{name:'Найти',exact:true}).click();await expect(page.locator('[data-admin-record]')).toHaveCount(1)
     await page.locator('.admin-main').evaluate(node=>node.dataset.preserved='yes');await page.getByRole('combobox',{name:'Период',exact:true}).click();await page.getByRole('option',{name:'Вся доступная история',exact:true}).click();await expect(page.locator('[data-admin-record]')).toHaveCount(1);assert.equal(await page.locator('.admin-main').getAttribute('data-preserved'),'yes');assert.equal(await page.locator('.admin-loading').count(),0)

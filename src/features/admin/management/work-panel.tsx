@@ -24,13 +24,13 @@ function Picker({close,pick,busy}:{close:()=>void;pick:(id:string)=>Promise<void
   <button type="button" className="admin-btn" disabled={busy} onClick={close}>Отмена</button>
  </section>
 }
-export default function WorkPanel({kind,id}:{kind:'alert'|'diagnostic';id:string}){
+export default function WorkPanel({kind,id,onAssigned}:{kind:'alert'|'diagnostic';id:string;onAssigned?:()=>void}){
  const {user}=useAuth(),{request}=useAdmin(),[params]=useSearchParams(),[picker,setPicker]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState<Error|null>(null)
  const {data,error:readError,refresh,readState}=useAdminData<WorkState>(`/management/work/${kind}/${id}?page=${params.get('workPage')??1}`),pending=useRef(false)
  async function assign(assigneeId:string|null){
   if(!data||pending.current)return
   pending.current=true;setBusy(true);setError(null)
-  try{await request(`/management/work/${kind}/${id}/assign`,{method:'POST',body:{assigneeId,version:data.version,confirm:true}});setPicker(false);refresh()}
+  try{await request(`/management/work/${kind}/${id}/assign`,{method:'POST',body:{assigneeId,version:data.version,confirm:true}});setPicker(false);refresh();onAssigned?.()}
   catch(failure){refresh();const problem=failure instanceof Error?failure:new Error('Не удалось назначить ответственного.');setError(problem);throw problem}
   finally{pending.current=false;setBusy(false)}
  }

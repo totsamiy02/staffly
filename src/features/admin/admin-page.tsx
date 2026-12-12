@@ -24,6 +24,7 @@ import './admin.scss'
 import './admin-workflow.scss'
 import './admin-shell.scss'
 import './admin-charts.scss'
+import './admin-sections.scss'
 
 export default function AdminPage(){
  const {pathname}=useLocation()

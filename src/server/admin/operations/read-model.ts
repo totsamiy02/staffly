@@ -8,7 +8,21 @@ import { safeError } from '../../security/safe-error.ts'
 import { API_FAILURE_RETENTION_DAYS, apiFailureHistory } from './api-failure-history.ts'
 
 const query=z.object({...periodFields,attention:z.enum(['all','yes']).default('all'),assignment:z.enum(['all','assigned','unassigned']).default('all'),level:z.enum(['all','actionable']).default('all'),page:z.coerce.number().int().min(1).max(10000).default(1),search:z.string().trim().max(120).default(''),kind:z.enum(['all','email','report','request']).default('all'),status:z.enum(['all','PENDING','RUNNING','SCHEDULED','RETRY','DONE','FAILED','SKIPPED','CANCELLED']).default('all'),days:z.coerce.number().int().refine(n=>[0,1,7,30].includes(n)).default(30),source:z.preprocess(v=>v==='jobs'?'all':v,z.enum(['all','request','client','email','report','worker']).default('all')),organizationId:z.uuid().optional(),userId:z.uuid().optional()})
-const pageSize=20
+const listQuery = query.extend({
+  size: z.enum(['10','20','50']).default('20'),
+  order: z.enum(['newest','oldest','organization']).default('newest'),
+})
+const jobQuery = listQuery.extend({
+  order: z.enum(['newest','oldest','organization','priority','attempts']).default('priority'),
+})
+// Only constant SQL fragments are selected. Sort the complete result before paging.
+const listOrder = {
+  newest: 'created_at DESC,id',
+  oldest: 'created_at,id',
+  organization: 'organization_name NULLS LAST,created_at DESC,id',
+  priority: 'attention DESC,created_at DESC,id',
+  attempts: 'attempts DESC,created_at DESC,id',
+} as const
 const iso=(value:Date|string|null)=>value?new Date(value).toISOString():null
 export const taskLabels:Record<string,string>={'Admin alerts':'Проверка оповещений','Backup maintenance':'Резервные копии','Platform monitoring':'Сбор мониторинга','Data retention':'Очистка устаревших данных','Pending image cleanup':'Очистка файлов','OAuth cleanup':'Очистка подтверждений входа','Request maintenance':'Обслуживание заявок','Event start notifications':'Уведомления о событиях','Email worker':'Доставка писем','Report exports':'Подготовка отчётов','Subscription reminders':'Напоминания о подписке','Rate counter cleanup':'Очистка лимитов','Worker health':'Проверка фонового процесса','Operations telemetry':'Диагностика процессов'}
 const n=z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER)
@@ -57,13 +71,15 @@ const jobErrors:Record<string,string>={EXPORT_FAILED:'Не удалось под
 function jobDto(r:Row){return{id:String(r.id),kind:r.kind,status:r.status,attempts:Number(r.attempts),maxAttempts:Number(r.max_attempts),createdAt:iso(r.created_at as Date),availableAt:iso(r.available_at as Date),leaseUntil:iso(r.lease_until as Date|null),finishedAt:iso(r.finished_at as Date|null),expiresAt:iso(r.expires_at as Date),organizationPublicId:r.organization_public_id?Number(r.organization_public_id):null,userPublicId:r.user_public_id?Number(r.user_public_id):null,organizationId:r.organization_id?String(r.organization_id):null,organizationName:r.organization_name?String(r.organization_name):null,userId:String(r.user_id),userName:String(r.user_name??'Удалённый аккаунт'),category:categories[String(r.category)]??'Письмо',error:r.error_code?jobErrors[String(r.error_code)]??'Ошибка обработки':r.status==='FAILED'?'Доставка не завершена':null,attention:Boolean(r.attention),canRetry:Boolean(r.can_retry),diagnosticCode:r.error_code?String(r.error_code):null,lastFailure:r.failure_id?{id:String(r.failure_id),at:iso(r.failure_at as Date),code:r.failure_event_code?String(r.failure_event_code):null,diagnostic:r.failure_code?String(r.failure_code):null}:null}}
 const joinedJobs=`WITH jobs AS (${jobSource}) SELECT j.*,o.public_id AS organization_public_id,u.public_id AS user_public_id,o.name AS organization_name,CASE WHEN u.deleted_at IS NULL THEN u.email END AS user_email,CASE WHEN u.deleted_at IS NULL THEN concat_ws(' ',u.last_name,u.first_name) ELSE 'Удалённый аккаунт' END AS user_name,f.id AS failure_id,f.created_at AS failure_at,f.event_code AS failure_event_code,f.code AS failure_code FROM jobs j LEFT JOIN LATERAL (SELECT id,created_at,event_code,code FROM platform_request_errors WHERE job_id=j.id ORDER BY created_at DESC LIMIT 1) f ON true LEFT JOIN organizations o ON o.id=j.organization_id LEFT JOIN users u ON u.id=j.user_id`
 export async function backgroundJobs(raw:unknown){
-  const q=query.parse(raw);validatePeriod(q);const params=[searchPatterns(q.search),q.kind,q.status,q.organizationId??null,q.userId??null,q.days,q.search,q.from??null,q.to??null,q.attention]
+  const q=jobQuery.parse(raw), pageSize=Number(q.size)
+  validatePeriod(q)
+  const params=[searchPatterns(q.search),q.kind,q.status,q.organizationId??null,q.userId??null,q.days,q.search,q.from??null,q.to??null,q.attention]
   const where=`(${periodSql('created_at',6,8,9)} OR ($8::timestamptz IS NULL AND $9::timestamptz IS NULL AND status IN ('PENDING','RUNNING','RETRY','SCHEDULED')) OR ($8::timestamptz IS NULL AND $9::timestamptz IS NULL AND id::text=lower($7))) AND ($10='all' OR attention) AND ($2='all' OR kind=$2) AND ($3='all' OR status=$3) AND ($4::uuid IS NULL OR organization_id=$4) AND ($5::uuid IS NULL OR user_id=$5)
     AND ${matching(['id::text','organization_name','organization_public_id::text','user_public_id::text','user_name','user_email','user_id::text','organization_id::text'])}`
   const source=`WITH items AS (${joinedJobs})`
   const [total,items,summary]=await Promise.all([
     databasePool.query(`${source} SELECT count(*)::int AS total FROM items WHERE ${where}`,params),
-    databasePool.query(`${source} SELECT * FROM items WHERE ${where} ORDER BY attention DESC,created_at DESC,id LIMIT $11 OFFSET $12`,[...params,pageSize,(q.page-1)*pageSize]),
+    databasePool.query(`${source} SELECT * FROM items WHERE ${where} ORDER BY ${listOrder[q.order]} LIMIT $11 OFFSET $12`,[...params,pageSize,(q.page-1)*pageSize]),
     databasePool.query(`${source} SELECT kind,status,count(*)::int AS count FROM items WHERE ${where} GROUP BY kind,status`,params),
   ])
   return{items:items.rows.map(jobDto),total:total.rows[0].total,page:q.page,pageSize,summary:summary.rows,days:q.days}
@@ -78,10 +94,12 @@ const errorSource=`SELECT (a.subject_id IS NOT NULL) AS assigned,e.id,e.source,e
  FROM platform_request_errors e LEFT JOIN public.platform_assigned_diagnostics a ON a.subject_id=e.id LEFT JOIN organizations o ON o.id=e.organization_id LEFT JOIN users u ON u.id=e.user_id`
 function errorDto(r:Row){const safe=safeError({name:r.name,code:r.code});return{assigned:Boolean(r.assigned),jobKind:r.source==='email'?'email':r.source==='report'?'report':r.task_name==='Backup maintenance'?'backup':null,id:String(r.id),kind:String(r.source??'request'),eventCode:r.event_code?String(r.event_code):null,jobId:r.job_id?String(r.job_id):null,attempt:r.attempt===null?null:Number(r.attempt),maxAttempts:r.max_attempts===null?null:Number(r.max_attempts),nextAttemptAt:iso(r.next_attempt_at as Date|null),taskName:r.task_name?taskLabels[String(r.task_name)]??'Фоновый цикл':null,createdAt:iso(r.created_at as Date),status:Number(r.status),method:String(r.method),route:/^\/[a-zA-Z0-9_/:.*()-]*$/.test(String(r.route))?String(r.route):'unmatched',diagnostic:safe,userId:r.user_id?String(r.user_id):null,userName:r.user_name?String(r.user_name):null,organizationPublicId:r.organization_public_id?Number(r.organization_public_id):null,userPublicId:r.user_public_id?Number(r.user_public_id):null,organizationId:r.organization_id?String(r.organization_id):null,organizationName:r.organization_name?String(r.organization_name):null}}
 export async function supportErrors(raw:unknown){
-  const q=query.parse(raw);validatePeriod(q);const parameters=[searchPatterns(q.search),q.days,q.organizationId??null,q.userId??null,q.source,q.search,q.from??null,q.to??null,q.assignment,q.level]
+  const q=listQuery.parse(raw), pageSize=Number(q.size)
+  validatePeriod(q)
+  const parameters=[searchPatterns(q.search),q.days,q.organizationId??null,q.userId??null,q.source,q.search,q.from??null,q.to??null,q.assignment,q.level]
   const where=`(${periodSql('created_at',2,7,8)} OR ($7::timestamptz IS NULL AND $8::timestamptz IS NULL AND (id::text=lower($6) OR job_id::text=lower($6)))) AND ($9='all' OR ($9='assigned')=assigned) AND ($10='all' OR source='request' AND status>=500 OR source IN ('email','report','worker')) AND ($3::uuid IS NULL OR organization_id=$3) AND ($4::uuid IS NULL OR user_id=$4) AND ($5='all' OR source=$5) AND ${matching(['id::text','job_id::text','organization_name','organization_public_id::text','user_public_id::text','user_name','user_email','user_id::text','organization_id::text','code','event_code','route','task_name'])}`
   const [items,total,summary]=await Promise.all([
-    databasePool.query(`SELECT * FROM (${errorSource}) item WHERE ${where} ORDER BY created_at DESC,id LIMIT $11 OFFSET $12`,[...parameters,pageSize,(q.page-1)*pageSize]),
+    databasePool.query(`SELECT * FROM (${errorSource}) item WHERE ${where} ORDER BY ${listOrder[q.order]} LIMIT $11 OFFSET $12`,[...parameters,pageSize,(q.page-1)*pageSize]),
     databasePool.query(`SELECT count(*)::int AS total,count(DISTINCT organization_id)::int AS organizations FROM (${errorSource}) item WHERE ${where}`,parameters),
     databasePool.query(`SELECT count(*)::int AS total,count(*) FILTER(WHERE created_at>now()-interval '1 hour')::int AS recent,count(*) FILTER(WHERE source='request' AND status>=500)::int AS server,count(*) FILTER(WHERE source IN ('email','report','worker'))::int AS background FROM (${errorSource}) item WHERE ${where}`,parameters),
   ])

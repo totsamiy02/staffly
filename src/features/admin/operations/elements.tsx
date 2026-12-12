@@ -22,17 +22,35 @@ export function JobSummary({summary}:{summary:JobsState['summary']}){
   return <div className="admin-stats"><Stat label="В очереди" value={count(sum('PENDING','SCHEDULED','RETRY'))} icon="layers"/><Stat label="Выполняются" value={count(sum('RUNNING'))} icon="pulse"/><Stat label="Завершены" value={count(sum('DONE','SKIPPED'))} note="включая неактуальные письма" icon="check"/><Stat label="С ошибкой" value={count(sum('FAILED'))} icon="help"/></div>
 }
 export function JobTable({data,selected=[],onSelection}:{data:JobsState;selected?:Array<{kind:'email'|'report';id:string}>;onSelection?:(jobs:Array<{kind:'email'|'report';id:string}>)=>void}){
-  const allSelected = data.items.length > 0 && data.items.every(job =>
+  const allSelected = data.items.length > 0 && data.items.slice(0,20).every(job =>
     selected.some(item => item.kind === job.kind && item.id === job.id)
   )
   const selectPage = (label: string) => onSelection && data.items.length > 0 && (
     <label className="admin-job-select">
       <input type="checkbox" aria-label="Выбрать задачи на странице" checked={allSelected}
         onChange={event => onSelection(event.target.checked ? data.items.slice(0, 20).map(({kind, id}) => ({kind, id})) : [])}/>
-      {label}
+      {data.items.length > 20 ? "Первые 20 задач" : label}
     </label>
   )
-  return <><AdminTable primary={[0,2,4]} actions={[5]} mobileToolbar={selectPage('Выбрать задачи на странице')}><table><thead><tr><th>{selectPage('Задача') || 'Задача'}</th><th>Организация / пользователь</th><th>Состояние</th><th>Попытки</th><th>Создана · МСК</th><th><span className="admin-sr-only">Действия</span></th></tr></thead><tbody>{data.items.map(job=><tr key={job.kind+job.id}><td><label className="admin-job-select">{onSelection&&<input type="checkbox" aria-label={'Выбрать задачу '+job.id} checked={selected.some(s=>s.kind===job.kind&&s.id===job.id)} disabled={selected.length>=20&&!selected.some(s=>s.kind===job.kind&&s.id===job.id)} onChange={event=>onSelection(event.target.checked?[...selected,{kind:job.kind,id:job.id}]:selected.filter(s=>s.kind!==job.kind||s.id!==job.id))}/>}<strong>{job.category}</strong></label><AdminPopover label="ID задачи"><SupportReference value={job.id} label="ID задачи"/></AdminPopover></td><td><EntityLinks {...job} compact/></td><td><div className="admin-field-heading"><JobBadge status={job.status}/>{jobProblem(job)&&<AdminHelp label="Причина состояния задачи">{jobProblem(job)}</AdminHelp>}</div></td><td>{job.attempts} / {job.maxAttempts}</td><td>{date(job.createdAt,true)}</td><td><Link className="admin-btn" to={`/admin/operations/jobs/${job.kind}/${job.id}`}>Диагностика</Link></td></tr>)}</tbody></table>{!data.items.length&&<Empty>По этим условиям задач нет. Письма появляются после уведомлений, выгрузки — после запуска отчёта. Попробуйте убрать фильтры или выбрать всю историю; действующие задачи показываются независимо от периода.</Empty>}</AdminTable><Pagination {...data}/></>
+  return <><AdminTable details={index => {
+    const job = data.items[index]
+    return <>
+      <div>
+        <strong>{job.category}</strong>
+        <p>{jobProblem(job) ?? jobLabels[job.status]}</p>
+        <KeyValues items={[
+          ['Попытки', job.attempts+' из '+job.maxAttempts],
+          ['Код причины', job.diagnosticCode ?? 'Нет'],
+          [job.finishedAt ? 'Завершена' : 'Доступна с', date(job.finishedAt ?? job.availableAt,true)],
+        ]}/>
+      </div>
+      <div>
+        <EntityLinks {...job}/>
+        <SupportReference value={job.id} label="ID задачи"/>
+        {job.lastFailure && <Link className="admin-text-link" to={'/admin/operations/support/'+job.lastFailure.id}>Открыть сбой</Link>}
+      </div>
+    </>
+  }} primary={[0,2,4]} actions={[5]} mobileToolbar={selectPage('Выбрать задачи на странице')}><table><thead><tr><th>{selectPage('Задача') || 'Задача'}</th><th>Организация / пользователь</th><th>Состояние</th><th>Попытки</th><th>Создана · МСК</th><th><span className="admin-sr-only">Действия</span></th></tr></thead><tbody>{data.items.map(job=><tr key={job.kind+job.id}><td><label className="admin-job-select">{onSelection&&<input type="checkbox" aria-label={'Выбрать задачу '+job.id} checked={selected.some(s=>s.kind===job.kind&&s.id===job.id)} disabled={selected.length>=20&&!selected.some(s=>s.kind===job.kind&&s.id===job.id)} onChange={event=>onSelection(event.target.checked?[...selected,{kind:job.kind,id:job.id}]:selected.filter(s=>s.kind!==job.kind||s.id!==job.id))}/>}<strong>{job.category}</strong></label><AdminPopover label="ID задачи"><SupportReference value={job.id} label="ID задачи"/></AdminPopover></td><td><EntityLinks {...job} compact/></td><td><div className="admin-field-heading"><JobBadge status={job.status}/>{jobProblem(job)&&<AdminHelp label="Причина состояния задачи">{jobProblem(job)}</AdminHelp>}</div></td><td>{job.attempts} / {job.maxAttempts}</td><td>{date(job.createdAt,true)}</td><td><Link className="admin-btn" to={`/admin/operations/jobs/${job.kind}/${job.id}`}>Диагностика</Link></td></tr>)}</tbody></table>{!data.items.length&&<Empty>По этим условиям задач нет. Письма появляются после уведомлений, выгрузки — после запуска отчёта. Попробуйте убрать фильтры или выбрать всю историю; действующие задачи показываются независимо от периода.</Empty>}</AdminTable><Pagination {...data} resizable/></>
 }
 export function KeyValues({items}:{items:Array<[string,ReactNode]>}){return <dl className="admin-key-values admin-ops-values">{items.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
 export function CopyDiagnostics({text}:{text:string}){

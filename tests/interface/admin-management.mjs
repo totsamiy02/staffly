@@ -17,6 +17,13 @@ export async function checkManagement({page,nav,expect,check,shot,noOverflow,pri
  })
  await check('all nine rule editors keep card geometry stable and show one rounded field border',async()=>{
   await nav('Оповещения');await page.getByRole('tab',{name:'Правила',exact:true}).click();const cards=page.locator('.admin-management-rule');await expect(cards).toHaveCount(9)
+  const filters=page.getByRole('group',{name:'Отбор правил'})
+  await filters.getByRole('button',{name:/^Обязательные/}).click()
+  const required = cards.filter({has:page.getByRole('switch',{disabled:true})})
+  await expect(required.first()).toBeVisible()
+  await expect(page.locator('.admin-management-rule:visible')).toHaveCount(await required.count())
+  await filters.getByRole('button',{name:/^Все/}).click()
+  await expect(page.locator('.admin-management-rule:visible')).toHaveCount(9)
   for(let index=0;index<9;index++){
    const card=cards.nth(index),before=await card.boundingBox();await card.getByRole('button',{name:'Настроить правило',exact:true}).click();const dialog=page.getByRole('dialog'),input=dialog.getByRole('spinbutton');await expect(input).toBeFocused()
    const style=await input.evaluate(node=>{const s=getComputedStyle(node);return{border:s.borderTopWidth,radius:parseFloat(s.borderTopLeftRadius),outline:s.outlineWidth,outlineStyle:s.outlineStyle,height:node.getBoundingClientRect().height}});assert.equal(style.border,'1px');assert.equal(style.outline,'0px',JSON.stringify(style));assert(style.radius>=9);assert(style.height>=40)
