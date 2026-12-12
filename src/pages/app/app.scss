@@ -258,11 +258,6 @@
 .settings-card h2 { font-size: 19px; }
 .settings-card p { margin-top: 6px; color: var(--theme-muted,#777); font-size: 13px; }
 .settings-card--danger { border-color: var(--theme-border,#dfcaca); }
-.organization-profile-editor { padding: 28px; border: 1px solid var(--theme-border,#dedede); border-radius: 16px; background: var(--theme-surface,#fff); }
-.organization-profile-editor > div:first-child > p:last-child { margin-top: 6px; color: var(--theme-muted,#777); font-size: 12px; }
-.organization-profile-editor > form { margin-top: 26px; }
-.organization-logo-editor { margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--theme-border,#ededed); }
-.organization-logo-editor__preview { display: grid; width: 92px; height: 92px; flex: 0 0 92px; place-items: center; border-radius: 22px; background: var(--theme-solid,#111); color: var(--theme-on-solid,#fff); font-size: 28px; font-weight: 700; }
 .organization-profile-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
 :is(.organization-profile-fields, .location-settings-form) label { display: grid; min-width: 0; gap: 7px; }
 :is(.organization-profile-fields, .location-settings-form) label > span:not(.staffly-time) { color: var(--theme-text,#555); font-size: 11px; font-weight: 700; }
@@ -317,8 +312,6 @@
 .image-upload__remove { min-height:34px; padding:8px 4px; color:var(--theme-danger,#884747); cursor:pointer; font-size:11px; font-weight:700; }
 .image-upload__remove:hover { color:var(--theme-danger,#5d2020); }
 .image-upload__controls .image-upload__hint { margin:8px 0 0; color:var(--theme-muted,#888); font-size:11px; line-height:1.6; }
-.organization-logo-editor .image-upload { grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:20px; }
-.organization-logo-editor .image-upload__controls { grid-column:2; }
 .profile-editor { display: grid; grid-template-columns: 230px minmax(0, 1fr); overflow: hidden; border: 1px solid var(--theme-border,#dedede); border-radius: 18px; background: var(--theme-surface,#fff); }
 .profile-editor > aside { padding: 30px; border-right: 1px solid var(--theme-border,#ececec); background: var(--theme-surface-muted,#fafafa); }
 .profile-editor > aside h2 { margin-top: 17px; overflow: hidden; font-size: 19px; text-overflow: ellipsis; white-space: nowrap; }
@@ -432,7 +425,6 @@
   .profile-editor > aside, .profile-editor > form, .password-editor { padding: 20px; }
   .profile-fields-grid { grid-template-columns: 1fr; }
   .organization-profile-fields, .organization-public-card dl { grid-template-columns: 1fr; }
-  .organization-logo-editor .image-upload { grid-template-columns: auto minmax(0, 1fr); }
   .profile-field--wide { grid-column: auto; }
   .password-editor form > .app-primary { width: 100%; }
   .sessions-list article { align-items: flex-start; flex-wrap: wrap; padding: 16px; }
@@ -489,9 +481,6 @@
 .profile-editor > aside .profile-editor__identity h2 { margin-top: 8px; font-size: 22px; }
 .profile-editor > aside .profile-editor__identity p { margin-top: 5px; font-size: 12px; }
 .profile-editor > form { padding: 40px; }
-.organization-profile-editor { padding: 34px; }
-.organization-logo-editor__preview { width: 150px; height: 150px; flex-basis: 150px; border-radius: 32px; font-size: 42px; }
-.organization-logo-editor .image-upload { column-gap: 28px; }
 
 @media (max-width: 800px) {
   .app-topbar__logo img { width: 116px; }
@@ -521,10 +510,6 @@
   .members-pagination .app-secondary { padding-inline: 12px; }
   .profile-editor > aside, .profile-editor > form { padding: 24px 20px; }
   .account-profile-card__avatar { width: 126px; height: 126px; }
-  .organization-logo-editor .image-upload { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .organization-logo-editor .image-upload__controls { grid-column:1; }
-  .organization-logo-editor .image-upload__actions { justify-content:center; }
-  .organization-logo-editor__preview { width: 126px; height: 126px; flex-basis: 126px; }
 }
 
 .notification-alerts { max-height:calc(100dvh - 2 * var(--dialog-viewport-gap)); overflow-y: auto; }

@@ -1,0 +1,134 @@
+.settings-page .organization-profile-editor {
+  container: org-profile / inline-size;
+  border: 1px solid var(--theme-border, #dedede);
+  border-radius: 16px;
+  background: var(--theme-surface, #fff);
+  overflow-wrap: anywhere;
+  --profile-line: var(--theme-border, #e4e3e8);
+  --profile-muted: var(--theme-muted, #63616e);
+
+  .org-profile-head {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 26px 30px;
+  }
+
+  .organization-logo-editor {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    .image-upload { display: block; }
+    &__preview {
+      display: grid;
+      place-items: center;
+      background: var(--theme-solid, #111);
+      color: var(--theme-on-solid, #fff);
+      font-weight: 700;
+      width: 84px; height: 84px; flex-basis: 84px; border-radius: 19px; font-size: 26px;
+    }
+  }
+
+  .org-profile-identity {
+    flex: 1;
+    min-width: 0;
+    h2 { margin: 0; font-size: 26px; line-height: 1.28; letter-spacing: -.8px; }
+  }
+
+  .org-profile-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    color: var(--profile-muted);
+    font-size: 13px;
+    &:not(:empty) { margin-top: 6px; }
+    .copy-reference:not(:first-child) { border-left: 1px solid var(--profile-line); padding-left: 15px; }
+  }
+
+  .org-profile-add {
+    padding: 4px 0;
+    background: transparent;
+    color: var(--theme-accent, #75518b);
+    font-size: 13px;
+    font-weight: 600;
+    &:hover { text-decoration: underline; }
+  }
+
+  .org-profile-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+    border-top: 1px solid var(--profile-line);
+    > section { min-width: 0; padding: 24px 30px 26px; }
+    > section + section { border-left: 1px solid var(--profile-line); }
+    h3 { font-size: 16px; letter-spacing: -.25px; margin: 0 0 13px; }
+    dl, dd, p { margin: 0; }
+    dt, p { color: var(--profile-muted); font-size: 13px; line-height: 1.65; }
+    dd { min-width: 0; font-size: 14px; font-weight: 500; }
+    .org-profile-description { font-size: 14px; line-height: 1.7; white-space: pre-wrap; color: inherit; max-width: 65ch; }
+    .org-profile-add { margin-top: 10px; }
+  }
+
+  .org-profile-contacts {
+    > div { display: grid; grid-template-columns: minmax(105px,26%) minmax(0,1fr); align-items: baseline; gap: 12px; padding: 9px 0; }
+    > div + div { border-top: 1px solid var(--profile-line); }
+    > div:last-child { padding-bottom: 0; }
+    .copy-reference { display: grid; grid-template-columns: minmax(0,1fr) auto; font: inherit; }
+    .copy-reference__feedback { grid-column: 1 / -1; }
+  }
+
+  .org-profile-zone, .org-profile-privacy {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-top: 1px solid var(--profile-line);
+    svg { flex: none; color: var(--profile-muted); }
+  }
+  .org-profile-zone { padding-top: 18px; margin-top: 21px; }
+  .org-profile-privacy {
+    border-radius: 0 0 16px 16px;
+    color: var(--profile-muted);
+    background: var(--theme-surface-muted, #f9f8fb);
+    padding: 15px 30px;
+    font-size: 12px;
+    line-height: 1.5;
+    svg { width: 16px; height: 16px; }
+  }
+  .organization-profile-form {
+    margin: 0;
+    padding: 22px 30px;
+    border-top: 1px solid var(--profile-line);
+    .profile-details-section { border: 0; overflow: visible; }
+    .profile-details-section > header { padding: 0; border: 0; background: transparent; }
+    .profile-details-section > header svg { display: none; }
+    .profile-details { padding: 12px 0 4px; }
+    .profile-edit-actions { margin-top: 18px; }
+  }
+
+  @container org-profile (max-width: 900px) {
+    .org-profile-head, .org-profile-summary > section, .org-profile-privacy, .organization-profile-form { padding: 20px; }
+    .org-profile-summary {
+      grid-template-columns: minmax(0,1fr);
+      > section + section { border: 0; border-top: 1px solid var(--profile-line); }
+    }
+    .org-profile-identity h2 { font-size: 22px; }
+  }
+  @container org-profile (max-width: 560px) {
+    .org-profile-head, .org-profile-summary > section, .org-profile-privacy, .organization-profile-form { padding: 16px; }
+    .org-profile-head {
+      display: grid;
+      grid-template-columns: auto minmax(0,1fr);
+      gap: 16px;
+      .profile-edit-actions { grid-column: 1 / -1; button { width: 100%; } }
+    }
+    .organization-logo-editor__preview { width: 62px; height: 62px; flex-basis: 62px; border-radius: 14px; font-size: 20px; }
+    .org-profile-identity h2 { font-size: 19px; }
+    .org-profile-meta { display: grid; gap: 2px; .copy-reference:not(:first-child) { padding: 0; border: 0; } }
+    .org-profile-contacts > div { grid-template-columns: minmax(0,1fr); gap: 2px; }
+    .org-profile-privacy { align-items: flex-start; }
+    .organization-profile-form .profile-details { grid-template-columns: minmax(0,1fr); }
+  }
+}
