@@ -1,3 +1,4 @@
+import { clickWorkspaceLink } from './workspace-navigation.mjs'
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -181,21 +182,23 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
               await expect(page.getByRole('dialog')).toHaveCount(0)
             })
             await check('constructor protects sidebar navigation and browser Back', async () => {
-              await page.getByRole('link', { name: 'Настройки', exact: true }).click()
+              await clickWorkspaceLink(page, 'Настройки')
               await page.getByRole('button', { name: 'Типы заявок', exact: true }).click()
-              await page.getByRole('button', { name: '+ Создать тип', exact: true }).click()
+              await page.getByRole('button', { name: 'Создать тип', exact: true }).click()
               const builder = page.getByRole('dialog', { name: 'Новый тип заявки', exact: true })
               await builder.getByRole('textbox', { name: 'Название типа', exact: true }).fill('Черновик конструктора')
-              await builder.getByRole('button', { name: '+ Добавить вопрос', exact: true }).click()
+              await builder.getByRole('button', { name: 'Добавить вопрос', exact: true }).click()
               await builder.getByRole('textbox', { name: 'Название вопроса', exact: true }).fill('')
               await page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); if (!event.defaultPrevented) throw Error('Reload was not protected') })
               await builder.getByRole('button', { name: 'Закрыть', exact: true }).first().click()
               await leave().getByRole('button', { name: 'Сохранить черновик и выйти' }).click()
               await expect(builder).toBeHidden()
-              await page.getByRole('button', { name: '+ Создать тип', exact: true }).click()
+              await page.getByRole('button', { name: 'Создать тип', exact: true }).click()
               await builder.getByRole('button', { name: 'Восстановить', exact: true }).click()
               await expect(builder.getByRole('textbox', { name: 'Название вопроса', exact: true })).toHaveValue('')
-              await page.getByRole('link', { name: 'События', exact: true }).evaluate(element => element.click())
+              // The dialog intentionally hides mobile navigation. Exercise the route
+              // guard with the actual sidebar link, without dismissing the dialog.
+              await page.locator('.workspace-sidebar a').filter({ hasText: /^События$/ }).evaluate(element => element.click())
               await expect(leave()).toBeVisible()
               await leave().getByRole('button', { name: 'Продолжить редактирование' }).click()
               await expect(builder.getByRole('textbox', { name: 'Название типа', exact: true })).toHaveValue('Черновик конструктора')
@@ -212,16 +215,16 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
               await expect(row.getByRole('button', { name: 'Отключить подачу', exact: true })).toBeEnabled()
             })
             await check('module filters survive navigation and reload without leaking into documents', async () => {
-              await page.getByRole('link', { name: 'События', exact: true }).click()
+              await clickWorkspaceLink(page, 'События')
               await page.getByRole('button', { name: 'Прошедшие', exact: true }).click()
               await page.getByRole('combobox', { name: 'Точка событий' }).click()
               await page.getByRole('option', { name: 'Вторая точка', exact: true }).click()
               await page.getByRole('textbox', { name: 'Поиск событий', exact: true }).fill('Сохранённый фильтр')
               await expect(page).toHaveURL(/search=/)
-              await page.getByRole('link', { name: /^Документы/ }).click()
+              await clickWorkspaceLink(page, /^Документы/)
               await expect(page.getByRole('combobox', { name: 'Точка документа', exact: true })).toContainText('Все доступные точки')
               assert.notEqual(new URL(page.url()).searchParams.get('pointId'), points[1].id)
-              await page.getByRole('link', { name: 'События', exact: true }).click()
+              await clickWorkspaceLink(page, 'События')
               await expect(page.getByRole('textbox', { name: 'Поиск событий', exact: true })).toHaveValue('Сохранённый фильтр')
               await expect(page.getByRole('combobox', { name: 'Точка событий', exact: true })).toContainText('Вторая точка')
               await page.reload()

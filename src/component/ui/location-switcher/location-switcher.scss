@@ -11,7 +11,11 @@
 .location-switcher__chevron { width: 16px; height: 16px; flex: none; }
 .location-switcher__trigger[aria-expanded=true] .location-switcher__chevron { transform: rotate(180deg); }
 .location-switcher--workspace {
-  .location-switcher__label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .location-switcher__label {
+    flex: 1;
+    min-width: 0;
+    strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
   .location-switcher__heading {
     display: flex;
     align-items: center;
@@ -36,7 +40,6 @@
     background: var(--theme-surface-muted, #f3f2f5);
   }
   .location-switcher__trigger[aria-expanded=true] { border-color: var(--theme-accent-border, #cbb8da); }
-  .location-switcher__current .location-switcher__label { min-width: 0; }
   .location-switcher__popover {
     top: calc(100% + 35px);
     left: auto;

@@ -1,3 +1,4 @@
+import { clickWorkspaceLink } from './workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 
@@ -198,7 +199,7 @@ export async function checkMultipleOrganizationTabs({ context, origin, fixture, 
         const point = index % 2 ? aSecond : bPoint
         await checkWorkspace(tab, expect, organization, point)
         await tab.bringToFront()
-        await tab.getByRole('link', { name: 'События', exact: true }).click()
+        await clickWorkspaceLink(tab, 'События')
         await expect(tab.getByRole('heading', { name: 'События', exact: true })).toBeVisible(rendered)
         const search = tab.getByRole('textbox', { name: 'Поиск событий' })
         await search.fill('Поиск во вкладке ' + index)

@@ -228,7 +228,7 @@ export async function runAvailability({ prisma, env, root, temporary, output, op
           })
           await check('date exceptions replace one day and retry a lost response without duplicate history', async () => {
             await dialog().getByRole('button', { name: 'Исключения · 0', exact: true }).click()
-            await dialog().getByRole('button', { name: '+ Добавить дату', exact: true }).click()
+            await dialog().getByRole('button', { name: 'Добавить дату', exact: true }).click()
             const exception = page.getByRole('dialog', { name: 'Исключение на дату', exact: true })
             await date(exception, 'Дата', tuesday)
             await select('В этот день: доступность', 'Указать время', exception)
@@ -260,7 +260,7 @@ export async function runAvailability({ prisma, env, root, temporary, output, op
             await expect(ownDialog.getByText('Соколов Михаил', { exact: true })).toBeVisible()
             await ownDialog.getByRole('button', { name: 'Исключения · 1', exact: true }).click()
             await shot(employee, 'own-availability')
-            await ownDialog.getByRole('button', { name: '+ Добавить дату', exact: true }).click()
+            await ownDialog.getByRole('button', { name: 'Добавить дату', exact: true }).click()
             const exception = employee.getByRole('dialog', { name: 'Исключение на дату', exact: true })
             await date(exception, 'Дата', nextDay(4), employee)
             await exception.getByRole('button', { name: 'Добавить в правила', exact: true }).click()

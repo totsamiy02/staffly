@@ -1,3 +1,4 @@
+import { clickWorkspaceLink } from './workspace-navigation.mjs'
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { randomUUID, createHash } from 'node:crypto'
@@ -206,15 +207,12 @@ async function verifyWorkspaceNavigation(page, origin, organizationId) {
   const root = `/app/organizations/${organizationId}`
   await page.goto(origin + root + '/settings?section=locations', { waitUntil: 'domcontentloaded' })
   const settings = page.getByRole('heading', { name: 'Точки организации', exact: true })
-  const sidebar = page.getByRole('navigation', { name: 'Разделы организации' })
   await settings.waitFor({ timeout: 10000 })
   for (const [label, path, heading] of [
     [/^Документы(?:\s|$)/, 'documents', page.getByRole('heading', { name: 'Документы', exact: true })],
     ['Настройки', 'settings', settings],
   ]) {
-    const more = sidebar.locator('summary[aria-label="Ещё"]')
-    if (await more.isVisible()) await more.click()
-    await sidebar.getByRole('link', { name: label }).click({ timeout: 10000 })
+    await clickWorkspaceLink(page, label)
     await page.waitForURL(url => url.pathname === `${root}/${path}`, { timeout: 10000 })
     await heading.waitFor({ timeout: 10000 })
   }

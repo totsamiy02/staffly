@@ -116,7 +116,7 @@ export async function runAttention({ prisma, env, root, output, temporary, start
           });
           await check('task execution and review deadlines are separate fields', async () => {
             await page.goto(`${origin}/app/organizations/${org.id}/settings?section=requests`);
-            await page.getByRole('button', {name:'+ Создать тип',exact:true}).click();
+            await page.getByRole('button', {name:'Создать тип',exact:true}).click();
             const dialog = page.getByRole('dialog', {name:'Новый тип заявки',exact:true});
             await dialog.locator('summary').filter({hasText:'Дополнительные настройки'}).click();
             await dialog.getByRole('combobox',{name:/После одобрения/}).click();
