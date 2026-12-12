@@ -153,7 +153,7 @@ export default function OrganizationLayout() {
     navigate({ pathname: location.pathname, search: `?${next}` })
   }
 
-  return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><MemberProfileProvider organization={organization}><div className={mobile ? "app-page app-page--mobile-workspace" : "app-page"}><AppTopbar key={organization.locationId} organization={organization} /><div className={`workspace-shell${!mobile && sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
+  return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><MemberProfileProvider organization={organization}><div className={mobile ? "app-page app-page--mobile-workspace" : "app-page"}><AppTopbar organization={organization} /><div className={`workspace-shell${!mobile && sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
     <aside className="workspace-sidebar" aria-label="Навигация организации">
       <button className="workspace-sidebar__organization workspace-organization-card" type="button" onClick={() => setInfoOrganizationId(organization.id)} aria-label={`Об организации: ${organization.name}`} aria-describedby="workspace-organization-meta" aria-haspopup="dialog" aria-expanded={infoOrganizationId === organization.id}>
         <Avatar url={organization.logoUrl} name={organization.name} className="workspace-sidebar__organization-avatar" eager />

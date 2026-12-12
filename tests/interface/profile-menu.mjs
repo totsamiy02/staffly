@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { expect } from 'playwright/test'
+import { holdRequests } from './hold-requests.mjs'
 
 // Start on the public page in a fresh context, before any workspace CSS loads.
 // Then compare the same account controls across independently loaded routes.
@@ -95,12 +96,21 @@ export async function profileMenuScenarios({page,origin,fixture,browser,preset,r
         if (viewport.width <= 760) await expect(switcher.getByRole('searchbox')).toHaveCount(0)
       }
       const secondPoint = fixture.org.locations.find(point => point.name === 'Вторая точка')
-      await switcher.getByRole('button', { name: /Вторая точка/ }).click()
-      await expect(page).toHaveURL(url => url.searchParams.get('location') === secondPoint.id)
+      const nextOrganization = url => url.pathname === '/api/organizations/' + fixture.org.id
+        && url.searchParams.get('locationId') === secondPoint.id
+      const releasePoint = await holdRequests(page, nextOrganization)
+      try {
+        await switcher.getByRole('button', { name: /Вторая точка/ }).click()
+        await expect(page).toHaveURL(url => url.searchParams.get('location') === secondPoint.id)
+        await trigger.click()
+        await expect(menu).toBeVisible()
+      } finally {
+        await releasePoint()
+      }
+      await expect(page.locator('.workspace-content .workspace-location-banner strong')).toHaveText(secondPoint.name)
       await expect(currentPoint).toHaveText(secondPoint.name)
       await expect(role).toBeVisible()
-
-      await trigger.click()
+      await expect(menu).toBeVisible()
       await menu.getByRole('link', { name: /Настройки профиля/ }).click()
       await expect(page.getByRole('heading', { name: 'Профиль', level: 2, exact: true })).toBeVisible()
       await expect(page.locator('.profile-editor .role-badge')).toHaveCount(0)
