@@ -113,6 +113,9 @@ export default function OrganizationLayout() {
   if (query.isError || !query.data) return <WorkspaceLoadError error={query.error} organizationId={organizationId} retry={() => void query.refetch()} notFound={Boolean(query.error && 'status' in query.error && query.error.status === 404)} />
   const organization = query.data.organization
   const organizationPath = `/app/organizations/${organization.id}`
+  // Persisting the server-selected default can change the query key from
+  // unscoped to scoped without changing the displayed point.
+  const switchingPoint = query.isPlaceholderData && requestedLocationId !== organization.locationId
   const currentSegment = location.pathname.slice(organizationPath.length).split('/').filter(Boolean)[0] ?? ''
   const points = locations.data?.locations ?? (organization.location ? [organization.location] : [])
   const selectablePoints = points.map(point => ({
@@ -187,7 +190,7 @@ export default function OrganizationLayout() {
         <strong title={organization.location?.name}>{organization.location?.name}</strong>
         {locationAddress && <span className="workspace-location-banner__address" title={locationAddress}>{locationAddress}</span>}
       </div>}
-      {query.isPlaceholderData ? <section className="route-loading" role="status">Переключаем точку…</section> : <Routes>
+      {switchingPoint ? <section className="route-loading" role="status">Переключаем точку…</section> : <Routes>
         <Route index element={module(<OrganizationDashboard organization={organization} />)} />
         <Route path="employees" element={module(<OrganizationMembers organization={organization} />)} />
         <Route path="schedule" element={module(<>{!canAccess(organization,'schedule.view') && !canAccess(organization,'schedule.own') && !canAccess(organization,'coverage.view') ? <Navigate to={organizationPath + (canAccess(organization,'statistics.own') ? '/schedule/work-time' : '/schedule/statistics') + location.search} replace/> : <SchedulePage key="calendar" organization={organization}/>}</>)} />

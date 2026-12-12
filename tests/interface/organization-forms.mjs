@@ -361,16 +361,24 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
       ])
       await assertResponseStatus(response, status)
     }
-    await page.goto(`${origin}/app/organizations/${trial.id}/settings?section=subscription`)
-    await expect(current).toHaveText('Бесплатный')
-    const connectBusiness = button(page, 'Подключить Бизнес')
-    await page.evaluate(() => document.fonts.ready)
-    await connectBusiness.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
-    await expect(connectBusiness).toBeInViewport()
-    await connectBusiness.click()
-    await expect(modal).toBeVisible()
-    await button(modal, 'Отмена').click()
-    await expect(modal).toBeHidden()
+    const scopedOrganization = url => url.pathname === `/api/organizations/${trial.id}`
+      && url.searchParams.has('locationId')
+    let scopedReadStarted = false
+    const releaseOrganization = await holdRequests(page, scopedOrganization, () => {
+      scopedReadStarted = true
+      return true
+    })
+    try {
+      await page.goto(`${origin}/app/organizations/${trial.id}/settings?section=subscription`)
+      await expect(current).toHaveText('Бесплатный')
+      await button(page, 'Подключить Бизнес').click()
+      await expect.poll(() => scopedReadStarted).toBe(true)
+      await expect(modal).toBeVisible()
+      await button(modal, 'Отмена').click()
+      await expect(modal).toBeHidden()
+    } finally {
+      await releaseOrganization()
+    }
     assert.equal((await subscription(trial.id)).plan, 'FREE')
     await selectPlan('Подключить Команду', trial.id)
     await expect(current).toHaveText('Команда')
