@@ -208,6 +208,26 @@ export async function checkMultipleOrganizationTabs({ context, origin, fixture, 
       assert.equal(await prisma.authSession.count({ where: { userId: fixture.owner.id, revokedAt: { not: null } } }), 0)
     })
 
+    await check('multitab: quick navigation from employees keeps the events route', async () => {
+      const tab = await track()
+      try {
+        await visit(tab, a, aFirst, 'employees')
+        const search = tab.getByRole('searchbox', { name: 'Поиск сотрудника' })
+        await expect(search).toBeVisible(rendered)
+        const more = tab.locator('.workspace-mobile-more summary')
+        if (await more.isVisible()) await more.click()
+        // Navigate before the queued filter write runs.
+        await tab.getByRole('link', { name: 'События', exact: true }).evaluate(link => {
+          window.addEventListener('input', () => link.click(), { once: true })
+        })
+        await search.fill('Иван')
+        await expect(tab.getByRole('heading', { name: 'События', exact: true })).toBeVisible(rendered)
+        await expect(tab.getByRole('textbox', { name: 'Поиск событий' })).toHaveValue('')
+      } finally {
+        await tab.close()
+      }
+    })
+
     await check('multitab: stale profile edits retain the input and cannot overwrite a newer revision', async () => {
       const [first, second, sibling] = tabs
       await Promise.all([visit(first, a, aFirst, 'settings'), visit(second, b, bPoint, 'settings'), visit(sibling, a, aSecond, 'settings')])
@@ -282,7 +302,7 @@ export async function checkMultipleOrganizationTabs({ context, origin, fixture, 
       }
     })
   } catch (error) {
-    await Promise.allSettled(tabs.slice(0, 3).map((tab, index) => capture(tab, `failure-${index + 1}`)))
+    await Promise.allSettled(tabs.map((tab, index) => capture(tab, `failure-${index + 1}`)))
     throw error
   } finally {
     await Promise.all(tabs.map(tab => tab.close()))

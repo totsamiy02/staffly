@@ -1,6 +1,6 @@
 import { isCurrentTabRecord, readTabValue, writeTabValue } from './tab-storage.ts'
 import { useEffect, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/auth-context.tsx'
 import { isCalendarDate } from '../../shared/date-time.ts'
 type Value = string | number | boolean
@@ -8,6 +8,7 @@ type Filters = Record<string, Value>
 const prefix = 'staffly:module-filters:'
 export function useModuleFilters<T extends Filters>(module: string, organizationId: string, defaults: T, validators: Partial<Record<keyof T, (value: Value) => boolean>> = {}) {
   const { user } = useAuth(), [params, setParams] = useSearchParams()
+  const { pathname } = useLocation()
   const key = prefix + user?.id + ':' + organizationId + ':' + module
   const cache = useRef<{ key: string; values: Record<string, string> }>({ key: '', values: {} })
   if (cache.current.key !== key) {
@@ -27,7 +28,9 @@ export function useModuleFilters<T extends Filters>(module: string, organization
   })) as T
   const serialized = JSON.stringify(values), query = params.toString()
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).toString() !== query) return
+    // Two modules can share the same ?location=… while the next route is loading.
+    // Never let the previous module's defaults navigate back to its own path.
+    if (window.location.pathname !== pathname || new URLSearchParams(window.location.search).toString() !== query) return
     const snapshot = JSON.parse(serialized) as T
     const stored = Object.fromEntries(Object.entries(snapshot).map(([name, value]) => [name, String(value)]))
     cache.current.values = stored
@@ -37,18 +40,21 @@ export function useModuleFilters<T extends Filters>(module: string, organization
       for (const [name, value] of Object.entries(snapshot)) next.set(name, String(value))
       setParams(next, { replace: true })
     }
-  }, [key, serialized, explicit, query, setParams])
+  }, [key, pathname, serialized, explicit, query, setParams])
   function schedule(replace = true) {
     replacePending.current = pending.current ? replacePending.current && replace : replace
     if (!pending.current) {
       // The router may have updated history before React committed the next
       // render. Read the current URL so a fast second edit cannot undo the first.
+      const source = window.location.href
       pending.current = new URLSearchParams(window.location.search)
       // Seed all values: a new URL must not silently reset remembered sibling filters.
       for (const k of keys) if (!pending.current.has(k)) pending.current.set(k, String(values[k]))
       queueMicrotask(() => {
         const next = pending.current; pending.current = null
-        if (next) setParams(next, { replace: replacePending.current })
+        if (next && window.location.pathname === pathname && window.location.href === source) {
+          setParams(next, { replace: replacePending.current })
+        }
       })
     }
     return pending.current
