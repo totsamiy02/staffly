@@ -88,9 +88,9 @@
   // Keep the profile and notification controls reachable while an alert is paused on hover.
   .staffly-notification-stack:has(> .notification-alert) {
     top: auto;
-    bottom: max(16px, env(safe-area-inset-bottom));
+    bottom: calc(16px + var(--workspace-nav-height, env(safe-area-inset-bottom)));
     > .notification-alert {
-      max-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+      max-height: calc(100dvh - 100px - var(--workspace-nav-height, env(safe-area-inset-bottom)));
       overflow-y: auto;
     }
   }

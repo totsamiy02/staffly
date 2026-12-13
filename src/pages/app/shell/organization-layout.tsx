@@ -28,6 +28,7 @@ import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 import { useDocuments } from '../../../app/documents/queries.ts'
 import '../app.scss'
 import DocumentActionsMenu from '../documents/document-actions-menu.tsx'
+import { useFloatingMessages } from '../../../component/ui/toast/toast-context.ts'
 import { useHasOpenDialogs } from '../../../component/ui/modal/dialog-focus.ts'
 import './workspace-mobile.scss'
 import RequestErrorMessage from '../../../component/ui/request-error-message.tsx'
@@ -108,6 +109,7 @@ export default function OrganizationLayout() {
     return () => window.removeEventListener('resize', update)
   }, [])
   const dialogOpen = useHasOpenDialogs()
+  const { setNavigationOpen } = useFloatingMessages()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('staffly:sidebar-collapsed') === 'true' } catch { return false } })
   const [infoOrganizationId, setInfoOrganizationId] = useState<string | null>(null)
   useEffect(() => { setInfoOrganizationId(null) }, [organizationId])
@@ -171,6 +173,7 @@ export default function OrganizationLayout() {
       {mobile ? <nav className="workspace-mobile-nav" hidden={dialogOpen} aria-label="Разделы организации">
         {renderLinks(visibleNavigation.filter(([path]) => mobilePrimary.has(path)))}
         <DocumentActionsMenu key={currentSegment} label="Ещё" closeOnMouseLeave={false}
+          onOpenChange={setNavigationOpen}
           className={`workspace-mobile-more${moreLinks.some(([path]) => currentSegment === path) ? ' is-current' : ''}`}
           trigger={<><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></svg><span>Ещё</span></>}>
           {renderLinks(moreLinks)}

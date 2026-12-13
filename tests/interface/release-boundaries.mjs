@@ -185,6 +185,16 @@ export async function checkReleaseBoundaries({ browser, page, context, contextOp
             const alert = await notice.boundingBox()
             assert(alert.y >= button.y + button.height, 'Floating notification must leave the profile button visible')
           }
+          const more = guestTab.locator('.workspace-mobile-more summary')
+          if (await more.isVisible()) {
+            const nav = await guestTab.locator('.workspace-mobile-nav').boundingBox()
+            const card = await notice.boundingBox()
+            assert(card.y + card.height <= nav.y, 'Floating notification must leave the mobile navigation visible')
+            await more.click()
+            await expect(notice).toBeHidden({ timeout: 1000 })
+            await more.click()
+            await expect(notice).toBeVisible(visible)
+          }
           await activate(publish(guestTab))
           const form = eventForm(guestTab)
           await expect(notice).toBeHidden({ timeout: 1000 })

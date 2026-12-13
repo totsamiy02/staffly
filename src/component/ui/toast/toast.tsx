@@ -17,7 +17,8 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
   const [hovered, setHovered] = useState(false), [focused, setFocused] = useState(false)
   const sequence = useRef(0)
   const dialogOpen = useHasOpenDialogs()
-  const active = dialogOpen ? queue.find(message => !message.deferDuringDialog) : queue[0]
+  const [navigationOpen, setNavigationOpen] = useState(false)
+  const active = dialogOpen || navigationOpen ? queue.find(message => !message.deferDuringDialog) : queue[0]
   const activeId = useRef<string | undefined>(undefined)
   const closingId = useRef<string | undefined>(undefined)
   activeId.current = active?.id
@@ -98,5 +99,5 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
     window.addEventListener('staffly:request-failed',failed)
     return()=>{window.removeEventListener('staffly:request-failed',failed);for(const timer of timers)clearTimeout(timer)}
   },[toast,user?.id])
-  return <ToastContext.Provider value={toast}><FloatingMessagesContext.Provider value={{enqueue,dismiss,remove}}>{children}{createPortal(<div className="staffly-notification-stack" role="region" aria-label="Уведомления">{active && phase !== 'gap' && <div key={active.id} className={`${active.className}${phase === 'closing' && closingId.current === active.id ? ' is-closing' : ''}`} role="status" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false) }}>{active.content}</div>}</div>, document.body)}</FloatingMessagesContext.Provider></ToastContext.Provider>
+  return <ToastContext.Provider value={toast}><FloatingMessagesContext.Provider value={{ enqueue, dismiss, remove, setNavigationOpen }}>{children}{createPortal(<div className="staffly-notification-stack" role="region" aria-label="Уведомления">{active && phase !== 'gap' && <div key={active.id} className={`${active.className}${phase === 'closing' && closingId.current === active.id ? ' is-closing' : ''}`} role="status" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false) }}>{active.content}</div>}</div>, document.body)}</FloatingMessagesContext.Provider></ToastContext.Provider>
 }
