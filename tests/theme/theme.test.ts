@@ -5,6 +5,7 @@ import path from 'node:path'
 import vm from 'node:vm'
 import { test } from 'node:test'
 import ts from 'typescript'
+import { pageSurface } from '../../src/app/route/page-surface.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const bootstrap = readFileSync(path.join(root, 'public/theme-init.js'), 'utf8')
@@ -12,14 +13,29 @@ const storeSource = readFileSync(path.join(root, 'src/app/theme/theme-store.ts')
 const compiled = ts.transpileModule(storeSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023 } }).outputText
 
 type Store = typeof import('../../src/app/theme/theme-store.ts')
-function environment({ saved, systemDark = false, blocked = false }: { saved?: string; systemDark?: boolean; blocked?: boolean } = {}) {
+function environment({ saved, systemDark = false, blocked = false, pathname = '/' }: {
+  saved?: string
+  systemDark?: boolean
+  blocked?: boolean
+  pathname?: string
+} = {}) {
   const values = new Map<string, string>(saved ? [['staffly.theme', saved]] : [])
   const events = new Map<string, Set<(event: unknown) => void>>()
   const mediaListeners = new Set<() => void>()
   const storage = { getItem(key: string) { if (blocked) throw Error('Blocked'); return values.get(key) ?? null }, setItem(key: string, value: string) { if (blocked) throw Error('Blocked'); values.set(key, value) } }
   const media = { matches: systemDark, addEventListener(_type: string, listener: () => void) { mediaListeners.add(listener) }, removeEventListener(_type: string, listener: () => void) { mediaListeners.delete(listener) } }
-  const document = { documentElement: { dataset: {} as { theme?: string }, style: { colorScheme: '' } } }
-  const window = { matchMedia() { return media }, get localStorage() { if (blocked) throw Error('Blocked'); return storage }, addEventListener(type: string, listener: (event: unknown) => void) { const group = events.get(type) ?? new Set(); group.add(listener); events.set(type, group) }, removeEventListener(type: string, listener: (event: unknown) => void) { events.get(type)?.delete(listener) } }
+  const document = { documentElement: { dataset: {} as { theme?: string; page?: string }, style: { colorScheme: '' } } }
+  const window = {
+    location: { pathname },
+    matchMedia() { return media },
+    get localStorage() { if (blocked) throw Error('Blocked'); return storage },
+    addEventListener(type: string, listener: (event: unknown) => void) {
+      const group = events.get(type) ?? new Set()
+      group.add(listener)
+      events.set(type, group)
+    },
+    removeEventListener(type: string, listener: (event: unknown) => void) { events.get(type)?.delete(listener) },
+  }
   const context = vm.createContext({ document, window, localStorage: storage, exports: {} })
   return { context, document, values, mediaListeners, events,
     load() { vm.runInContext(bootstrap, context); vm.runInContext(compiled, context); return context.exports as Store },
@@ -38,6 +54,14 @@ test('first paint and React store agree for saved, system, invalid and blocked p
     const stop = store.startThemeSync()
     assert.equal(store.getTheme(), expected)
     stop()
+  }
+})
+
+test('startup and React use the same canvas for direct entry into each area', () => {
+  for (const pathname of ['/', '/contacts', '/auth', '/auth/yandex', '/verify-email', '/forgot-password', '/reset-password', '/app', '/app/organizations/example', '/workspace', '/guide/profile', '/admin', '/admin/accounts', '/administrator']) {
+    const env = environment({ pathname })
+    env.load()
+    assert.equal(env.document.documentElement.dataset.page, pageSurface(pathname), pathname)
   }
 })
 
