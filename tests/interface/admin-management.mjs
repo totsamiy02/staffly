@@ -15,6 +15,34 @@ export async function checkManagement({page,nav,expect,check,shot,noOverflow,pri
  await check('all four management pages use the shared controls and fit the viewport',async()=>{
   for(const title of ['Безопасность','Резервные копии','Администраторы','Оповещения']){await nav(title);await expect(page.locator('.admin-page-head h1')).toHaveText(title);await noOverflow();await shot('management-'+({'Безопасность':'security','Резервные копии':'backups','Администраторы':'administrators','Оповещения':'alerts'}[title]))}
  })
+ await check('returning from alert rules to the active list reuses loaded data', async () => {
+  await nav('Оповещения')
+  const search = page.getByRole('searchbox', { name: 'Поиск оповещений', exact: true })
+  const pending = page.locator('.admin-read-pending')
+  await expect(search).toBeVisible()
+  await page.getByRole('tab', { name: 'Правила', exact: true }).click()
+  await expect(page.getByRole('tabpanel', { name: 'Правила', exact: true })).toBeVisible()
+  await expect(pending).toHaveCount(0)
+
+  const alertList = url => url.pathname === '/api/admin/management/alerts'
+  const responseGate = Promise.withResolvers()
+  const delayedReads = []
+  const delayAlertList = route => {
+   const delayedRead = responseGate.promise.then(() => route.continue())
+   delayedReads.push(delayedRead)
+   return delayedRead
+  }
+  await page.route(alertList, delayAlertList)
+  try {
+   await page.getByRole('tab', { name: 'Активные', exact: true }).click()
+   await expect(search).toBeVisible()
+   await expect(pending).toHaveCount(0)
+  } finally {
+   responseGate.resolve()
+   await Promise.all(delayedReads)
+   await page.unroute(alertList, delayAlertList)
+  }
+ })
  await check('all nine rule editors keep card geometry stable and show one rounded field border',async()=>{
   await nav('Оповещения');await page.getByRole('tab',{name:'Правила',exact:true}).click();const cards=page.locator('.admin-management-rule');await expect(cards).toHaveCount(9)
   const filters=page.getByRole('group',{name:'Отбор правил'})

@@ -21,6 +21,8 @@ type AlertDetails=Awaited<ReturnType<typeof alertDetails>>
 export default function AlertsPage(){
  const [ruleFilter,setRuleFilter] = useState('all')
  const [params,setParams]=useSearchParams(),view=['history','rules'].includes(params.get('view')??'')?params.get('view')!:'active',query=new URLSearchParams(params)
+ // The tab belongs to the page URL. The API selects alert records by status.
+ query.delete('view')
  if(!query.has('status'))query.set('status',view==='history'?'resolved':'open')
  const {request}=useAdmin(),{data,error,refresh,readState}=useAdminData<AlertsState>('/management/alerts?'+query),action=useAction(refresh),[ackError,setAckError]=useState<Error|null>(null),[pending,setPending]=useState(false)
  if(!data)return <Loading error={error} retry={refresh}/>
