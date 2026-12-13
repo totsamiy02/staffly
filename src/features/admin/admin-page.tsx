@@ -1,3 +1,4 @@
+import Skeleton from '../../component/ui/skeleton.tsx'
 import PrivacyPage from './privacy-page.tsx'
 import MaintenancePage from './service/pages.tsx'
 import AccountServicePage from './service/accounts.tsx'
@@ -85,7 +86,7 @@ export default function AdminPage(){
  const value=useMemo<AdminContextValue>(()=>({access:access??{eligible:false,state:'authenticate'},request,accept,leave}),[access,request,accept,leave])
  useAdminScroll(access?.state==='active')
  const active=access?.eligible&&(access.state==='active'||access.state==='locked'||access.state==='setup-pin')
- if(!access)return <div className="admin-root admin-denied"><main className="admin-auth-card"><h1>Проверяем доступ</h1>{error?<><RequestErrorMessage error={error}/><button className="admin-btn" onClick={()=>void reload()}>Повторить</button></>:<p role="status">Подключаемся…</p>}</main></div>
+ if(!access)return <div className="admin-root admin-denied"><main className="admin-auth-card"><h1>Проверяем доступ</h1>{error?<><RequestErrorMessage error={error}/><button className="admin-btn" onClick={()=>void reload()}>Повторить</button></>:<Skeleton label="Подключаемся…" variant="text" />}</main></div>
  if(!access.eligible)return <div className="admin-root admin-denied"><main className="admin-auth-card"><div className="admin-auth-symbol"><AdminIcon name="shield"/></div><h1>Доступ не предоставлен</h1><p>У этого аккаунта нет прав администратора Staffly.</p><a href="/app" className="admin-btn admin-btn--primary admin-full">К выбору организации</a></main></div>
  return <AdminContext.Provider value={value}><div className={`admin-root ${compactNavigation?'has-compact-navigation':''} ${access.state==='locked'||access.state==='setup-pin'?'is-secured':''}`}>
   <header className="admin-topbar" inert={compactNavigation&&sidebar||undefined}><div className="admin-brand"><Link to="/" aria-label="Staffly — главная"><img src={logo} alt="Staffly"/></Link><i/><span>Управление сервисом</span></div>{access.state==='active'&&<WorkspaceControls/>}<div className="admin-top-controls"><ThemeToggle/><div className="admin-profile"><Avatar url={user?.avatarUrl} name={user?.displayName??''} className="admin-avatar" eager/><div><strong>{user?.displayName}</strong><small>{access?.eligible?'Администратор сервиса':'Аккаунт Staffly'}</small></div></div>{active&&<button type="button" className="admin-btn admin-menu-toggle" aria-label="Открыть навигацию" aria-expanded={sidebar} aria-controls="admin-sidebar" onClick={()=>setSidebar(v=>!v)}><AdminIcon name="menu"/></button>}</div></header>

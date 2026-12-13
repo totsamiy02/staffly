@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { useId, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -109,7 +110,7 @@ export default function DataLifecycleSettings() {
         </section>
         <section className="settings-card account-data-lifecycle__card">
           <h3>Мои обращения</h3>
-          {requests.isPending ? <p role="status">Загрузка…</p> : requests.isError ? <p role="alert">Не удалось загрузить обращения. <button className="app-secondary" onClick={() => void requests.refetch()}>Повторить</button></p> : <>
+          {requests.isPending ? <Skeleton label="Загрузка…" variant="text" /> : requests.isError ? <p role="alert">Не удалось загрузить обращения. <button className="app-secondary" onClick={() => void requests.refetch()}>Повторить</button></p> : <>
             {requests.data.requests.length === 0 && <p>У вас пока нет обращений. После отправки здесь появится статус.</p>}
             {requests.data.requests.map(item => <article className="account-data-lifecycle__request" key={item.id}>
               <strong>{privacyRequestLabels[item.kind]}</strong>
@@ -133,7 +134,7 @@ export default function DataLifecycleSettings() {
           <h3>Удаление аккаунта</h3>
           <p>После подтверждения доступ закрывается, а все сеансы завершаются.</p>
           {status.data && !status.data.cleanupEnabled && <p className="profile-settings-note">Окончательная очистка пока выключена.</p>}
-          {status.isPending ? <p role="status">Проверяем условия…</p> : status.isError ? <p role="alert">Не удалось проверить условия. <button className="app-secondary" onClick={() => void status.refetch()}>Повторить</button></p> : status.data.ownedOrganizations > 0 ? <p>Перед удалением передайте владение действующими организациями или закройте их.</p> : <button className="app-secondary" onClick={() => setDeleting(true)}>Начать удаление</button>}
+          {status.isPending ? <Skeleton label="Проверяем условия…" variant="text" /> : status.isError ? <p role="alert">Не удалось проверить условия. <button className="app-secondary" onClick={() => void status.refetch()}>Повторить</button></p> : status.data.ownedOrganizations > 0 ? <p>Перед удалением передайте владение действующими организациями или закройте их.</p> : <button className="app-secondary" onClick={() => setDeleting(true)}>Начать удаление</button>}
         </section>
       </div>
     </div>

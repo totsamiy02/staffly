@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import type { RequestFailure } from '../../../../app/auth/request-errors.ts'
 import { useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
@@ -54,7 +55,7 @@ export default function AvailabilityWorkspace({ organization }: { organization: 
   if (!requested) return null
   if (!enabled) return <AnimatedOverlay variant="modal" onClose={close}>{dismiss =>
     <DocumentDialog title="Доступность сотрудников" eyebrow="Расписание" onClose={dismiss} className="availability-exception-dialog" scrollBody>
-      {subscription.pending ? <p role="status">Проверяем доступ…</p> : subscription.error ? <RequestErrorState error={subscription.error} onRetry={() => subscription.refresh?.()} /> : <>
+      {subscription.pending ? <Skeleton label="Проверяем доступ…" variant="text" /> : subscription.error ? <RequestErrorState error={subscription.error} onRetry={() => subscription.refresh?.()} /> : <>
         <p className="availability-note">Доступно на тарифах «Команда» и «Бизнес».</p>
         <AvailabilityFooter onClose={dismiss} action="Возможности и лимиты" onSave={() => { dismiss(); subscription.choose('TEAM') }} />
       </>}
@@ -183,7 +184,7 @@ function AvailabilityDialog({ organization, memberId, own, members, listError, r
       >
         {!own && <EmployeePicker members={members} value={memberId ?? ''} onChange={id => void safety.close(() => onSelect(id))} disabled={save.isPending} />}
         {!!listError && !own && <RequestErrorState error={listError} onRetry={retryList} />}
-        {query.isPending && <p className="app-state" role="status">Загружаем доступность…</p>}
+        {query.isPending && <Skeleton label="Загружаем доступность…" />}
         {query.isError && <RequestErrorState error={query.error} onRetry={() => void query.refetch()} />}
         {data && config && <>
           {own && <div className="availability-person availability-own-person">
@@ -258,7 +259,7 @@ function AvailabilityDialog({ organization, memberId, own, members, listError, r
             </article>)}</div>
           </>}
           {tab === 'history' && <>
-            {history.isPending && <p role="status">Загружаем историю…</p>}
+            {history.isPending && <Skeleton label="Загружаем историю…" variant="text" />}
             {history.isError && <RequestErrorState error={history.error} onRetry={() => void history.refetch()} />}
             {history.isSuccess && <AvailabilityHistory key={history.data.events[0]?.id ?? 'empty'} history={history.data} timezone={data.timezone} organizationId={organization.id} memberId={data.memberId} />}
           </>}

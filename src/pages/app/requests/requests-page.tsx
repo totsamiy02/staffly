@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import ModuleIcon from '../../../component/ui/module-icon.tsx'
 import { useModuleFilters } from '../../../app/workspace/module-filters.ts'
 import AsyncPanel from '../../../component/ui/async-panel.tsx'
@@ -272,7 +273,7 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
       pending={list.isLoading}
       identity={`${scope}:${page}:${pointId}:${memberId}:${from}:${to}:${status}:${typeId}:${role}:${debouncedSearch}`}
       minHeight={320}>
-      {list.isLoading ? <div className="app-state"><span className="app-spinner" />Загружаем заявки…</div> : list.isError ? <div className="app-state">
+      {list.isLoading ? <Skeleton label="Загружаем заявки…" /> : list.isError ? <div className="app-state">
         <p>Не удалось загрузить заявки.</p>
         <button className="app-secondary" onClick={() => void list.refetch()}>Повторить</button>
       </div> : !list.data?.requests.length ? <div className="requests-empty">

@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import ReplacementDialog from '../availability/replacement-dialog.tsx'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import { AvailabilityIcon } from '../availability/availability-elements.tsx'
@@ -259,7 +260,7 @@ export default function SchedulePage({ organization, historyMode = false }: { or
       </DocumentActionsMenu></div>
 
     <UnassignedShiftsNotice shifts={visibleShifts} />
-    <AsyncPanel pending={schedule.isLoading || schedule.isPlaceholderData} identity={`${month}:${calendarView}`} minHeight={630} label="Загружаем расписание" pendingContent={calendarView === 'month' || calendarView === 'week' ? <div className="schedule-calendar-skeleton" aria-hidden="true">{weekDays.map(day => <span key={day}>{day}</span>)}{displayedDays.map(day => <div key={day}><i /><i /><i /></div>)}</div> : undefined}>{schedule.isLoading ? <div className="schedule-state"><span className="app-spinner" />Загружаем расписание…</div> : schedule.isError ? <div className="schedule-state"><strong>Не удалось загрузить расписание</strong><p>{schedule.error instanceof Error ? schedule.error.message : 'Попробуйте ещё раз.'}</p><button className="app-secondary" onClick={() => void schedule.refetch()}>Повторить</button></div> : <>
+    <AsyncPanel pending={schedule.isLoading || schedule.isPlaceholderData} identity={`${month}:${calendarView}`} minHeight={630} label="Загружаем расписание" pendingContent={calendarView === 'month' || calendarView === 'week' ? <div className="schedule-calendar-skeleton" aria-hidden="true">{weekDays.map(day => <span key={day}>{day}</span>)}{displayedDays.map(day => <div key={day}><i className="staffly-skeleton-shape" /><i className="staffly-skeleton-shape" /><i className="staffly-skeleton-shape" /></div>)}</div> : undefined}>{ schedule.isError ? <div className="schedule-state"><strong>Не удалось загрузить расписание</strong><p>{schedule.error instanceof Error ? schedule.error.message : 'Попробуйте ещё раз.'}</p><button className="app-secondary" onClick={() => void schedule.refetch()}>Повторить</button></div> : <>
       <div className="schedule-workspace"><div className="schedule-workspace__main" data-view={calendarView}>{calendarView === 'day' || calendarView === 'list' ? <ScheduleAgenda days={calendarView === 'day' ? [previewDate] : range.days.filter(day => day.startsWith(month))} shifts={visibleShifts} timezone={organization.timezone} timeline={calendarView === 'day'} onShift={(day, shift) => { setPreviewDate(day); chooseDay(day); setFocusedShiftId(shift.id) }} /> : <div className={`schedule-calendar-wrap${schedule.isPlaceholderData ? ' is-updating' : ''}`} ref={calendarRef} style={{ '--calendar-weeks': displayedDays.length / 7 } as CSSProperties} aria-busy={schedule.isPlaceholderData}>
         <div className={`schedule-calendar${coverageEnabled && showCoverage ? ' schedule-calendar--coverage' : ''}`} role="group" aria-label={`Календарь: ${formatMonth(month)}`}>
           {weekDays.map(day => <div className="schedule-calendar__weekday" aria-hidden="true" key={day}>{day}</div>)}
@@ -296,7 +297,7 @@ export default function SchedulePage({ organization, historyMode = false }: { or
 
     {offersOpen && <ShiftOffersPanel organization={organization} offerId={searchParams.get('offer')} onOffer={id => openOffer(id)} onClose={closeOffers} />}
     {offeringShift && <ShiftOfferForm organization={organization} shift={offeringShift} onClose={() => setOfferingShift(null)} onCreated={id => openOffer(id)} />}
-    {dayOffShift && <AnimatedOverlay variant="modal" onClose={() => setDayOffShift(null)}>{close => <Suspense fallback={<div className="route-loading" role="status">Загрузка формы…</div>}><RequestForm organization={organization} initialSystemCode="DAY_OFF" initialShiftId={dayOffShift.id} onClose={close} /></Suspense>}</AnimatedOverlay>}
+    {dayOffShift && <AnimatedOverlay variant="modal" onClose={() => setDayOffShift(null)}>{close => <Suspense fallback={<Skeleton label="Загрузка формы…" variant="page" className="route-loading" />}><RequestForm organization={organization} initialSystemCode="DAY_OFF" initialShiftId={dayOffShift.id} onClose={close} /></Suspense>}</AnimatedOverlay>}
     {selectedDate && !adding && !editing && !offersOpen && !offeringShift && !searchParams.has('absences') && <AnimatedOverlay variant="modal" className="day-schedule-overlay" onClose={closeDay}>{close => <DaySchedulePanel
       key={selectedDate}
       date={selectedDate}

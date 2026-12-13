@@ -1,3 +1,4 @@
+import Skeleton from '../../component/ui/skeleton.tsx'
 import PublishedMarkdown from '../../features/public-content/published-markdown.tsx'
 import { usePublishedContent,usePublishedGuideCatalog,usePublishedGuideCatalogState,mergeGuideArticles } from '../../features/public-content/content.tsx'
 import { GuideJourney, GuideModule } from './guide-journey.tsx'
@@ -162,7 +163,7 @@ export default function GuidePage() {
   return <div ref={root} className="guide-page"><a className="guide-skip" href="#guide-content">К содержимому</a>
     <Header />
 
-    <main ref={main} tabIndex={-1} id="guide-content" className={`guide-main${article ? ' guide-main--article' : ''}`} key={location.pathname}>{home || categoryId ? <GuideCatalog categoryId={categoryId} /> : article ? <GuideArticleView key={article.slug} article={article} /> :slug&&catalog.isPending?<p role="status">Загружаем статью…</p>: <GuideNotFound />}</main>
+    <main ref={main} tabIndex={-1} id="guide-content" className={`guide-main${article ? ' guide-main--article' : ''}`} key={location.pathname}>{home || categoryId ? <GuideCatalog categoryId={categoryId} /> : article ? <GuideArticleView key={article.slug} article={article} /> :slug&&catalog.isPending?<Skeleton label="Загружаем статью…" variant="text" />: <GuideNotFound />}</main>
     <footer className="guide-footer"><span>Staffly · Справочник для всех команд</span><span>Примеры вымышлены</span></footer>
   </div>
 }

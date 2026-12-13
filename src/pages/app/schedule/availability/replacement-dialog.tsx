@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
@@ -83,7 +84,7 @@ export default function ReplacementDialog({ organization, shiftId, onClose, onSa
           changePage(1)
         }} />
       </label>
-      {query.isPending && <p className="app-state" role="status">Проверяем сотрудников…</p>}
+      {query.isPending && <Skeleton label="Проверяем сотрудников…" />}
       {query.isError && <RequestErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {data && <>
         <div className="replacement-group-heading"><h3>Подходят · {data.pagination.available}</h3><small>Сначала доступные для этой смены</small></div>

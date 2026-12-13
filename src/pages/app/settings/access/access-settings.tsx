@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import ConfirmationDialog from '../../../../component/ui/modal/confirmation-dialog.tsx'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import { LockBadge } from '../../subscriptions/plan-ui.tsx'
@@ -61,7 +62,7 @@ export default function AccessSettings({ organization }: { organization: Organiz
         <div className="access-role-totals"><span>Все роли <b>{allRoles.length}</b></span><span>Свои роли <b>{allRoles.filter(role => !role.systemCode).length}</b></span></div>
         <label className="access-search"><AccessIcon name="search" /><input type="search" aria-label="Поиск ролей" placeholder="Найти роль" value={search} onChange={event => setSearch(event.target.value)} /></label>
       </div>
-      {roles.isLoading ? <div className="access-empty">Загружаем роли…</div> : roles.isError ? <div className="app-alert app-alert--error">{errorText(roles.error)} <button onClick={() => void roles.refetch()}>Повторить</button></div> : <div className="access-table-wrap">
+      {roles.isLoading ? <Skeleton label="Загружаем роли…" className="access-empty" /> : roles.isError ? <div className="app-alert app-alert--error">{errorText(roles.error)} <button onClick={() => void roles.refetch()}>Повторить</button></div> : <div className="access-table-wrap">
         <table className="access-table access-roles-table"><thead><tr><th scope="col">Роль</th><th scope="col">Тип роли</th><th scope="col">Сотрудники</th><th scope="col"><span className="access-sr-only">Действия</span></th></tr></thead>
           <tbody>{visibleRoles.map(role => <tr key={role.id}>
             <td><div className="access-role-name"><span className={`access-tile access-tile--${role.systemCode === 'OWNER' ? 'owner' : role.systemCode ? 'neutral' : 'custom'}`}><AccessIcon name={role.systemCode === 'OWNER' ? 'crown' : role.systemCode === 'ADMIN' ? 'shield' : 'people'} /></span><div><strong>{role.name}</strong><small>{role.description || 'Собственный набор прав для вашей команды'}</small></div></div></td>
@@ -81,7 +82,7 @@ export default function AccessSettings({ organization }: { organization: Organiz
 
     <section className="access-card access-history">
       <button className="access-history__toggle" aria-expanded={showAudit} onClick={() => setShowAudit(!showAudit)}><span className="access-tile access-tile--neutral"><AccessIcon name="history" /></span><span><strong>История изменений доступа</strong><small>Создание ролей, изменение прав и назначений</small></span><AccessIcon name="chevron" /></button>
-      {showAudit && <div className="access-audit">{audit.isLoading ? <p className="access-empty">Загрузка…</p> : audit.isError ? <p className="form-inline-error">{errorText(audit.error)}</p> : !audit.data?.entries.length ? <p className="access-empty">Изменений пока нет.</p> : audit.data.entries.map(entry => <div key={entry.id}><span className="access-audit__dot" /><div><strong>{auditLabels[entry.action] ?? entry.action}</strong>{entry.details.name && <span>{entry.details.name}</span>}</div><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', year: 'numeric' })}</time></div>)}</div>}
+      {showAudit && <div className="access-audit">{audit.isLoading ? <Skeleton label="Загрузка…" className="access-empty" /> : audit.isError ? <p className="form-inline-error">{errorText(audit.error)}</p> : !audit.data?.entries.length ? <p className="access-empty">Изменений пока нет.</p> : audit.data.entries.map(entry => <div key={entry.id}><span className="access-audit__dot" /><div><strong>{auditLabels[entry.action] ?? entry.action}</strong>{entry.details.name && <span>{entry.details.name}</span>}</div><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', year: 'numeric' })}</time></div>)}</div>}
     </section>
 
     {deleting && <AnimatedOverlay variant="modal" dismissible={!remove.isPending} onClose={() => setDeleting(null)}>{close => <ConfirmationDialog title="Удалить роль?" resource={deleting.name} eyebrow="Роли и доступ" className="access-dialog" onClose={close} busy={remove.isPending} error={remove.error ? errorText(remove.error) : undefined} disabled={!replacement} confirmLabel="Заменить и удалить" pendingLabel="Удаляем…" onConfirm={() => remove.mutate()}><AccessNote><strong>Назначения нужно заменить</strong><p>Сотрудников с этой ролью: {deleting.memberCount}. Выберите роль, которую они получат вместо неё.</p></AccessNote>
@@ -93,7 +94,7 @@ export default function AccessSettings({ organization }: { organization: Organiz
 
 export function MemberAccessDialog({ org, memberId, onClose }: { org: string; memberId: string; onClose: () => void }) {
   const query = useMemberAccess(org, memberId)
-  return <AnimatedOverlay variant="modal" onClose={onClose}>{close => <DocumentDialog title="Доступ сотрудника" eyebrow="Роли и области действия" className="access-dialog access-member-dialog" onClose={close}>{query.isLoading ? <p className="access-empty">Загружаем доступ…</p> : query.isError ? <p className="form-inline-error">{errorText(query.error)}</p> : query.data && <MemberAccessEditor key={memberId} org={org} memberId={memberId} data={query.data} onClose={close} />}</DocumentDialog>}</AnimatedOverlay>
+  return <AnimatedOverlay variant="modal" onClose={onClose}>{close => <DocumentDialog title="Доступ сотрудника" eyebrow="Роли и области действия" className="access-dialog access-member-dialog" onClose={close}>{query.isLoading ? <Skeleton label="Загружаем доступ…" className="access-empty" /> : query.isError ? <p className="form-inline-error">{errorText(query.error)}</p> : query.data && <MemberAccessEditor key={memberId} org={org} memberId={memberId} data={query.data} onClose={close} />}</DocumentDialog>}</AnimatedOverlay>
 }
 
 function MemberAccessEditor({ org, memberId, data, onClose }: { org: string; memberId: string; data: MemberAccess; onClose: () => void }) {

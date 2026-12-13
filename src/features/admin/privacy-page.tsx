@@ -1,3 +1,4 @@
+import Skeleton from '../../component/ui/skeleton.tsx'
 import { useState, type FormEvent } from 'react'
 import { useAdmin, useAdminData } from './admin-data.tsx'
 import Select from '../../component/ui/select/select.tsx'
@@ -45,7 +46,7 @@ export default function PrivacyPage() {
 
   return <section className="admin-privacy">
     <header><h1>Персональные данные</h1><p>Сведения об операторе, сервисах и обращениях пользователей.</p></header>
-    {!queue.data && !queue.error ? <p role="status">Загрузка…</p> : queue.error ? <p role="alert">{queue.error.message} <button type="button" className="admin-btn" onClick={queue.refresh}>Повторить</button></p> : queue.data && <>
+    {!queue.data && !queue.error ? <Skeleton label="Загрузка…" variant="text" /> : queue.error ? <p role="alert">{queue.error.message} <button type="button" className="admin-btn" onClick={queue.refresh}>Повторить</button></p> : queue.data && <>
       <div className="admin-privacy__summary">
         <section><h2>Документы</h2><p>{queue.data.operator.name ?? 'Реквизиты требуют подтверждения'}</p><a href="/contacts" target="_blank" rel="noopener">Контакты и реквизиты</a></section>
         <section><h2>Размещение данных</h2><p>Договоры, регионы и схема передачи требуют подтверждения оператора.</p></section>

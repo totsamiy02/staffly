@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import MinorInvitationNotice from './minor-invitation-notice.tsx'
 import DocumentDialog from '../../../component/ui/modal/document-dialog.tsx'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
@@ -156,7 +157,7 @@ export default function MemberInvitations({ organization, onClose }: { organizat
           </div>}
         </div>
         {error && <p className="app-alert app-alert--error" role="alert">{error}</p>}
-        {activeInvitations.isLoading && <p className="active-invitations__state">Загружаем активные приглашения…</p>}
+        {activeInvitations.isLoading && <Skeleton label="Загружаем активные приглашения…" className="active-invitations__state" />}
         {invitations.length > 0 && <div className="active-invitations">
           <h3>Активные приглашения</h3>
           {invitations.map(invitation => <div className={`active-invitation${removing === invitation.id ? ' is-removing' : ''}`} key={invitation.id}>

@@ -220,6 +220,7 @@
     line-height:1.7;
   }
   &.member-personnel--loading {
+    > .staffly-skeleton { flex: 1; }
     display:flex;
     align-items:center;
     justify-content:center;

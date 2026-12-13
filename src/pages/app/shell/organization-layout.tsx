@@ -1,3 +1,5 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
+import { PageSkeleton } from '../../../component/ui/skeleton.tsx'
 import AvailabilityWorkspace from '../schedule/availability/availability-workspace.tsx'
 import SelfExitWorkspace from '../organizations/self-exit-work.tsx'
 import { writeTabValue } from '../../../app/workspace/tab-storage.ts'
@@ -109,7 +111,7 @@ export default function OrganizationLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('staffly:sidebar-collapsed') === 'true' } catch { return false } })
   const [infoOrganizationId, setInfoOrganizationId] = useState<string | null>(null)
   useEffect(() => { setInfoOrganizationId(null) }, [organizationId])
-  if (query.isLoading) return <main className="app-loading"><span /></main>
+  if (query.isLoading) return <PageSkeleton sidebar label="Загружаем организацию…" />
   if (query.isError || !query.data) return <WorkspaceLoadError error={query.error} organizationId={organizationId} retry={() => void query.refetch()} notFound={Boolean(query.error && 'status' in query.error && query.error.status === 404)} />
   const organization = query.data.organization
   const organizationPath = `/app/organizations/${organization.id}`
@@ -124,7 +126,7 @@ export default function OrganizationLayout() {
   }))
   const locationAddress = organization.location?.kind==='REMOTE'?'Удалённая точка':[organization.location?.city, organization.location?.address].filter(Boolean).join(' · ')
   const allowed = location.pathname.startsWith(organizationPath+'/schedule/drafts') || !currentSegment || currentSegment==='settings' && (organization.owner || sectionParams.get('section') === 'subscription') || (modulePermissions[currentSegment]??[]).some(p=>canAccess(organization,p))
-  const module = (content: ReactNode) => !allowed ? <section className="workspace-problem"><h1>Раздел недоступен</h1><p>Владелец может изменить вашу роль и доступ к этой точке.</p><Link className="app-secondary" to={organizationPath}>На главную</Link></section> : <ModuleErrorBoundary key={location.pathname + organization.locationId} organizationPath={organizationPath}><Suspense fallback={<section className="route-loading" role="status">Загрузка раздела…</section>}>{content}</Suspense></ModuleErrorBoundary>
+  const module = (content: ReactNode) => !allowed ? <section className="workspace-problem"><h1>Раздел недоступен</h1><p>Владелец может изменить вашу роль и доступ к этой точке.</p><Link className="app-secondary" to={organizationPath}>На главную</Link></section> : <ModuleErrorBoundary key={location.pathname + organization.locationId} organizationPath={organizationPath}><Suspense fallback={<Skeleton label="Загрузка раздела…" variant="page" className="route-loading" />}>{content}</Suspense></ModuleErrorBoundary>
   function toggleSidebar() {
     setSidebarCollapsed((value) => {
       try { window.localStorage.setItem('staffly:sidebar-collapsed', String(!value)) } catch { /* Keep the current preference in memory. */ }
@@ -190,7 +192,7 @@ export default function OrganizationLayout() {
         <strong title={organization.location?.name}>{organization.location?.name}</strong>
         {locationAddress && <span className="workspace-location-banner__address" title={locationAddress}>{locationAddress}</span>}
       </div>}
-      {switchingPoint ? <section className="route-loading" role="status">Переключаем точку…</section> : <Routes>
+      {switchingPoint ? <Skeleton label="Переключаем точку…" variant="page" className="route-loading" /> : <Routes>
         <Route index element={module(<OrganizationDashboard organization={organization} />)} />
         <Route path="employees" element={module(<OrganizationMembers organization={organization} />)} />
         <Route path="schedule" element={module(<>{!canAccess(organization,'schedule.view') && !canAccess(organization,'schedule.own') && !canAccess(organization,'coverage.view') ? <Navigate to={organizationPath + (canAccess(organization,'statistics.own') ? '/schedule/work-time' : '/schedule/statistics') + location.search} replace/> : <SchedulePage key="calendar" organization={organization}/>}</>)} />

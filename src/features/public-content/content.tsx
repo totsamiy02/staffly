@@ -1,3 +1,4 @@
+import Skeleton from '../../component/ui/skeleton.tsx'
 import { useQuery } from '@tanstack/react-query'
 /* oxlint-disable react/only-export-components -- Public content hook and renderer share the contract. */
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
@@ -83,7 +84,7 @@ export function mergeGuideArticles(original: GuideArticle[], published: Publishe
 }
 export function PublishedMarkdown(props: { children: string; anchorPrefix?: string; preservedAnchors?: string[] }) {
 
-  return <Suspense fallback={<p role="status">Загружаем текст…</p>}>
+  return <Suspense fallback={<Skeleton label="Загружаем текст…" variant="text" />}>
     <MarkdownContent {...props} />
   </Suspense>
 }

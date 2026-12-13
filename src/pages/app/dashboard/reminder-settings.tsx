@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useEmailPreferences, type EmailSettings } from '../../../app/notifications/email-preferences-query.ts';
@@ -12,7 +13,7 @@ export default function ReminderSettings({ onClose }: { onClose: () => void }) {
 function ReminderDialog({ onClose }: { onClose: () => void }) {
   const { query, mutation } = useEmailPreferences(onClose);
   return <DocumentDialog title="Напоминания" eyebrow="Уведомления" className="attention-settings" busy={mutation.isPending} onClose={onClose} description="На сайте напоминания приходят автоматически. Выберите, что дополнительно получать на почту.">
-    {query.isPending ? <p role="status">Загружаем настройки…</p> : query.isError || !query.data ? <div role="alert"><p>Не удалось загрузить настройки.</p><button className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div>
+    {query.isPending ? <Skeleton label="Загружаем настройки…" variant="text" /> : query.isError || !query.data ? <div role="alert"><p>Не удалось загрузить настройки.</p><button className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div>
       : <ReminderForm key={query.data.revision} settings={query.data} busy={mutation.isPending} onClose={onClose} onSave={categories => mutation.mutate({ categories })} />}
   </DocumentDialog>;
 }

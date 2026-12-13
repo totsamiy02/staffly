@@ -1,3 +1,4 @@
+import Skeleton from '../../component/ui/skeleton.tsx'
 import { useSearchParams } from 'react-router-dom'
 import { AdminLink as Link } from './admin-link.tsx'
 import AdminTable from './admin-table.tsx'
@@ -16,7 +17,7 @@ function RecentEvents() {
   const { data, error, refresh, readState } = useAdminData<AdminEventResult>('/monitoring/events?page=1')
   return <Panel title="Последние события" subtitle="Действия и изменения в сервисе" className="admin-overview-events" action={<Link className="admin-text-link" to="/admin/events">Все события</Link>}>
     <ReadError error={error} retry={refresh} state={readState}/>
-    {!data ? !error && <p className="admin-overview-loading" role="status">Загружаем события…</p> : data.items.length ? <ol className="admin-overview-timeline">
+    {!data ? !error && <Skeleton label="Загружаем события…" className="admin-overview-loading" /> : data.items.length ? <ol className="admin-overview-timeline">
       {data.items.slice(0, 4).map(event => <li key={event.id} className={event.outcome === 'FAILED' ? 'is-failed' : undefined}>
         <span className={`admin-overview-event-dot ${event.outcome === 'SUCCEEDED' ? '' : 'is-warning'}`} aria-hidden="true"/>
         <div><Link className="admin-overview-event-title" to={'/admin/events?eventSearch=' + encodeURIComponent(event.id)}>{event.label}</Link>

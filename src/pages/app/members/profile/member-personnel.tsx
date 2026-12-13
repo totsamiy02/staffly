@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -45,8 +46,8 @@ export default function MemberPersonnel({ organizationId, memberId, locationId, 
 
   if (query.isPending) {
     return (
-      <section className="member-profile-block member-personnel member-personnel--loading" role="status">
-        <span className="app-spinner" /><p>Загружаем карточку…</p>
+      <section className="member-profile-block member-personnel member-personnel--loading">
+        <Skeleton label="Загружаем карточку…" variant="text" />
       </section>
     )
   }
@@ -118,7 +119,7 @@ export default function MemberPersonnel({ organizationId, memberId, locationId, 
           {historyPage && (
             <div className="member-personnel-history">
               {query.isPlaceholderData || !history ? (
-                <p className="member-personnel__history-empty" role="status">Загружаем изменения…</p>
+                <Skeleton label="Загружаем изменения…" className="member-personnel__history-empty" />
               ) : history.items.length ? (
                 <ChangeTimeline items={history.items} labels={personnelLabels} />
               ) : (

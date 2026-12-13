@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../../app/auth/auth-context.tsx';
@@ -24,7 +25,7 @@ export default function TimeCorrectionDialog({ organizationId, shiftId, location
   const query = useQuery({ queryKey: ['time-correction', organizationId, locationId, shiftId], queryFn: () => apiRequest<Data>(endpoint), staleTime: 0, refetchOnWindowFocus: false, gcTime: 0 });
   const [busy, setBusy] = useState(false);
   return <AnimatedOverlay variant="modal" className="time-correction-overlay" dismissible={!busy} onClose={onClose}>{close => <DocumentDialog title="Исправить рабочее время" eyebrow="Учёт времени" className="time-correction-dialog" busy={busy} onClose={close}>
-    {query.isPending ? <div className="app-state" role="status"><span className="app-spinner" />Загружаем смену…</div> : query.isError ? <div className="app-state" role="alert"><p>{query.error.message}</p><button className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div> : <CorrectionForm key={query.data.shift.updatedAt} data={query.data} endpoint={endpoint} organizationId={organizationId} close={close} onBusy={setBusy} refresh={() => void query.refetch()} saved={onClose} />}
+    {query.isPending ? <Skeleton label="Загружаем смену…" /> : query.isError ? <div className="app-state" role="alert"><p>{query.error.message}</p><button className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div> : <CorrectionForm key={query.data.shift.updatedAt} data={query.data} endpoint={endpoint} organizationId={organizationId} close={close} onBusy={setBusy} refresh={() => void query.refetch()} saved={onClose} />}
   </DocumentDialog>}</AnimatedOverlay>;
 }
 function CorrectionForm({ data, endpoint, organizationId, close, onBusy, refresh, saved }: {

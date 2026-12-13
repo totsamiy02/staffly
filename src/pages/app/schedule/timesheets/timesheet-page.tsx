@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { WorkTimeRulesButton } from '../time/work-time-totals.tsx';
 import { workTimeStateNames } from '../../../../shared/work-time.ts';
 import TimesheetDisclosure, { TimesheetFileIcon } from './timesheet-disclosure.tsx';
@@ -93,7 +94,7 @@ export default function TimesheetPage({ organization }: {
     setOperation(null);
     setParams(current => { const next = new URLSearchParams(current); next.set('month', value); return next; });
   }
-  if (subscription.pending) return <div className="route-loading" role="status">Проверяем доступ…</div>;
+  if (subscription.pending) return <Skeleton label="Проверяем доступ…" variant="page" className="route-loading" />;
   if (subscription.error) return <RequestErrorState error={subscription.error} onRetry={() => subscription.refresh?.()} />;
   const tariffRejected = !query.isFetching && (query.error as { code?: string } | null)?.code === 'SUBSCRIPTION_FEATURE_REQUIRED';
   const reportsPermitted = canAccess(organization, 'reports.preview');
@@ -126,8 +127,7 @@ export default function TimesheetPage({ organization }: {
         </span>
         <WorkTimeRulesButton />
       </div>
-      {query.isPending ? <div className="app-state" role="status">
-        <span className="app-spinner" />Загружаем табель…</div> : query.isError ? <>
+      {query.isPending ? <Skeleton label="Загружаем табель…" /> : query.isError ? <>
           <RequestErrorState error={query.error} onRetry={() => void query.refetch()} />
 
         </> : data && <>

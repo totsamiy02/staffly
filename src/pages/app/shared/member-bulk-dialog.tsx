@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../../app/auth/auth-context.tsx'
@@ -257,9 +258,7 @@ export default function MemberBulkDialog({ organizationId, target, onClose, onSa
             : selectionCount >= 100 ? 'За один раз можно изменить до 100 назначений.' : notes[target.kind]}
         </p>
       </>}
-      {!snapshot && candidates.isPending && <div className="member-bulk-empty" role="status">
-        <span className="app-spinner" />Загружаем сотрудников…
-      </div>}
+      {!snapshot && candidates.isPending && <Skeleton label="Загружаем сотрудников…" />}
       {!snapshot && candidates.isError && <div className="member-bulk-load-error">
         <RequestErrorMessage error={candidates.error} />
         <button type="button" className="app-secondary" onClick={() => void candidates.refetch()}>Повторить</button>

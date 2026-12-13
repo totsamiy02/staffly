@@ -83,7 +83,7 @@ export function DocumentForm({ organizationId, folders, folderId, item, revision
     {!item && assignAfterUpload && <p className="request-form-note">Следующим шагом выберите получателей. Загруженный документ сохранится, даже если вы отложите назначение.</p>}
     {item && <p className="request-form-note">Сейчас документ доступен: {visibilityLabels[item.visibility]}{item.targetMember ? ` · ${item.targetMember.name}` : ''}. Незавершённые ознакомления нужно отменить перед ограничением доступа получателей.</p>}
     {item && <p className="request-form-note">Файл не заменяется. Новую редакцию загрузите отдельным документом.</p>}
-    {busy && !item && <p className="document-upload-pending" role="status"><span className="app-spinner" />Загружаем и проверяем файл…</p>}
+    {busy && !item && <p className="document-upload-pending" role="status"><span className="staffly-skeleton-shape staffly-skeleton-indicator" aria-hidden="true" />Загружаем и проверяем файл…</p>}
     <OperationStatus state={busy ? { phase: 'running', message: uploadedId ? 'Файл загружен, сохраняем результат…' : 'Загружаем и сохраняем документ…' } : error ? { phase: 'failed', message: error } : null} />
     <footer><button className="app-secondary" type="button" disabled={busy} onClick={onClose}>Отмена</button><button className="app-primary" disabled={busy}>{uploadedId && !busy ? 'Продолжить назначение' : busy ? item ? 'Сохраняем…' : 'Загружаем…' : item ? 'Сохранить' : assignAfterUpload ? 'Загрузить и продолжить' : 'Загрузить'}</button></footer>
   </form></DocumentDialog>

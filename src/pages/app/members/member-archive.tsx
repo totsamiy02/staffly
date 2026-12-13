@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import EmploymentPeriods from '../../../component/ui/employment-periods/employment-periods.tsx'
@@ -86,7 +87,7 @@ export default function MemberArchive({ organization, navigation }: MemberArchiv
         </label>
       </div>
       {archive.isPending ? (
-        <div className="app-state" role="status">Загружаем архив…</div>
+        <Skeleton label="Загружаем архив…" />
       ) : archive.isError ? (
         <div className="app-state" role="alert">
           <p>{archive.error.message}</p>

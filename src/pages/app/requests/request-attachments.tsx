@@ -1,3 +1,4 @@
+import ProgressiveImage from '../../../component/ui/progressive-image.tsx'
 import ConfirmationDialog from '../../../component/ui/modal/confirmation-dialog.tsx'
 import { useFormSafety } from '../../../app/forms/use-form-safety.ts'
 import { useToastFeedback } from '../../../component/ui/toast/toast-context.ts'
@@ -100,7 +101,7 @@ export default function RequestAttachments({ attachments, events, canRemove, org
           onClick={() => setPreview(null)}
           aria-label="Закрыть просмотр">×</button>
       </div>
-      {preview.mimeType === 'application/pdf' ? <iframe title="Просмотр PDF" src={preview.url} /> : <img src={preview.url} alt="Предпросмотр вложения" />}
+      {preview.mimeType === 'application/pdf' ? <iframe title="Просмотр PDF" src={preview.url} /> : <ProgressiveImage src={preview.url} alt="Предпросмотр вложения" />}
     </div>}
     {removed.length > 0 && <div className="request-removed-attachments" aria-label="Удалённые вложения">
       {removed.map(event => <p key={event.id}>

@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../app/auth/auth-context.tsx';
@@ -61,7 +62,7 @@ function TransferForm({ request, task, onClose, onTransferred }: {
     if (memberAvailable && !mutation.isPending) mutation.mutate();
   }}>
     <header><h3>{action}</h3><p>{task ? 'У задачи сейчас нет доступного исполнителя. Срок и история сохранятся.' : 'Изменится только текущий этап. Срок и следующие этапы сохранятся.'}</p></header>
-    {candidates.isPending ? <p role="status">{task ? 'Загружаем доступных сотрудников…' : 'Загружаем доступных согласующих…'}</p>
+    {candidates.isPending ? <Skeleton label={task ? 'Загружаем доступных сотрудников…' : 'Загружаем доступных согласующих…'} />
       : candidates.isError ? <div role="alert"><RequestErrorMessage error={candidates.error} /><button type="button" className="app-secondary" onClick={() => void candidates.refetch()}>Повторить</button></div>
         : !candidates.data?.members.length ? <p>{task ? 'Нет доступных сотрудников с правом работы с задачами в этой точке.' : 'Нет другого доступного согласующего с нужными правами в этой точке.'}</p>
           : <>

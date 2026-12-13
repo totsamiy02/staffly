@@ -73,7 +73,6 @@
 .app-state { display: flex; min-height: 180px; align-items: center; justify-content: center; gap: 12px; color: var(--theme-text,#666); }
 
 
-@keyframes app-spin { to { transform: rotate(360deg); } }
 
 .organizations-page { width: min(calc(100% - 48px), 1180px); margin: 0 auto; padding: 64px 0 90px; }
 .organizations-page__heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 42px; }

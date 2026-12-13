@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { Link } from 'react-router-dom'
 import { useDraftInbox, draftStatusLabels } from '../../../../app/schedule/planning/team-planning.ts'
 import { displayDate, formatTime, zonedDateAndTime } from '../../../../app/schedule/date-utils.ts'
@@ -6,7 +7,7 @@ import PlanningIcon from './planning-icon.tsx'
 import './team-planning.scss'
 export default function DraftInbox({organization}:{organization:OrganizationSummary}) {
   const query=useDraftInbox(organization.id)
-  if(query.isLoading)return <section className="planning-card draft-inbox"><p className="planning-footnote">Загружаем согласования графика…</p></section>
+  if(query.isLoading)return <section className="planning-card draft-inbox"><Skeleton label="Загружаем согласования графика…" className="planning-footnote" /></section>
   if(query.isError)return <section className="planning-card draft-inbox"><p>Не удалось загрузить согласования. <button className="planning-text-button" onClick={()=>void query.refetch()}>Повторить</button></p></section>
   if(!query.data?.drafts.length)return null
   return <section className="draft-inbox"><header><span><PlanningIcon name="people"/></span><div><h2>Согласование графика</h2><p>Предварительные смены и ответы команды</p></div><Link className="app-secondary" to={`/app/organizations/${organization.id}/schedule/drafts?location=${organization.locationId}`}>Все графики</Link></header>

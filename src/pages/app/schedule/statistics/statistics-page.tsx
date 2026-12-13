@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { useEffect, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { canAccess } from '../../../../app/access/catalog.ts'
@@ -124,7 +125,7 @@ export default function StatisticsPage({ organization }: { organization: Organiz
       </div>
       <AsyncPanel pending={statistics.isLoading} identity={`${month}:${allTime}:${memberState}:${sort}:${direction}:${page}:${debouncedSearch}`} minHeight={350}>
         {statistics.isLoading ? (
-          <div className="schedule-state"><span className="app-spinner" />Считаем рабочее время…</div>
+          <Skeleton label="Считаем рабочее время…" />
         ) : statistics.isError ? (
           <div className="schedule-state"><strong>Не удалось загрузить статистику</strong><button className="app-secondary" onClick={() => void statistics.refetch()}>Повторить</button></div>
         ) : (
@@ -186,7 +187,7 @@ export default function StatisticsPage({ organization }: { organization: Organiz
         <AnimatedOverlay variant="modal" onClose={() => setSelectedMember(null)}>
           {close => (
             <DocumentDialog title="Рабочее время сотрудника" eyebrow="Статистика" scrollBody className="statistics-member-dialog" onClose={close}>
-              {detail.isLoading ? <div className="schedule-state"><span className="app-spinner" /></div> : detail.isError ? <div className="schedule-state">Не удалось загрузить данные сотрудника.</div> : detail.data && (
+              {detail.isLoading ? <Skeleton label="Загружаем данные…" /> : detail.isError ? <div className="schedule-state">Не удалось загрузить данные сотрудника.</div> : detail.data && (
                 <WorkTimePanel historyPending={detail.isPlaceholderData} data={detail.data} onShift={id => { setSelectedShift(id); setAuditPage(1) }} onPage={setHistoryPage} />
               )}
             </DocumentDialog>

@@ -1,3 +1,4 @@
+import Skeleton from '../../component/ui/skeleton.tsx'
 import { Children, isValidElement, lazy, Suspense, useLayoutEffect, useRef, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -64,7 +65,7 @@ export default function PublishedMarkdown({ children, anchorPrefix = '', preserv
           {children}
         </pre>,
 
-        code: ({ children, className }) => className === 'language-staffly-example' && guideExampleIds.includes(String(children).trim() as GuideExampleId) ? <Suspense fallback={<p role="status">Загружаем пример…</p>}>
+        code: ({ children, className }) => className === 'language-staffly-example' && guideExampleIds.includes(String(children).trim() as GuideExampleId) ? <Suspense fallback={<Skeleton label="Загружаем пример…" variant="text" />}>
           <Example example={String(children).trim() as GuideExampleId} />
         </Suspense> : <code className={className}>
           {children}

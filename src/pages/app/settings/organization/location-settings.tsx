@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import ModuleIcon from '../../../../component/ui/module-icon.tsx'
 import { MemberBulkAction } from '../../shared/member-bulk-dialog.tsx'
 import { AccessIcon } from '../access/access-elements.tsx'
@@ -145,7 +146,7 @@ export default function LocationSettings({ organization }: { organization: Organ
     {error && !pointDialog && !closing && <p className="app-alert app-alert--error" role="alert"><RequestErrorMessage error={error}/></p>}
     <article className="settings-card settings-card--list"><header><h2>Точки организации</h2><p>Данные, контакты, часы работы и сотрудники рабочих точек.</p></header>
       {points.isLoading ? (
-        <p role="status">Загружаем точки…</p>
+        <Skeleton label="Загружаем точки…" variant="text" />
       ) : points.isError ? (
         <p role="alert">
           Не удалось загрузить точки.{' '}

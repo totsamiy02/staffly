@@ -1,3 +1,4 @@
+import ProgressiveImage from '../progressive-image.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useMediaSession } from '../../../app/auth/auth-context.tsx'
@@ -32,7 +33,14 @@ export default function Avatar({ url, name, className, eager = false }: AvatarPr
   }, [key, privateMedia, image.data])
   const denied = image.isError && [401, 403, 404].includes((image.error as Error & { status?: number })?.status ?? 0)
   const source = privateMedia ? !denied && object?.key === key ? object.url : null : url
+  const pending = privateMedia && url && !source && !image.isError
   return <span ref={container} className={`${className} media-avatar`} aria-hidden="true">
-    {source && failedUrl !== source ? <img src={source} alt="" loading={eager ? 'eager' : 'lazy'} draggable={false} onError={() => setFailedUrl(source)} /> : name.trim().slice(0, 1).toUpperCase()}
+    {source && failedUrl !== source ? <ProgressiveImage
+      src={source}
+      alt=""
+      loading={eager ? 'eager' : 'lazy'}
+      draggable={false}
+      onError={() => setFailedUrl(source)}
+    /> : pending ? <span className="staffly-skeleton-shape" /> : name.trim().slice(0, 1).toUpperCase()}
   </span>
 }

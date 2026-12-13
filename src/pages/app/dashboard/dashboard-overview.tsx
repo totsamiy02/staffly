@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import AttentionPanel from './attention-panel.tsx'
 import LocationSwitcher from '../../../component/ui/location-switcher/location-switcher.tsx'
 import TimeCorrectionAction from '../schedule/time/time-correction-action.tsx'
@@ -33,7 +34,7 @@ function Panel({ title, action, children, className = '' }: { title: string; act
 }
 
 function QueryState({ loading, error, retry, empty, children }: { loading: boolean; error: boolean; retry: () => unknown; empty?: string; children?: ReactNode }) {
-  if (loading) return <p className="dashboard-empty" role="status">Загружаем…</p>
+  if (loading) return <Skeleton label="Загружаем…" className="dashboard-empty" />
   if (error) return <div className="dashboard-empty" role="alert">Не удалось загрузить данные. <button type="button" onClick={() => void retry()}>Повторить</button></div>
   return empty ? <p className="dashboard-empty">{empty}</p> : children
 }

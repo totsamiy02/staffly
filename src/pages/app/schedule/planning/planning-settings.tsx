@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { useFormSafety } from '../../../../app/forms/use-form-safety.ts'
 import { useFormSafetyContext } from '../../../../app/forms/form-safety-context.ts'
 import AsyncPanel from '../../../../component/ui/async-panel.tsx'
@@ -63,7 +64,7 @@ export default function PlanningSettings({ organization }: { organization: Organ
   function editTemplate(value: ShiftTemplate | null) { setTemplate(value); setTemplateName(value?.name ?? ''); setPositionId(value?.positionId ?? ''); setStartTime(value?.startTime ?? '09:00'); setEndTime(value?.endTime ?? '18:00'); setOvernight(Boolean(value?.endDayOffset)) }
   function submitPosition(event: FormEvent) { event.preventDefault(); void save('/schedule/positions' + (position ? '/' + position.id : ''), { name, isActive: position?.isActive ?? true }, position ? 'PATCH' : 'POST').then(saved => { if (saved) editPosition(null) }) }
   function submitTemplate(event: FormEvent) { event.preventDefault(); void save('/schedule/templates' + (template ? '/' + template.id : ''), { name: templateName, positionId: positionId || null, startTime, endTime, endDayOffset: overnight ? 1 : 0, isActive: template?.isActive ?? true }, template ? 'PATCH' : 'POST').then(saved => { if (saved) editTemplate(null) }) }
-  if (planning.isLoading) return <article className="settings-card"><p>Загружаем настройки расписания…</p></article>
+  if (planning.isLoading) return <article className="settings-card"><Skeleton label="Загружаем настройки расписания…" variant="text" /></article>
   if (planning.isError) return <article className="settings-card"><p>Не удалось загрузить настройки расписания.</p><button className="app-secondary" onClick={() => void planning.refetch()}>Повторить</button></article>
   const data = planning.data!
   if (!canManage) return <article className="settings-card"><div><h2>Рабочее время</h2><p>Месячная норма: {data.monthlyWorkMinutes ? data.monthlyWorkMinutes / 60 + ' ч' : 'не задана'}. Должности и шаблоны настраивает администратор.</p></div></article>

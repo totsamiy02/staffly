@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -68,7 +69,7 @@ function ExitWorkDialog({ organization, exitId, onClose }: { organization: Organ
           <button className="app-secondary" disabled={cancel.isPending} onClick={close}>Закрыть</button>
         </footer>}
       >
-        {query.isPending && <p className="self-exit-loading" role="status">Загружаем рабочие назначения…</p>}
+        {query.isPending && <Skeleton label="Загружаем рабочие назначения…" className="self-exit-loading" />}
         {query.isError && <RequestErrorState error={query.error} onRetry={() => void query.refetch()} />}
         {data && <>
           <div className="leave-identity">
@@ -211,7 +212,7 @@ function ExitAssigneePicker({ organizationId, exitId, selection, locationName, o
             placeholder="Фамилия или имя"
           />
         </label>
-        {query.isPending && <p className="self-exit-loading" role="status">Загружаем сотрудников…</p>}
+        {query.isPending && <Skeleton label="Загружаем сотрудников…" className="self-exit-loading" />}
         {query.isError && <RequestErrorState error={query.error} onRetry={() => void query.refetch()} />}
         {query.isSuccess && <>
           <div className="self-exit-candidates">

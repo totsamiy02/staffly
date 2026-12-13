@@ -1,5 +1,7 @@
+import { hasLoadingSidebar, pageSurface } from './app/route/page-surface.ts'
+import { PageSkeleton } from './component/ui/skeleton.tsx'
 import { PublicServiceNotice } from './features/public-content/content.tsx'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Header from './component/header/header.tsx'
 import Footer from './component/footer/footer.tsx'
@@ -37,6 +39,8 @@ const AdminPage = lazy(() => import('./features/admin/admin-page.tsx'))
 function App() {
   const [cookieSettings, setCookieSettings] = useState(false)
   const pathname = useLocation().pathname
+  const surface = pageSurface(pathname)
+  useLayoutEffect(() => { document.documentElement.dataset.page = surface }, [surface])
   const isAuthPage = ['/auth', '/auth/yandex', '/verify-email', '/forgot-password', '/reset-password'].includes(pathname)
   const isAppPage = pathname === '/app' || pathname.startsWith('/app/')
   const isGuidePage = pathname === '/guide' || pathname.startsWith('/guide/')
@@ -51,14 +55,14 @@ function App() {
       {!hidePublicFrame && <Header />}
       {isAuthPage && <div className="auth-theme-control"><ThemeToggle /></div>}
 
-      <Suspense fallback={<main className="route-loading" role="status">Загрузка…</main>}>
+      <Suspense fallback={<PageSkeleton surface={surface} sidebar={hasLoadingSidebar(pathname)} />}>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/admin/*" element={<ProtectedRoute><AdminPage /></ProtectedRoute>} />
-        <Route path="/guide" element={<Suspense fallback={<main className="app-loading" aria-label="Загрузка справочника"><span /></main>}><GuidePage /></Suspense>} />
-        <Route path="/guide/category/:categoryId" element={<Suspense fallback={<main className="app-loading" aria-label="Загрузка справочника"><span /></main>}><GuidePage /></Suspense>} />
-        <Route path="/guide/:slug" element={<Suspense fallback={<main className="app-loading" aria-label="Загрузка справочника"><span /></main>}><GuidePage /></Suspense>} />
-        <Route path="/guide/*" element={<Suspense fallback={<main className="app-loading" aria-label="Загрузка справочника"><span /></main>}><GuidePage /></Suspense>} />
+        <Route path="/guide" element={<GuidePage />} />
+        <Route path="/guide/category/:categoryId" element={<GuidePage />} />
+        <Route path="/guide/:slug" element={<GuidePage />} />
+        <Route path="/guide/*" element={<GuidePage />} />
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/auth/yandex" element={<YandexCompletePage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />

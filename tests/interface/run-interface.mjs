@@ -145,7 +145,7 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                   })
                   results.checks.push({ browser: name, preset, name: 'workspace-location-text-fits', passed: pointTextFits })
                 }
-                await page.waitForFunction(() => !document.querySelector('[aria-modal=true] .app-spinner'))
+                await page.waitForFunction(() => !document.querySelector('[aria-modal=true] .staffly-skeleton'))
                 await page.waitForTimeout(220)
                 const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
                 entry.violations = audit.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary, html: n.html })) }))
@@ -173,12 +173,24 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
               }
             }
             const captureState = async (caseName, page, error) => {
-              await page.waitForFunction(() => !document.querySelector('[aria-modal=true] .app-spinner'))
+              await page.waitForFunction(() => !document.querySelector('[aria-modal=true] .staffly-skeleton'))
               await page.waitForTimeout(220)
               const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
               const entry = { browser: name, preset, name: caseName, route: 'dialog', error, geometry: await pageGeometry(page), violations: audit.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary, html: n.html })) })) }
               results.pages.push(entry); await page.screenshot({ path: path.join(output, `${name}-${preset}-${caseName}.png`), animations: 'disabled' }); await save()
               if (options.quiet !== 'true') console.log(JSON.stringify({ browser: name, preset, dialog: caseName, violations: entry.violations.map(v => v.id), error }))
+            }
+            if (options.loading === 'true') {
+              try {
+                const { checkLoading } = await import('./loading-scenarios.mjs')
+                await checkLoading({ page: anonPage, workspace: ownerPage, organizationId: fixture.org.id, origin, theme, check: (scenario, passed) => {
+                  results.checks.push({ browser: name, preset, name: scenario, passed })
+                  assert(passed, scenario)
+                } })
+              } catch (error) {
+                results.errors.push({ browser: name, preset, scenario: 'loading', error: error.message })
+                await anonPage.screenshot({ path: path.join(output, name + '-' + preset + '-loading-failure.png') })
+              }
             }
             if (routes.some(([route]) => route === 'auth' || route === 'home')) { try { await publicScenarios({ page: anonPage, origin, browser: name, preset, results, capture: captureState }) } catch (error) { results.errors.push({ browser: name, preset, scenario: 'public-keyboard', error: error.message }) } }
             if (options.modals === 'true') await modalScenarios({ page: ownerPage, origin, fixture, capture: captureState })

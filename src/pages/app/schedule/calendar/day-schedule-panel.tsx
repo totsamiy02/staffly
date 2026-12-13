@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { calculateWorkTime, workTimeStateNames } from '../../../../shared/work-time.ts'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { displayDate, formatDuration, shiftState, formatTime, zonedDateAndTime } from '../../../../app/schedule/date-utils.ts'
@@ -61,7 +62,7 @@ export default function DaySchedulePanel({ date, timezone, locationName, locatio
     </div>}
   </>}>
     <div ref={body} className="day-schedule-panel__body" tabIndex={0} aria-label={activeTab === 'shifts' ? 'Список смен и отсутствий' : 'Потребность дня'}>
-      {loading && <div className="day-schedule-panel__empty" role="status">Загружаем расписание…</div>}
+      {loading && <Skeleton label="Загружаем расписание…" className="day-schedule-panel__empty" />}
       {retrySchedule && !loading && <div className="day-schedule-panel__empty">
         <strong role="alert">Не удалось загрузить расписание</strong>
         <button type="button" className="app-secondary" onClick={retrySchedule}>Повторить</button>

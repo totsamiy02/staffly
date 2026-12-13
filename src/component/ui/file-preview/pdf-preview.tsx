@@ -1,3 +1,4 @@
+import Skeleton from '../skeleton.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { getDocument, GlobalWorkerOptions, TextLayer, version, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -54,9 +55,9 @@ export default function PdfPreview({ blob, slides = false }: { blob: Blob; slide
   }, [pdf, page, width, zoom])
   return <div className="file-preview-reader"><div className="file-preview-toolbar">{pdf && <PageControls page={page} count={pdf.numPages} onChange={setPage} noun={slides ? 'Слайд' : 'Страница'} />}<ZoomControls zoom={zoom} setZoom={setZoom} /></div>
     {passwordPrompt && <form className="file-preview-password" onSubmit={event => { event.preventDefault(); passwordCallback.current?.(password); setPassword(''); setPasswordPrompt(false); setBusy(true) }}><label>Пароль PDF<input type="password" autoComplete="off" value={password} onChange={e => setPassword(e.target.value)} required /></label><button className="app-primary">Открыть</button><p>Пароль используется только в этом окне.</p></form>}
-    {busy && <div className="file-preview-status" role="status"><span className="app-spinner" />Подготавливаем страницу…</div>}
     {error && <p className="file-preview-status" role="alert">{error}</p>}
-    <div className="file-preview-scroll" ref={scroll} tabIndex={0} aria-label={slides ? 'Просмотр слайда' : 'Просмотр страницы'} onKeyDown={event => { if (event.target !== event.currentTarget || !pdf) return; if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); setPage(p => Math.min(pdf.numPages, p + 1)) } if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); setPage(p => Math.max(1, p - 1)) } }}>
-      <div ref={sheet} className="file-preview-pdf-page" style={{ visibility: pdf && !passwordPrompt ? 'visible' : 'hidden' }}><canvas ref={canvas} aria-label={`${slides ? 'Слайд' : 'Страница'} ${page}`} /><div ref={text} className="textLayer" /></div>
+    <div className="file-preview-scroll file-preview-scroll--pdf" ref={scroll} tabIndex={0} aria-label={slides ? 'Просмотр слайда' : 'Просмотр страницы'} onKeyDown={event => { if (event.target !== event.currentTarget || !pdf) return; if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); setPage(p => Math.min(pdf.numPages, p + 1)) } if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); setPage(p => Math.max(1, p - 1)) } }}>
+      {busy && <Skeleton label="Подготавливаем страницу…" variant="preview" className="file-preview-pdf-skeleton" />}
+      <div ref={sheet} className="file-preview-pdf-page" style={{ visibility: pdf && !passwordPrompt && !busy ? 'visible' : 'hidden' }}><canvas ref={canvas} aria-label={`${slides ? 'Слайд' : 'Страница'} ${page}`} /><div ref={text} className="textLayer" /></div>
     </div></div>
 }

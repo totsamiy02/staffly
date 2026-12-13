@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="referrer" content="no-referrer" />
     <script src="/theme-init.js"></script>
+    <link rel="stylesheet" href="/first-paint.css" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!--staffly-head:start-->
     <title>Staffly — управление персоналом</title>
@@ -13,7 +14,15 @@
     <!--staffly-head:end-->
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="app-loading staffly-boot" role="status" aria-label="Загружаем Staffly…">
+        <span class="staffly-skeleton-shape" aria-hidden="true"></span>
+        <span class="staffly-skeleton-shape" aria-hidden="true"></span>
+        <span class="staffly-skeleton-shape" aria-hidden="true"></span>
+        <span class="staffly-skeleton-shape" aria-hidden="true"></span>
+        <span class="staffly-skeleton-shape" aria-hidden="true"></span>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

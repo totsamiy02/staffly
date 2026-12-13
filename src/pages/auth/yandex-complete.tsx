@@ -1,3 +1,4 @@
+import Skeleton from '../../component/ui/skeleton.tsx'
 import { useRegistrationVersions } from './registration-versions.ts'
 import RequestErrorMessage from '../../component/ui/request-error-message.tsx'
 import { useState, type FormEvent } from 'react'
@@ -44,7 +45,7 @@ export default function YandexCompletePage() {
   return <main className="auth"><div className="auth__panel auth__panel--message auth__yandex-panel">
     <Link className="auth__brand" to="/">Staffly</Link>
     <div className="auth__provider-label"><YandexMark /><span>Вход через Яндекс</span></div>
-    {query.isPending ? <p role="status">Проверяем данные аккаунта…</p> : query.isError ? <><h1>Не удалось продолжить вход</h1><p role="alert"><RequestErrorMessage error={query.error} /></p><button className="auth__text-button" type="button" onClick={() => void query.refetch()}>Повторить</button><Link className="auth__text-button" to="/auth">Вернуться ко входу</Link></> : data && <>
+    {query.isPending ? <Skeleton label="Проверяем данные аккаунта…" variant="text" /> : query.isError ? <><h1>Не удалось продолжить вход</h1><p role="alert"><RequestErrorMessage error={query.error} /></p><button className="auth__text-button" type="button" onClick={() => void query.refetch()}>Повторить</button><Link className="auth__text-button" to="/auth">Вернуться ко входу</Link></> : data && <>
       <h1>{data.mode === 'register' ? 'Завершите регистрацию' : 'Подключите Яндекс к аккаунту'}</h1>
       <div className="auth__yandex-identity"><strong>{[data.lastName, data.firstName].filter(Boolean).join(' ') || 'Аккаунт Яндекса'}</strong><span>{data.email}</span></div>
       <p>{data.mode === 'register' ? 'Создадим профиль Staffly с именем и аватаром из Яндекса. Пароль можно добавить позже в настройках.' : data.canConfirmPassword ? 'Аккаунт с этой почтой уже есть. Введите пароль Staffly, чтобы связать способы входа и сохранить ваши организации и данные.' : 'Аккаунт с этой почтой уже есть. Войдите привычным способом, подтвердите почту при необходимости и подключите Яндекс в настройках безопасности.'}</p>

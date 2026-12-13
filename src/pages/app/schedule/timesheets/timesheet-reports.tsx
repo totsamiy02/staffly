@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { lazy, Suspense, useState } from 'react'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import type { OrganizationSummary } from '../../../../app/organizations/types.ts'
@@ -34,7 +35,7 @@ export default function TimesheetReports({ organization, month, compact = false 
       {open && subscription.available('reports') && (
         <AnimatedOverlay variant="modal" dismissible={!busy} onClose={() => setOpen(false)}>
           {close => (
-            <Suspense fallback={<div className="route-loading" role="status">Загружаем отчёт…</div>}>
+            <Suspense fallback={<Skeleton label="Загружаем отчёт…" variant="page" className="route-loading" />}>
               <ReportDialog organization={organization} month={month} onClose={close} onBusy={setBusy} />
             </Suspense>
           )}

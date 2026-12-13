@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import Skeleton from './skeleton.tsx'
 import './async-panel.scss'
 
 function PendingPanel({ label, children }: { label: string; children?: ReactNode }) {
-  const [visible, setVisible] = useState(false)
-  useEffect(() => { const timer = window.setTimeout(() => setVisible(true), 180); return () => window.clearTimeout(timer) }, [])
-  return <div className={`async-panel__pending${visible ? ' is-visible' : ''}${children ? ' async-panel__pending--custom' : ''}`} role="status" aria-label={label}>{children ?? <><span /><span /><span /></>}</div>
+  return children
+    ? <div className="async-panel__pending" role="status" aria-label={label}>{children}</div>
+    : <Skeleton label={label} className="async-panel__pending" />
 }
 
 /** Keeps layout steady without showing stale rows under new filters. */
@@ -25,7 +26,6 @@ export default function AsyncPanel({ pending, identity = '', minHeight = 240, la
     const animations: Animation[] = []
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (previousHeight && Math.abs(previousHeight - nextHeight) > 1) animations.push(element.animate([{ height: `${previousHeight}px`, overflow: 'clip' }, { height: `${nextHeight}px`, overflow: 'clip' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' }))
-      animations.push(body.animate([{ opacity: .35, transform: 'translate3d(12px,0,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' }))
     }
     const observer = new ResizeObserver(() => { lastHeight.current = Math.max(minHeight, body.getBoundingClientRect().height) })
     observer.observe(body)

@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -97,7 +98,7 @@ export default function SelfExitDialog({ organizationId, onClose, onCompleted }:
             </button>}
         </footer>}
       >
-        {query.isPending && !submitted && <p className="self-exit-loading" role="status">Проверяем участие и рабочие назначения…</p>}
+        {query.isPending && !submitted && <Skeleton label="Проверяем участие и рабочие назначения…" className="self-exit-loading" />}
         {query.isError && !submitted && <RequestErrorState error={query.error} onRetry={() => void query.refetch()} />}
         {data && <>
           <div className="leave-identity">

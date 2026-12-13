@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -144,7 +145,7 @@ function BalanceWorkspace({ organization, initialMember, onClose }: { organizati
             {current.balance.configured ? 'Скорректировать' : 'Начать учёт'}
           </button>}
         </div>
-        {history.isLoading ? <p role="status" className="app-state">Загружаем историю…</p> : history.isError ? <RequestErrorState error={history.error} onRetry={() => void history.refetch()} /> : history.data && <>
+        {history.isLoading ? <Skeleton label="Загружаем историю…" /> : history.isError ? <RequestErrorState error={history.error} onRetry={() => void history.refetch()} /> : history.data && <>
           {history.data.balance.configured && <>
             <BalanceNumbers balance={history.data.balance} />
             <p className="vacation-balance-caption">Норма: {history.data.balance.annualDays} дн./год · Стаж: {history.data.balance.serviceMonths} полных мес. · Начислено{history.data.balance.openingDate ? ' после переноса' : ''}: {balanceDays(history.data.balance.accrued)} дн. · Исключено из стажа: {history.data.balance.excludedDays} дн.</p>

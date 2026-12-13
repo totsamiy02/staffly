@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import RequestAssignment from './reviewer-transfer.tsx'
 import { openingHoursConfirmationFrom } from '../../../shared/organization-profile.ts'
 import OpeningHoursWarning from '../organizations/opening-hours-warning.tsx'
@@ -155,9 +156,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
     eyebrow="Заявки"
     onClose={onClose}
     headerContent={request ? <></> : undefined}>
-    {detail.isLoading ? <div className="app-state">
-      <span className="app-spinner" />
-    </div> : detail.isError || !request ? <div className="app-state">
+    {detail.isLoading ? <Skeleton label="Загружаем заявку…" /> : detail.isError || !request ? <div className="app-state">
       <p>Не удалось открыть заявку.</p>
       <button className="app-secondary" onClick={() => void detail.refetch()}>Повторить</button>
     </div> : <>

@@ -1,3 +1,4 @@
+import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { useFormSafety } from '../../../../app/forms/use-form-safety.ts'
 import OperationStatus from '../../../../component/ui/operation-status.tsx'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
@@ -18,7 +19,7 @@ export default function TeamPlanningSettings({organization}:{organization:Organi
   const [pending,setPending]=useState<Settings|null>(null),[error,setError]=useState('')
   const [failedAttempt,setFailedAttempt]=useState<Settings|null>(null)
   useFormSafety({ scope: 'team-settings:' + organization.id, value: pending, dirty: false, busy: !!pending })
-  if(settings.isLoading)return <p className="planning-empty">Загружаем настройки планирования…</p>
+  if(settings.isLoading)return <Skeleton label="Загружаем настройки планирования…" className="planning-empty" />
   if(settings.isError||!settings.data)return <p className="form-inline-error" role="alert">Не удалось загрузить настройки. <button onClick={()=>void settings.refetch()}>Повторить</button></p>
   const value=pending??settings.data,manage=!!(organization.owner||organization.organizationPermissions?.includes('schedule.settings')),busy=!!pending
   async function save(next:Settings) {

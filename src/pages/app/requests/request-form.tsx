@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import OperationStatus from '../../../component/ui/operation-status.tsx'
 import { useFormSafety } from '../../../app/forms/use-form-safety.ts'
 import RequestTypeChooser from './types/request-type-chooser.tsx'
@@ -219,7 +220,7 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
     onClose={() => void safety.close(onClose)}
     title={type?.systemCode === 'SICK' ? request ? 'Изменить сообщение' : 'Сообщить об отсутствии' : request ? 'Редактировать заявку' : 'Создать заявку'}>
     <form ref={safety.ref} onSubmit={submit}>
-      {typeQuery.isLoading ? <p className="app-state"><span className="app-spinner" />Загружаем типы заявок…</p> : typeQuery.isError ? <div className="app-state">
+      {typeQuery.isLoading ? <Skeleton label="Загружаем типы заявок…" /> : typeQuery.isError ? <div className="app-state">
         <p>Не удалось загрузить типы заявок.</p>
         <button
           type="button"

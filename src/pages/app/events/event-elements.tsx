@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import type { ReactNode } from 'react'
 import { participantLabel } from '../../../app/organizations/format.ts'
 import { useLocationAccent } from '../../../app/organizations/location-tones.ts'
@@ -19,5 +20,5 @@ export function EventRowContent({ event, compact = false }: { event: StaffEvent;
   return <><EventDateTile event={event} /><span className="event-row__body"><strong>{event.title}</strong><span>{eventTime(event)}{event.place ? ` · ${event.place}` : event.meetingUrl ? ' · Онлайн' : ''}{compact ? ` · ${eventTimezoneLabel(event.timezone)}` : ''}</span>{!compact && <small>{event.recipientCount} {participantLabel(event.recipientCount)} · {eventTimezoneLabel(event.timezone)}</small>}</span><span className="event-row__meta"><EventScope event={event} />{event.cancelledAt ? <span className="event-status event-status--cancelled">Отменено</span> : event.status === 'ONGOING' ? <span className="event-status">Идёт сейчас</span> : event.typeLabel && !compact ? <small>{event.typeLabel}</small> : null}</span></>
 }
 export function EventState({ loading, error, retry, children }: { loading: boolean; error: boolean; retry: () => unknown; children: ReactNode }) {
-  return loading ? <div className="events-empty" role="status"><span className="app-spinner" />Загружаем события…</div> : error ? <div className="events-empty" role="alert">Не удалось загрузить события.<button className="app-secondary" onClick={() => void retry()}>Повторить</button></div> : children
+  return loading ? <Skeleton label="Загружаем события…" /> : error ? <div className="events-empty" role="alert">Не удалось загрузить события.<button className="app-secondary" onClick={() => void retry()}>Повторить</button></div> : children
 }

@@ -1,3 +1,4 @@
+import ProgressiveImage from '../../component/ui/progressive-image.tsx'
 import { calculateWorkTime } from '../../shared/work-time.ts'
 import ScheduleAgenda from '../app/schedule/calendar/schedule-agenda.tsx'
 import WorkTimePanel from '../app/schedule/time/work-time-panel.tsx'
@@ -51,8 +52,24 @@ const event: StaffEvent = {
 
 
 /** Actual presentational components, with local fictional data. No API, auth, or organization context. */
+const guideScreenshots: Partial<Record<GuideExampleId, { width: number; height: number }>> = {
+  'profile-save': { width: 1120, height: 708 },
+  'location-switcher': { width: 270, height: 572 },
+  'holiday-dates': { width: 1000, height: 600 },
+}
+
 export default function GuideExample({ example }: { example: GuideExampleId }) {
-  if (['profile-save','location-switcher','holiday-dates'].includes(example)) return <div className="guide-example guide-example--screenshot"><img src={`/guide/examples/${example}.webp`} alt={guideExampleLabels[example]} loading="lazy" decoding="async" /></div>
+  const screenshot = guideScreenshots[example]
+  if (screenshot) return <div className="guide-example guide-example--screenshot">
+    <ProgressiveImage
+      src={`/guide/examples/${example}.webp`}
+      previewSrc={`/guide/examples/${example}-preview.webp`}
+      alt={guideExampleLabels[example]}
+      loading="lazy"
+      width={screenshot.width}
+      height={screenshot.height}
+    />
+  </div>
   return <div className="guide-example" role="img" aria-label={`${guideExampleLabels[example]}. Пример интерфейса с вымышленными данными.`}><div inert>
     {example === 'schedule' && <ScheduleAgenda days={['2026-10-19']} shifts={[shift, { ...shift, id: 'example-shift-two', memberName: 'Дмитрий Волков', positionName: 'Бариста', scheduledStartAt: '2026-10-19T09:00:00Z', scheduledEndAt: '2026-10-19T18:00:00Z' }]} timezone="Europe/Moscow" onShift={noop} />}
     {example === 'transfer' && <OfferShiftCard shift={offerShift} locationName="Центральная" />}

@@ -1,3 +1,4 @@
+import Skeleton from '../../component/ui/skeleton.tsx'
 import { useEffect,useId,useRef,useState } from 'react'
 import AdminDisclosure from './admin-disclosure.tsx'
 import { useLocation } from 'react-router-dom'
@@ -28,7 +29,7 @@ export function WorkspaceControls(){
   event.preventDefault();const current=links.indexOf(document.activeElement as HTMLAnchorElement),next=event.key==='Home'?0:event.key==='End'?links.length-1:event.key==='ArrowDown'?(current+1)%links.length:(current-1+links.length)%links.length;links[next].focus()
  }}><label className="admin-search"><AdminIcon name="search"/><span className="admin-sr-only">Поиск по сервису</span><input ref={input} type="search" maxLength={120} value={term} placeholder="Поиск по сервису" aria-controls={id} onFocus={event=>{if(!event.relatedTarget||!host.current?.contains(event.relatedTarget))show()}} onClick={()=>{if(term.trim())show()}} onChange={event=>{setTerm(event.target.value);results.current?.scrollTo({top:0});if(!open)show()}}/></label>
   <div id={id} ref={results} role="region" aria-label="Результаты поиска" className={`admin-search-popover ${shown?'is-open':''}`} aria-hidden={!shown} inert={!shown}>
-   <AsyncPanel pending={shown&&busy&&!result} identity={term.trim()} minHeight={56} label="Поиск по сервису" pendingContent={<p className="admin-search-state">Ищем…</p>}>{error&&<div className="admin-search-state" role="alert"><RequestErrorMessage error={error}/><button className="admin-btn" onClick={()=>setRetry(value=>value+1)}>Повторить</button></div>}
+   <AsyncPanel pending={shown&&busy&&!result} identity={term.trim()} minHeight={56} label="Поиск по сервису">{error&&<div className="admin-search-state" role="alert"><RequestErrorMessage error={error}/><button className="admin-btn" onClick={()=>setRetry(value=>value+1)}>Повторить</button></div>}
    {result&&<div key={result.search} className="admin-search-groups">{result.groups.filter(group=>group.total>0).map(group=><section key={group.key}><header><h3>{group.title}</h3><span>{group.total}</span></header>{group.items.map(item=><AdminLink key={item.id} to={item.href} onClick={()=>setOpen(false)}><strong>{item.title}</strong><small>{item.note}</small></AdminLink>)}{group.total>group.items.length&&<AdminLink className="admin-search-more" to={group.href} onClick={()=>setOpen(false)}>Все результаты ({group.total})</AdminLink>}</section>)}</div>}
    {result&&!hasResults&&<p className="admin-search-state" role="status">Ничего не найдено. Попробуйте имя, номер или код ошибки.</p>}
    </AsyncPanel>
@@ -46,7 +47,7 @@ export function AttentionPanel(){
  ]:[]
  return <Panel title="Состояние системы" subtitle="Сигналы, задачи и резервирование" className="admin-overview-system" action={data&&<AdminBadge tone={issues?'amber':'green'}>{issues?`Проверить: ${issues} из 4`:'Всё в порядке'}</AdminBadge>}>
   <ReadError error={error} retry={refresh} state={readState}/>
-  {!data?!error&&<p className="admin-overview-loading" role="status">Проверяем состояние…</p>:<div className="admin-overview-checks">{rows.map(row=><div key={row.key} className={`admin-overview-check ${row.warning?'is-warning':''} ${row.warning&&row.key==='critical'?'is-critical':''}`}>
+  {!data?!error&&<Skeleton label="Проверяем состояние…" className="admin-overview-loading" />:<div className="admin-overview-checks">{rows.map(row=><div key={row.key} className={`admin-overview-check ${row.warning?'is-warning':''} ${row.warning&&row.key==='critical'?'is-critical':''}`}>
    <AdminDisclosure label={<><span className="admin-overview-check-icon"><AdminIcon name={row.warning?'bell':'check'}/></span><span className="admin-overview-check-label"><strong>{row.title}</strong><small>{row.description}</small><AdminBadge tone={row.warning?'amber':'green'}>{row.status}</AdminBadge></span></>}>
     {row.details}<AdminLink className="admin-text-link" to={row.href}>{row.action}</AdminLink>
    </AdminDisclosure>

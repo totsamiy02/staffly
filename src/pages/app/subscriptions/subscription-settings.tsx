@@ -1,3 +1,4 @@
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useEffect, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -19,7 +20,7 @@ export default function SubscriptionSettings({ organization }: { organization: O
   const choose=(plan:PlanId)=>{if(!query.data)return;resetSelection();setSelection(selectionFor(query.data,plan))}
   const requested=params.get('plan')
   useEffect(()=>{if(!query.data||!requested)return;if(query.data.canManage&&isPlanId(requested)){resetSelection();setSelection(selectionFor(query.data,requested))}setParams(previous=>{const next=new URLSearchParams(previous);next.delete('plan');return next},{replace:true})},[query.data,requested,setParams,resetSelection])
-  if(query.isPending)return <div className="app-state" role="status">Загружаем тариф…</div>
+  if(query.isPending)return <Skeleton label="Загружаем тариф…" />
   if(!query.data)return <div className="app-state" role="alert"><p>{query.error?.message??'Не удалось загрузить тариф.'}</p><button className="app-secondary" onClick={()=>void query.refetch()}>Повторить</button></div>
   const {subscription:sub,usage}=query.data,selected=plans[sub.effectivePlan]
   return <div className="subscription-settings"><div className="subscription-section-heading"><div><h2>Тариф и использование</h2><p>Staffly работает без оплаты. Новые организации начинают с Бесплатного тарифа. Владелец каждой организации может выбрать и подключить тариф здесь, без оплаты.</p></div></div>
