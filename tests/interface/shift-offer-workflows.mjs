@@ -96,6 +96,10 @@ export async function checkShiftOfferWorkflows({ browser, page: owner, origin, f
         assert.equal((await act(colleague.page, offer.id, action)).status, status)
       }
       assert.equal(await who(source), colleague.id)
+      const completed = colleague.page.locator('.shift-offer-card--detail')
+      await expect(completed.getByRole('link', exact('Открыть смену'))).toBeVisible()
+      assert(await completed.evaluate(card => card.scrollWidth <= card.clientWidth + 1))
+      await record(colleague.page, 'transfer-completed')
     })
 
     await check('shift-offers: swap two future shifts only after the owner approves', async () => {

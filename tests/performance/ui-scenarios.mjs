@@ -227,20 +227,40 @@ export async function runUiSmoke({ prisma, owner, org, origin, port, root, tempo
     await wait("location.pathname==='/guide/category/requests'&&!!document.querySelector('.guide-module-layout')",'Guide module selection')
     checks.push('desktop/mobile screens render in both themes without horizontal overflow, with usable mobile module navigation')
     await cdp.call('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false})
+    await prisma.securityEvent.createMany({ data: [
+      { userId: owner.id, action: 'LOGIN', outcome: 'SUCCEEDED', correlationId: randomUUID() },
+      { userId: owner.id, organizationId: org.id, action: 'MEMBER_PROFILE', outcome: 'SUCCEEDED', correlationId: randomUUID() },
+    ] })
     await navigate('/app/settings?section=security','.security-history')
     await wait("document.querySelector('.security-history')?.innerText.includes('Окончательная очистка выключена')",'Security journal and lifecycle policy')
+    async function openEventNumber() {
+      const toggle = '.security-history .event-references > button'
+      await wait(`!!document.querySelector('${toggle}')`, 'Event number available')
+      await evaluate(`document.querySelector('${toggle}').click()`)
+      await wait(`(() => {
+        const panel = document.querySelector('${toggle}').nextElementSibling
+        return !panel.inert && panel.offsetHeight > 30 && getComputedStyle(panel).opacity === '1' &&
+          panel.querySelectorAll('code').length === 2
+      })()`, 'Both event references are expanded')
+      assert(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'), 'Journal overflow')
+    }
+    await openEventNumber()
     await shot('security-history-desktop','.account-settings-content')
+    await evaluate("document.querySelector('.event-references > button').click()")
+    await wait("document.querySelector('.event-references__panel').inert && document.querySelector('.event-references__panel').offsetHeight === 0", 'Collapse event references')
     await navigate('/app/settings?section=data','.account-data-lifecycle')
     await wait("document.querySelector('.account-data-lifecycle')?.innerText.includes('Перед удалением передайте владение')",'Account deletion ownership policy')
     await navigate(`/app/organizations/${org.id}/settings?section=access`,'.security-history')
     await wait("document.querySelector('.security-history')?.innerText.includes('Доступен владельцу')",'Owner security journal')
+    await openEventNumber()
     await shot('organization-security-history','.workspace-content')
     await cdp.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true})
     await navigate('/app/settings?section=security','.security-history')
+    await openEventNumber()
+    await shot('security-history-mobile','.security-history')
     await navigate('/app/settings?section=data','.account-data-lifecycle')
     await wait("document.querySelector('.account-data-lifecycle')?.innerText.includes('Окончательная очистка пока выключена')",'Mobile deletion policy')
     assert(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'Mobile security history overflow')
-    await shot('security-history-mobile','.account-settings-content')
     checks.push('personal and owner journals, disabled purge policy and ownership restriction render on desktop/mobile')
     assert.equal(errors.length,0,errors.join('\n'))
     return {passed:true,checks,screenshots,consoleErrors:errors}

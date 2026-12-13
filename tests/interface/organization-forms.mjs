@@ -54,7 +54,7 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
     await open('profile')
     const editor = page.locator('.organization-profile-editor')
     const edit = button(editor, 'Редактировать')
-    await expect(editor.locator('.org-profile-contacts')).toHaveCount(0)
+    await expect(editor.locator('.settings-profile-contacts')).toHaveCount(0)
     await button(editor, 'Добавить контакты').click()
     await expect(field(editor, 'Рабочая почта')).toBeFocused()
     await button(editor, 'Отмена').click()
@@ -99,9 +99,9 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
     await expect(editor).toContainText('Самара — UTC+4')
     assert.equal(saved.timezone, 'Europe/Samara')
     assert.equal((await prisma.organizationLocation.findUniqueOrThrow({ where: { id: mainPoint.id } })).timezone, 'Europe/Samara')
-    await expect(editor.locator('.org-profile-contacts dd')).toHaveCount(4)
-    await expect(editor.locator('.org-profile-description')).toHaveText(saved.description)
-    await expect(editor.locator('.org-profile-identity h2')).toHaveText(saved.name)
+    await expect(editor.locator('.settings-profile-contacts dd')).toHaveCount(4)
+    await expect(editor.locator('.settings-profile-description')).toHaveText(saved.description)
+    await expect(editor.locator('.settings-profile-identity h2')).toHaveText(saved.name)
     await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
       configurable: true, value: { writeText: async text => { window.copiedContact = text } },
     }))

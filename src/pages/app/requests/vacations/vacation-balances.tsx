@@ -171,7 +171,7 @@ function BalanceWorkspace({ organization, initialMember, onClose }: { organizati
           <Pages pagination={history.data.pagination} onPage={setHistoryPage} />
         </>}
       </> : <>
-        <div className="vacation-balance-filters">
+        <div className="vacation-balance-filters filter-grid">
           <label>
             <span>Поиск сотрудника</span>
             <input

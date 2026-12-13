@@ -4,7 +4,7 @@
   .member-bulk-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 25px 20px; scrollbar-gutter:stable; }
   .member-bulk-target { display:flex; align-items:center; gap:12px; padding:14px 15px; border:1px solid var(--theme-border,#e5e6e9); background:var(--theme-surface-muted,#f7f7f9); border-radius:11px; >div {min-width:0;display:grid;gap:4px;} small {font-size:11px;color:var(--theme-muted,#737583);} strong {font-size:14px;overflow-wrap:anywhere;} >span:last-child:not(:first-child) {font-size:11px;color:var(--theme-muted,#737583);margin-left:auto;} }
   .member-bulk-target__icon { width:32px;height:34px;display:grid;place-items:center;flex-shrink:0;color:var(--theme-muted,#737583); }
-  .member-bulk-filters { display:flex;gap:10px;margin-top:18px; >label {min-width:0;flex:1;} >label:first-child {flex:1.6;} .staffly-select {width:100%;} }
+  .member-bulk-filters { margin-top:18px; .staffly-select {width:100%;} }
   .member-bulk-search { position:relative; >svg {position:absolute;top:13px;left:12px;width:16px;height:16px;color:var(--theme-muted,#737583);pointer-events:none;} input {padding-left:37px;width:100%;} }
   .member-bulk-list-heading { display:flex;gap:12px;align-items:center;justify-content:space-between;margin:17px 0 10px;font-size:12px; b {margin-left:5px;padding:2px 6px;border-radius:5px;background:var(--theme-surface-muted,#f5f5f7);color:var(--theme-muted,#737583);font-weight:500;} >button {border:0;background:none;padding:4px 0;font:inherit;font-weight:600;color:var(--theme-text-strong,#18191e);} }
   .member-bulk-list { border:1px solid var(--theme-border,#e5e6e9);border-radius:11px;overflow:hidden; }
@@ -25,7 +25,6 @@
     >header {padding:18px 16px 15px;h2 {font-size:19px;}}
     .member-bulk-body {padding:0 16px 17px;}
     .member-bulk-target {padding:12px;>span:last-child:not(:first-child) {display:none;}}
-    .member-bulk-filters {flex-direction:column;gap:9px;}
     label.member-bulk-person {padding:13px 10px;gap:9px;min-height:74px;}
     .member-bulk-avatar {width:30px;height:30px;flex-basis:30px;}
     .member-bulk-person__state {max-width:34%;}

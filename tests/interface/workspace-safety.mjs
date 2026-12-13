@@ -111,6 +111,7 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
               const { checkRequestSubmissions } = await import('./request-submissions.mjs')
               await checkRequestSubmissions({ page, origin, fixture, prisma, check, expect, result, output, name, viewport })
               await page.goto(origin + base + '/events' + location)
+              await expect(page.getByRole('button', { name: 'Открыть профиль', exact: true })).toBeVisible({ timeout: 20000 })
             }
             if (selectsGroup('planning:')) {
               const { checkPlanningWorkflows } = await import('./planning-workflows.mjs')

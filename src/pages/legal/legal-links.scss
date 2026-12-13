@@ -1,7 +1,7 @@
 // Text links share a neutral treatment. Menus, buttons and cards supply their own affordance.
 :is(.staffly-text-link, .legal-document a:not(.app-primary), .pricing__footnote a,
   .auth__legal a, .auth__check a, .minor-invitation-control a, .minor-invitation-step a,
-  .account-data-lifecycle a, .profile-email-link, a.profile-details__action,
+  .account-data-lifecycle a, a.profile-details__action,
   .login-methods__notice a, .published-content a, .organization-public-card a,
   .organization-info__value a, .organization-info__footer > a, .schedule-display-options a,
   .absence-conflicts a, .request-builder-intro a, .vacation-collection a, .vacation-collection-help,

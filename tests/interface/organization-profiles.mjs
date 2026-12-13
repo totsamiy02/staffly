@@ -56,8 +56,15 @@ export async function runOrganizationProfiles({prisma,env,root,temporary,output,
   if(String(options['error-only'])!=='true'){
   await check('creation matches organization and point form, uses custom controls and preserves a failed submission',async()=>{
    await page.goto(origin+'/app');await page.getByRole('link',{name:'Создать организацию',exact:false}).click();await expect(page.getByRole('heading',{name:'Создание организации',exact:true})).toBeVisible()
-   await page.getByRole('textbox',{name:'Название организации *',exact:true}).fill(name);await page.getByRole('textbox',{name:'Описание',exact:true}).fill('Синтетическое описание организации');await page.getByRole('textbox',{name:'Сфера деятельности',exact:true}).fill('Синтетическая сфера')
-   await page.getByRole('button',{name:'Контакты и адрес',exact:false}).click();await page.getByRole('textbox',{name:'Рабочая почта',exact:true}).fill('org@example.test');await page.getByRole('textbox',{name:'Сайт',exact:true}).fill('https://example.test');await page.getByRole('textbox',{name:'Адрес организации',exact:true}).fill('Синтетический адрес организации')
+   await page.getByRole('textbox',{name:'Название организации *',exact:true}).fill(name)
+   const creationTabs = page.getByRole('navigation', {name:'Разделы создания организации'})
+   const createTab = name => creationTabs.getByRole('button', {name,exact:true}).click()
+   await page.getByRole('textbox',{name:'Сфера деятельности',exact:true}).fill('Синтетическая сфера')
+   await shot('create-basic')
+   await createTab('Контакты и описание')
+   await page.getByRole('textbox',{name:'Описание',exact:true}).fill('Синтетическое описание организации')
+   await page.getByRole('textbox',{name:'Рабочая почта',exact:true}).fill('org@example.test');await page.getByRole('textbox',{name:'Сайт',exact:true}).fill('https://example.test');await page.getByRole('textbox',{name:'Адрес организации',exact:true}).fill('Синтетический адрес организации')
+   await createTab('Основные данные')
    await page.locator('input[type=file]').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')})
    await page.getByRole('button',{name:'Удалённо',exact:true}).click();await expect(page.getByRole('textbox',{name:'Город *',exact:true})).toHaveCount(0)
    const color = page.getByRole('button', { name: 'Выбрать цвет точки', exact: true })
@@ -67,11 +74,14 @@ export async function runOrganizationProfiles({prisma,env,root,temporary,output,
    await expect(color).toHaveAccessibleDescription('#d15c5e')
    await page.keyboard.press('Escape')
    await expect(palette).toBeHidden()
-   await page.getByRole('button',{name:'Подробнее о точке',exact:false}).click();await page.getByRole('textbox',{name:'Описание для сотрудников',exact:true}).fill('Синтетическая инструкция для сотрудников')
-   const pointName=await page.getByRole('textbox',{name:'Название точки *',exact:true}).boundingBox(),extra=await page.locator('.organization-create-additional').boundingBox();assert(pointName.y+pointName.height<=extra.y);
-   await page.getByRole('button',{name:'Часы работы',exact:false}).click();await select('Режим Пн','Рабочий день');await page.getByRole('button',{name:'Часы работы',exact:false}).click();await page.getByRole('button',{name:'Создать организацию',exact:true}).click();await expect(page.getByRole('textbox',{name:'Открытие Пн',exact:true})).toBeVisible();await page.getByRole('textbox',{name:'Открытие Пн',exact:true}).fill('09:00');await page.getByRole('textbox',{name:'Закрытие Пн',exact:true}).fill('18:00')
+   await createTab('Контакты и описание');await page.getByRole('textbox',{name:'Описание для сотрудников',exact:true}).fill('Синтетическая инструкция для сотрудников')
+   await expect(page.getByRole('textbox',{name:'Рабочая почта',exact:true})).toHaveValue('org@example.test')
+   await shot('create-contacts')
+   await createTab('Часы работы')
+   await select('Режим Пн','Рабочий день');await createTab('Основные данные');await page.getByRole('button',{name:'Создать организацию',exact:true}).click();await expect(page.getByRole('textbox',{name:'Открытие Пн',exact:true})).toBeVisible();await page.getByRole('textbox',{name:'Открытие Пн',exact:true}).fill('09:00');await page.getByRole('textbox',{name:'Закрытие Пн',exact:true}).fill('18:00')
    await page.getByRole('button',{name:'Скопировать часы на другие дни',exact:true}).click();await page.locator('.hours-copy__days').getByRole('checkbox',{name:'Среда',exact:true}).uncheck();await page.locator('.hours-copy__days').getByRole('checkbox',{name:'Четверг',exact:true}).uncheck();await page.locator('.hours-copy__days').getByRole('checkbox',{name:'Пятница',exact:true}).uncheck();await page.locator('.hours-copy__days').getByRole('checkbox',{name:'Суббота',exact:true}).check();await page.getByRole('button',{name:'Скопировать',exact:true}).click();await expect(page.getByRole('combobox',{name:'Режим Вт',exact:true})).toContainText('Рабочий день');await expect(page.getByRole('combobox',{name:'Режим Ср',exact:true})).toContainText('Не заданы');await expect(page.getByRole('combobox',{name:'Режим Сб',exact:true})).toContainText('Рабочий день');
    await fit();assert.equal(await page.locator('input[type=time]').count(),0);assert(await page.getByRole('combobox').count()>0);await shot('create')
+   await createTab('Основные данные')
    const rejected=async route=>{if(route.request().method()==='POST')await route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({message:'Проверьте сведения организации.'})});else await route.continue()}
    await page.route('**/api/organizations',rejected);await page.getByRole('button',{name:'Создать организацию',exact:true}).click();await expect(page.locator('.organization-create-footer [role=alert]')).toContainText('Проверьте сведения');await expect(page.getByRole('textbox',{name:'Название организации *',exact:true})).toBeEnabled();await page.unroute('**/api/organizations',rejected)
    const lost=async route=>{if(route.request().method()==='POST'){const response=await route.fetch();assert.equal(response.status(),201);await route.abort('failed')}else await route.continue()}
@@ -132,6 +142,19 @@ export async function runOrganizationProfiles({prisma,env,root,temporary,output,
    const before=await prisma.workShift.findFirstOrThrow({where:{organizationId:org.id}})
    await page.goto(origin+'/app/organizations/'+org.id+'/settings?section=locations');await page.locator('.location-settings-item').first().getByRole('button',{name:'Изменить',exact:true}).click();const form=page.getByRole('dialog',{name:'Данные точки',exact:true});await form.getByRole('textbox',{name:'Закрытие Пн',exact:true}).fill('16:00');await fit();await shot('edit-hours');await form.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(form).toBeHidden()
    const point=await prisma.organizationLocation.findFirstOrThrow({where:{organizationId:org.id}});assert.equal(point.openingHours.find(d=>d.day===0).end,'16:00');const after=await prisma.workShift.findUniqueOrThrow({where:{id:before.id}});assert.equal(after.scheduledStartAt.toISOString(),before.scheduledStartAt.toISOString());assert.equal(after.scheduledEndAt.toISOString(),before.scheduledEndAt.toISOString())
+  })
+  await check('organization creation only needs the main tab and reveals invalid fields on other tabs', async () => {
+    await page.goto(origin + '/app/organizations/new')
+    const submit = page.getByRole('button', { name: 'Создать организацию', exact: true })
+    const nameField = page.getByRole('textbox', { name: 'Название организации *', exact: true })
+    await page.getByRole('button', { name: 'Контакты и описание', exact: true }).click()
+    await submit.click()
+    await expect(nameField).toBeFocused()
+    const minimalName = 'Первая точка ' + randomUUID().slice(0, 6)
+    await nameField.fill(minimalName)
+    await page.getByRole('button', { name: 'Удалённо', exact: true }).click()
+    await submit.click()
+    await expect(page.locator('.organization-profile-editor h2')).toHaveText(minimalName)
   })
   }
   intentional = true

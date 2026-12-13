@@ -1,5 +1,4 @@
 .requests-workspace .requests-breadcrumbs { display:flex; align-items:center; gap:7px; color:var(--theme-muted,#969ba6); font-size:11px; margin-bottom:8px; >span:last-child { color:var(--theme-muted,#6d7480); } }
-.requests-workspace>.staffly-segmented { margin-bottom:24px; }
 .requests-subheading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:0; h2 { display:flex; align-items:center; gap:4px; font-size:19px; font-weight:650; margin:0; } >div { display:flex; flex-wrap:wrap; gap:8px; } .app-primary,.app-secondary { width:auto; min-height:38px; font-size:12px; padding:9px 13px; border-radius:7px; } }
 .vacation-planning { display:grid; gap:20px; min-width:0; }
 .vacation-overview { display:flex; flex-wrap:wrap; gap:8px 24px; padding:14px 17px; border:1px solid var(--theme-border,#e9eaf0); border-radius:9px; background:var(--theme-surface-muted,#fafbfc); >span { display:flex; align-items:center; gap:7px; font-size:11px; color:var(--theme-muted,#9297a2); >strong { font-size:16px; color:var(--theme-text,#464c58); font-weight:600; } } }
@@ -31,16 +30,82 @@
 .vacation-collection-dialog.request-modal.document-dialog { width:min(550px,100%); .staffly-member-picker__list { max-height:210px; } }
 .vacation-response-period { padding:14px; border:1px solid var(--theme-border,#e5e7ed); border-radius:8px; legend { font-size:11px; color:var(--theme-muted,#9297a2); padding:0 4px; } }
 .vacation-response-total { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; font-size:11px; color:var(--theme-muted,#8a909d); }
-.request-offers { display:grid; gap:20px; .shift-offers-page { display:grid; gap:18px; >.staffly-segmented { margin:0; } .shift-offer-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:16px; } .app-back { justify-self:start; font-size:12px; } >.offer-card { max-width:800px; } } }
+.request-offers .shift-offers-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  scroll-margin-top: 100px;
+  container: offers / inline-size;
+  .shift-offer-list.shift-offer-list--rows:empty { display: none; }
+  > .staffly-segmented {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    gap: 4px;
+    .staffly-segmented__indicator { box-shadow: inset 0 0 0 1px var(--theme-border, #ddd); }
+    > button {
+      flex: 0 1 auto;
+      min-height: 34px;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      &:hover:not([aria-pressed=true]) { background: var(--theme-raised, #edeef1); }
+    }
+  }
+  .app-back { margin: 0; justify-self: start; font-size: 13px; padding: 8px 0; }
+  .offer-pages {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--theme-muted, #666);
+  }
+  .offer-pages .staffly-select { width: 180px; }
+  .shift-offer-card--detail {
+    padding: 18px 20px;
+    border: 1px solid var(--theme-border, #e5e7ed);
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    > header { margin: 0; }
+    .shift-offer-card__heading > span:first-child { font-size: 16px; font-weight: 650; color: inherit; }
+    .offer-details-meta {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px;
+      border-top: 1px solid var(--theme-border, #e5e7ed);
+      padding-top: 12px; font-size: 12px;
+    }
+    .offer-open-shift { margin-left: auto; width: auto; }
+    .offer-detail-actions { display: flex; justify-content: flex-end; gap: 8px; > button { flex: 0 1 auto; } }
+    .offer-comparison__arrow { display: none; }
+    .offer-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container offers (min-width: 760px) {
+    .shift-offer-card--detail:has(> .offer-shift) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      align-items: center;
+      > * { grid-column: 1 / -1; }
+      > .offer-shift { grid-column: 1; }
+      > .offer-participants { grid-column: 2; border-left: 1px solid var(--theme-border, #ddd); padding-left: 18px; }
+    }
+  }
+  @container offers (max-width: 560px) {
+    .shift-offer-card--detail {
+      padding: 14px;
+      .offer-comparison, .offer-participants { grid-template-columns: minmax(0, 1fr); }
+      .offer-open-shift { margin-left: 0; }
+    }
+    > .staffly-segmented { width: 100%; > button { flex: 1 1 auto; padding-inline: 5px; } }
+  }
+  @container offers (max-width: 410px) {
+    > .staffly-segmented:has(> button:nth-of-type(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}
 .request-offer-shift-picker { display:grid; gap:8px; margin-top:18px; >button { display:grid; grid-template-columns:1fr auto; gap:5px 12px; text-align:left; strong { font-size:12px; } small { font-size:10px; color:var(--theme-muted,#8a909d); } >span { font-size:12px; } >span:last-child { grid-column:2; grid-row:1/4; align-self:center; font-size:20px; } } }
 @media(max-width:1250px){.vacation-layout{grid-template-columns:1fr;}.vacation-collections{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));>header{grid-column:1/-1;}.vacation-empty{grid-column:1/-1;}}}
 @media(max-width:640px){.requests-subheading{align-items:flex-start;h2{font-size:17px;}>div{width:100%;>button{flex:1;}}}.vacation-overview{gap:10px 15px;padding:12px;>span{font-size:10px;>strong{font-size:14px;}}}.vacation-calendar,.vacation-periods,.vacation-collections{padding:12px;}.vacation-calendar>header{align-items:flex-start;}.vacation-calendar-filters{width:100%;justify-content:space-between;}.vacation-calendar .planning-month__grid{gap:3px;>.staffly-action-surface{min-height:77px;padding:5px 3px;}}.vacation-calendar .vacation-day-person{padding:2px;>span:last-child{display:none;}.app-avatar{width:18px;height:18px;flex-basis:18px;}}.vacation-calendar .vacation-day-people{display:flex;flex-wrap:wrap;gap:2px;}.vacation-calendar .vacation-day-overlap{font-size:7px;padding:2px;}.vacation-period-row{flex-wrap:wrap;>.request-status{margin-left:42px;}.vacation-period-arrow{display:none;}}.request-offers .shift-offers-page .shift-offer-list{grid-template-columns:1fr;}}
-.request-offers .shift-offers-page {
-  .shift-offer-list { grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr)); }
-  .offer-list-actions { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; .app-secondary { width:auto; font-size:12px; min-height:36px; padding:8px 12px; } }
-  >.shift-offer-card--detail { max-width:800px; padding:18px; border:1px solid var(--theme-border,#e5e7ed); border-radius:10px; }
-  .offer-detail-actions { display:flex; flex-wrap:wrap; gap:8px; }
-}
 .vacation-selected-day { padding:12px; border:1px solid var(--theme-border,#dfd5e9); border-radius:8px; background:var(--theme-surface,#fff); >header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--theme-border,#eff0f4); h3 { margin:0; font-size:12px; color:var(--theme-accent,#6d5c7e); } >button { width:24px; height:24px; border:0; background:transparent; font-size:19px; color:var(--theme-quiet,#aaa0b4); cursor:pointer; } } >p { font-size:11px; color:var(--theme-muted,#9297a2); line-height:1.5; margin-top:10px; } }
 .vacation-selected-person { display:flex; align-items:center; gap:8px; width:100%; padding:10px 0 0; border:0; background:transparent; text-align:left; cursor:pointer; .app-avatar { width:27px; height:27px; flex:0 0 27px; font-size:10px; } >span:nth-child(2) { display:grid; flex:1; min-width:0; gap:4px; strong { font-size:11px; font-weight:500; overflow-wrap:anywhere; } small { font-size:9px; color:var(--theme-muted,#9297a2); } } >span:last-of-type { font-size:19px; color:var(--theme-quiet,#b1a7bc); } }
 .vacation-day-overlap>b { font-weight:500; }

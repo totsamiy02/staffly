@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { AccessIcon } from '../access/access-elements.tsx'
 import './profile-settings.scss'
+import './settings-profile.scss'
 
 type DetailItem = { label: string; value: ReactNode; editor?: ReactNode; wide?: boolean }
 

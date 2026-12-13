@@ -23,7 +23,6 @@ import SensitiveCodeInput from '../../../../component/ui/sensitive-code-input.ts
 import ImageUpload from '../../../../component/ui/image-upload/image-upload.tsx'
 import { RUSSIAN_TIMEZONES } from '../../../../app/organizations/russian-timezones.ts'
 import { AccessIcon } from '../access/access-elements.tsx'
-import './organization-profile.scss'
 import LocationSettings from './location-settings.tsx'
 import RequestTypesSettings from '../../requests/types/request-types-settings.tsx'
 
@@ -162,7 +161,7 @@ export default function OrganizationSettings({ organization }: { organization: O
   ]
   const missingContact = contacts.find(item => !item.value)
   const addField = (label: string, text: string) => canEditProfile && !editing && (
-    <button type="button" className="org-profile-add" onClick={() => {
+    <button type="button" className="app-secondary app-compact-action" onClick={() => {
       focusField.current = label
       editProfile(true)
     }}>{text}</button>
@@ -173,23 +172,23 @@ export default function OrganizationSettings({ organization }: { organization: O
     {section !== 'schedule' && error && <p className="app-alert app-alert--error">{error}</p>}
     {section === 'subscription' && <SubscriptionSettings organization={organization} />}
     {section === 'roles' && organization.role === 'OWNER' && <AccessSettings organization={organization} />}
-    {section === 'profile' && <article className="organization-profile-editor">
-      <header className="org-profile-head">
-        <div className="organization-logo-editor"><ImageUpload floatingControls endpoint={`/organizations/${organization.id}/logo`} imageUrl={logoDraft.url} onDraftChange={logoDraft.change} name={organization.name} avatarClassName="organization-logo-editor__preview" disabled={!editing || busy} onBusyChange={setImageBusy} onChange={async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['organization', organization.id] }), queryClient.invalidateQueries({ queryKey: ['organizations'] })]) }} onMessage={setMessage} onError={setError} /></div>
-        <div className="org-profile-identity">
+    {section === 'profile' && <article className="organization-profile-editor settings-profile-card">
+      <header className="settings-profile-head">
+        <div className="settings-profile-avatar"><ImageUpload floatingControls endpoint={`/organizations/${organization.id}/logo`} imageUrl={logoDraft.url} onDraftChange={logoDraft.change} name={organization.name} avatarClassName="settings-profile-avatar__preview" disabled={!editing || busy} onBusyChange={setImageBusy} onChange={async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['organization', organization.id] }), queryClient.invalidateQueries({ queryKey: ['organizations'] })]) }} onMessage={setMessage} onError={setError} /></div>
+        <div className="settings-profile-identity">
           <h2 aria-label="Профиль организации" aria-description={organization.name}>{organization.name}</h2>
-          <div className="org-profile-meta">
+          <div className="settings-profile-meta">
             {organization.industry || editing ? <span>{organization.industry || 'Сфера не указана'}</span> : addField('Сфера деятельности', 'Указать сферу деятельности')}
             {organization.owner && organization.publicId && <CopyReference value={String(organization.publicId)} label="ID организации" />}
           </div>
         </div>
         {canEditProfile && !editing && <ProfileEditActions editing={false} onEdit={() => editProfile(true)} onCancel={() => editProfile(false)} />}
       </header>
-      {!editing ? <div className="profile-details-groups org-profile-summary">
+      {!editing ? <div className="profile-details-groups settings-profile-summary">
         <section>
           <h3>Контакты и адрес</h3>
           {contacts.some(item => item.value) ? <>
-            <dl className="org-profile-contacts">
+            <dl className="settings-profile-contacts">
               {contacts.map(({ label, value, copyLabel = label }) => value && <div key={label}>
                 <dt>{label}</dt>
                 <dd><CopyReference hideLabel label={copyLabel} value={value} /></dd>
@@ -203,18 +202,18 @@ export default function OrganizationSettings({ organization }: { organization: O
         </section>
         <section>
           <h3>Информация для команды</h3>
-          {organization.description ? <p className="org-profile-description">{organization.description}</p> : <>
+          {organization.description ? <p className="settings-profile-description">{organization.description}</p> : <>
             <p>Описание организации пока не добавлено.</p>
             {addField('Информация для команды', 'Добавить описание')}
           </>}
-          <div className="org-profile-zone">
+          <div className="settings-profile-zone">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9" /><path d="M12 6v6l4 2" />
             </svg>
             <dl><dt>Часовой пояс организации</dt><dd>{zoneLabel}</dd></dl>
           </div>
         </section>
-      </div> : <form ref={form} onSubmit={saveOrganization} className="organization-profile-form"><fieldset className="profile-edit-fields" disabled={busy || imageBusy}><div className="profile-details-groups">
+      </div> : <form ref={form} onSubmit={saveOrganization} className="organization-profile-form settings-profile-form"><fieldset className="profile-edit-fields" disabled={busy || imageBusy}><div className="profile-details-groups">
         <ProfileDetails title="Об организации" icon="building" editing items={[
           { label: 'Название', value: organization.name, editor: <input aria-label="Название" value={name} onChange={e => setName(e.target.value)} minLength={2} maxLength={120} required /> },
           { label:'Сфера деятельности',value:organization.industry,editor:<input aria-label="Сфера деятельности" maxLength={120} value={industry} onChange={e=>setIndustry(e.target.value)}/> },
@@ -230,7 +229,7 @@ export default function OrganizationSettings({ organization }: { organization: O
           { label: 'Информация для команды', value: organization.description, editor: <OrganizationDescriptionEditor value={description} onChange={setDescription} /> },
         ]} />
       </div></fieldset><ProfileEditActions editing busy={busy || imageBusy} onEdit={() => editProfile(true)} onCancel={() => void profileSafety.close(() => editProfile(false))} /></form>}
-      <footer className="org-profile-privacy">
+      <footer className="settings-profile-privacy">
         <AccessIcon name="lock" />
         Эти данные доступны участникам организации и не публикуются на сайте автоматически.
       </footer>

@@ -17,6 +17,46 @@ export async function checkRequestSubmissions({ page, origin, fixture, prisma, c
   const { org, member } = fixture
   const locationId = org.locationId
   const endpoint = `/api/organizations/${org.id}/requests`
+  await check('request-submit: archive filters keep actions visible and scroll only the fields', async () => {
+    await page.goto(origin + '/app/organizations/' + org.id + '/requests?tab=history')
+    await page.getByRole('button', { name: /^Фильтры/ }).click()
+    const dialog = page.getByRole('dialog', exact('Фильтры'))
+    const body = dialog.locator('.document-dialog__body')
+    const done = dialog.getByRole('button', exact('Готово'))
+    await expect(dialog.getByRole('combobox', exact('Статус'))).toBeVisible()
+    await expect(done).toBeInViewport()
+    const initial = page.viewportSize()
+    const capture = async suffix => {
+      const file = name + '-' + viewport + '-request-filters' + suffix + '.png'
+      await page.screenshot({path: path.join(output, file), animations: 'disabled'})
+      result.screenshots.push(file)
+    }
+    await capture('')
+    for (const field of [
+      dialog.getByRole('combobox', exact('Статус')),
+      dialog.getByRole('combobox', exact('Сотрудник')),
+      dialog.getByRole('button', exact('Период с')),
+    ]) {
+      await field.click()
+      await expect(field).toHaveAttribute('aria-expanded', 'true')
+      await field.click()
+      await expect(field).toHaveAttribute('aria-expanded', 'false')
+    }
+    try {
+      await page.setViewportSize({width: initial.width, height: 440})
+      await expect.poll(() => body.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0)
+      await body.evaluate(node => { node.scrollTop = node.scrollHeight })
+      await expect.poll(() => body.evaluate(node => node.scrollTop)).toBeGreaterThan(0)
+      await expect(done).toBeInViewport()
+      await expect(dialog.getByRole('button', exact('Закрыть'))).toBeInViewport()
+      assert(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1))
+      await capture('-short')
+    } finally {
+      await page.setViewportSize(initial)
+    }
+    await done.click()
+    await expect(dialog).toBeHidden()
+  })
   const shiftDate = dayAfter(3)
   const futureShift = await prisma.workShift.create({ data: {
     organizationId: org.id, locationId, memberId: member.id, createdByMemberId: member.id,

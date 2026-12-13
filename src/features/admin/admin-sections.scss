@@ -130,7 +130,7 @@
     .admin-pagination { flex-wrap: wrap; gap: 10px; }
     .admin-row-actions { display: grid; justify-items: center; gap: 4px; }
     .admin-row-toggle { font-size: 13px; color: var(--admin-accent); font-weight: 600; padding: 6px; background: transparent; border: 0; }
-    .admin-row-toggle:hover { text-decoration: underline; }
+    .admin-row-toggle:hover { background: var(--admin-soft); border-radius: 6px; }
     tr:has(.admin-row-toggle[aria-expanded=true]) { background: var(--admin-soft); }
     .admin-table-wrap .admin-expanded-row > td:last-child { padding: 0; white-space: normal; text-align: left; }
     .admin-row-detail {

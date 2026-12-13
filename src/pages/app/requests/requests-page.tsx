@@ -32,9 +32,7 @@ export default function RequestsPage({ organization }: { organization: Organizat
   if (selected === 'vacations') return <RequestsWorkspace organization={organization} section="vacations">
     <VacationPlanning organization={organization} />
   </RequestsWorkspace>
-  if (selected === 'offers') return <RequestsWorkspace organization={organization} section="offers">
-    <RequestOffers organization={organization} />
-  </RequestsWorkspace>
+  if (selected === 'offers') return <RequestOffers organization={organization} />
   return <RequestListPage organization={organization} />
 }
 
@@ -127,8 +125,8 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
         return next
       })
       setCreating(true)
-    }}><ModuleIcon section="requests" />Создать заявку</button>}>
-    <div className="request-list-toolbar">
+    }}><ModuleIcon section="requests" />Создать заявку</button>}
+    toolbar={<div className="request-list-toolbar">
       <span>
         {list.data ? requestCountLabel(list.data.pagination.total) : 'Заявки'}
       </span>
@@ -147,15 +145,45 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
         </svg>Фильтры{[from, to, memberId, role, typeId, status, search].filter(Boolean).length > 0 && <small>
           {[from, to, memberId, role, typeId, status, search].filter(Boolean).length}
         </small>}</button>
-    </div>
+    </div>}>
     {extraFilters && <AnimatedOverlay variant="modal" onClose={() => setExtraFilters(false)}>
       {close => <DocumentDialog
         title="Фильтры"
         className="request-filters-dialog"
-        eyebrow="Заявки"
-        onClose={close}>
-        <div className="request-filter-dialog-fields">
-          <label>
+        eyebrow=""
+        scrollBody
+        onClose={close}
+        footer={
+          <footer>
+            <button className="app-secondary" onClick={() => {
+              setFrom('')
+              setTo('')
+              setMemberId('')
+              setRole('')
+              setTypeId('')
+              setStatus('')
+              setSearch('')
+              setPage(1)
+            }}>Сбросить</button>
+            <button className="app-primary" onClick={close}>Готово</button>
+          </footer>
+        }>
+        <div className="request-filter-dialog-fields filter-grid">
+          {reviewer && !['mine', 'staffing'].includes(scope) && <>
+            <label className={scope === 'incoming' ? 'filter-grid__wide' : undefined}>
+              <span>Поиск заявки</span>
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setPage(1)
+                }}
+                placeholder="Имя, фамилия или почта"
+                autoComplete="off" />
+            </label>
+          </>}
+          <label className={scope === 'mine' || scope === 'staffing' ? 'filter-grid__wide' : undefined}>
             <span>Точка</span>
             <Select value={pointId} onChange={event => {
               setPointId(event.target.value)
@@ -195,21 +223,7 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
             </Select>
           </label>}
           {reviewer && !['mine', 'staffing'].includes(scope) && <>
-            <label className="requests-search">
-              <span>Поиск заявки</span>
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value)
-                  setPage(1)
-                }}
-                placeholder="Имя, фамилия или почта"
-                autoComplete="off" />
-            </label>
-          </>}
-          {reviewer && !['mine', 'staffing'].includes(scope) && <>
-            <label className="request-extra-filter">
+            <label>
               <span>Роль автора</span>
               <Select value={role} onChange={(event) => {
                 setRole(event.target.value)
@@ -222,7 +236,7 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
                 </option>)}
               </Select>
             </label>
-            <div className="request-extra-filter">
+            <div>
               <EmployeePicker
                 members={filterMembers}
                 value={memberId}
@@ -234,14 +248,14 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
                 emptyLabel="Все сотрудники" />
             </div>
           </>}
-          <label className="request-extra-filter">
+          <label>
             <span>Период с</span>
             <DatePicker value={from} onChange={event => {
               setFrom(event.target.value)
               setPage(1)
             }} />
           </label>
-          <label className="request-extra-filter">
+          <label>
             <span>По</span>
             <DatePicker
               min={from}
@@ -252,19 +266,6 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
               }} />
           </label>
         </div>
-        <footer>
-          <button className="app-secondary" onClick={() => {
-            setFrom('')
-            setTo('')
-            setMemberId('')
-            setRole('')
-            setTypeId('')
-            setStatus('')
-            setSearch('')
-            setPage(1)
-          }}>Сбросить</button>
-          <button className="app-primary" onClick={close}>Готово</button>
-        </footer>
       </DocumentDialog>}
     </AnimatedOverlay>}
     <AsyncPanel
@@ -297,7 +298,7 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
           incoming={scope !== 'mine'}
           onOpen={() => openRequest(request.id)} />)}
       </div>}
-      {list.data && <nav className="members-pagination">
+      {list.data && list.data.pagination.pages > 1 && <nav className="members-pagination">
         <button
           className="app-secondary"
           disabled={page === 1}

@@ -108,7 +108,11 @@ export default function DatePicker({ value, onChange, min, max, disabled, readOn
     if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus() }
   }}>
     <input {...props} type="text" value={text} onChange={() => undefined} disabled={disabled} required={required && !readOnly} tabIndex={-1} aria-hidden="true" onFocus={() => trigger.current?.focus()} className="staffly-select__validation" onInvalid={event => { event.preventDefault(); setInvalid(true); openCalendar() }} />
-    <button id={id} ref={trigger} type="button" className={`staffly-control${text ? '' : ' is-placeholder'}`} disabled={disabled} aria-label={`${props['aria-label'] ?? (label || 'Дата')}${required ? ': обязательное поле' : ''}${text ? `, ${parse(text).toLocaleDateString('ru-RU', { timeZone: 'UTC' })}` : ''}${readOnly ? ', только чтение' : ''}`} aria-labelledby={props['aria-labelledby']} aria-describedby={props['aria-describedby']} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} aria-invalid={props['aria-invalid'] ?? invalid} data-readonly={readOnly} onClick={event => { event.preventDefault(); event.stopPropagation(); if (open) setOpen(false); else openCalendar() }}>
+    <button id={id} ref={trigger} type="button" className={`staffly-control${text ? '' : ' is-placeholder'}`} disabled={disabled} aria-label={`${props['aria-label'] ?? (label || 'Дата')}${required ? ': обязательное поле' : ''}${text ? `, ${parse(text).toLocaleDateString('ru-RU', { timeZone: 'UTC' })}` : ''}${readOnly ? ', только чтение' : ''}`} aria-labelledby={props['aria-labelledby']} aria-describedby={props['aria-describedby']} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} aria-invalid={props['aria-invalid'] ?? invalid} data-readonly={readOnly}
+      // WebKit can move focus to the dialog on mousedown. Keep blur from
+      // dismissing the popup before the same click toggles it closed.
+      onMouseDown={event => { if (open && event.button === 0) event.preventDefault() }}
+      onClick={event => { event.preventDefault(); event.stopPropagation(); if (open) { setOpen(false); trigger.current?.focus() } else openCalendar() }}>
       {text ? parse(text).toLocaleDateString('ru-RU', { timeZone: 'UTC' }) : 'Выберите дату'}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v12H4zM7 3v4m6-4v4M4 9h12" /></svg>
     </button>
     {open && createPortal(<div ref={popup} style={popupStyle} id={panelId} role="dialog" aria-label="Выбор даты" className="staffly-calendar staffly-calendar--floating">

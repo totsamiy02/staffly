@@ -8,7 +8,7 @@ import MemberProfileLink from '../../../../component/ui/member-profile-link.tsx'
 import MemberAvatar from '../../../../component/ui/member-avatar.tsx'
 import { canAccess } from '../../../../app/access/catalog.ts'
 import { OfferShiftCard, OfferIcon } from './offer-shift-card.tsx'
-import { useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
@@ -87,10 +87,10 @@ function OfferPersonRow({ person, label }: { person: ShiftOffer['initiator']; la
   return <div className="offer-person"><MemberAvatar memberId={person.id} eager url={person.avatarUrl} name={person.name} className="offer-avatar" /><div><MemberProfileLink memberId={person.id}><strong>{person.name}</strong></MemberProfileLink><small>{label}</small></div></div>
 }
 
-function OfferCard({ offer, ownMemberId, detail = false, compact = false, busy, onOpen, onAction }: { offer: ShiftOffer; ownMemberId?: string; detail?: boolean; compact?: boolean; busy?: boolean; onOpen?: () => void; onAction?: (action: string) => void }) {
+function OfferCard({ offer, ownMemberId, detail = false, compact = false, busy, onOpen, onAction, shiftLink }: { offer: ShiftOffer; ownMemberId?: string; detail?: boolean; compact?: boolean; shiftLink?: ReactNode; busy?: boolean; onOpen?: () => void; onAction?: (action: string) => void }) {
   const mine = ownMemberId === offer.initiator.id
   const recipient = offer.acceptedBy ?? offer.recipient
-  if (compact && !detail) return <ActionSurface className="request-offer-row" type="button" onClick={onOpen} aria-label={`${offer.initiator.name}, ${offer.kind === 'SWAP' ? 'обмен сменами' : 'передача смены'}, ${offerStatus[offer.status]}`}><span className="request-offer-row__person"><MemberAvatar memberId={offer.initiator.id} url={offer.initiator.avatarUrl} name={offer.initiator.name} className="app-avatar" /><span><strong>{offer.initiator.name}</strong><small>{mine ? 'Ваше предложение' : recipient ? `Для ${recipient.name}` : 'Для сотрудников точки'}</small></span></span><span className="request-offer-row__type"><span>{offer.kind === 'SWAP' ? 'Обмен сменами' : 'Передача смены'}</span><small>{offer.location.name}</small></span><span className="request-offer-row__period"><strong>{displayDate(zonedDateAndTime(offer.source.startAt, offer.source.timezone).date)}</strong><small>{shiftTimeRange(offer.source.startAt, offer.source.endAt, offer.source.timezone)}</small></span><span className={`offer-status offer-status--${offer.status.toLowerCase()}`}>{offerStatus[offer.status]}</span><time dateTime={offer.createdAt}>{new Date(offer.createdAt).toLocaleDateString('ru-RU')}</time></ActionSurface>
+  if (compact && !detail) return <ActionSurface className="request-offer-row" data-offer={offer.id} type="button" onClick={onOpen} aria-label={`${offer.initiator.name}, ${offer.kind === 'SWAP' ? 'обмен сменами' : 'передача смены'}, ${offerStatus[offer.status]}`}><span className="request-offer-row__person"><MemberAvatar memberId={offer.initiator.id} url={offer.initiator.avatarUrl} name={offer.initiator.name} className="app-avatar" /><span><strong>{offer.initiator.name}</strong><small>{mine ? 'Ваше предложение' : recipient ? `Для ${recipient.name}` : 'Для сотрудников точки'}</small></span></span><span className="request-offer-row__type"><span>{offer.kind === 'SWAP' ? 'Обмен сменами' : 'Передача смены'}</span><small>{offer.location.name}</small></span><span className="request-offer-row__period"><strong>{displayDate(zonedDateAndTime(offer.source.startAt, offer.source.timezone).date)}</strong><small>{shiftTimeRange(offer.source.startAt, offer.source.endAt, offer.source.timezone)}</small></span><span className={`offer-status offer-status--${offer.status.toLowerCase()}`}>{offerStatus[offer.status]}</span><time dateTime={offer.createdAt}>{new Date(offer.createdAt).toLocaleDateString('ru-RU')}</time></ActionSurface>
   return <article className={`shift-offer-card${detail ? ' shift-offer-card--detail' : ''}`}>
     <header className="shift-offer-card__heading"><span>{offer.partial ? 'Замена на остаток смены' : offer.kind === 'SWAP' ? 'Взаимный обмен' : offer.recipient ? 'Передача коллеге' : 'Доступная смена'}</span><span className={`offer-status offer-status--${offer.status.toLowerCase()}`}>{offerStatus[offer.status]}</span></header>
     {detail ? <ShiftComparison offer={offer} ownMemberId={ownMemberId} /> : <OfferShiftCard shift={offer.source} locationName={offer.location.name} />}
@@ -102,7 +102,7 @@ function OfferCard({ offer, ownMemberId, detail = false, compact = false, busy, 
       {offer.acceptanceReason && <p className="offer-note">{offer.acceptanceReason}</p>}
       {offer.status === 'PENDING' && <p className="offer-note">{offer.mode === 'APPROVAL' ? 'После согласия коллеги потребуется подтверждение администратора.' : 'Назначения изменятся после согласия коллеги.'}</p>}
       {offer.status === 'AWAITING_APPROVAL' && <p className="offer-note">Коллега согласился. До подтверждения администратора назначения остаются прежними.</p>}
-      <div className="offer-details-meta"><time dateTime={offer.createdAt}>Отправлено {new Date(offer.createdAt).toLocaleString('ru-RU', { timeZone: offer.source.timezone })}</time>{offer.reviewedBy && <span>Решение: {offer.reviewedBy.name}</span>}</div>
+      <div className="offer-details-meta"><time dateTime={offer.createdAt}>Отправлено {new Date(offer.createdAt).toLocaleString('ru-RU', { timeZone: offer.source.timezone })}</time>{offer.reviewedBy && <span>Решение: {offer.reviewedBy.name}</span>}{shiftLink}</div>
       {(offer.canCancel || offer.canReject || offer.canAccept || offer.canApprove) && <footer className="offer-detail-actions">
         {offer.canCancel && <button type="button" className="app-secondary" disabled={busy} onClick={() => onAction?.('cancel')}>Отменить предложение</button>}
         {offer.canReject && <button type="button" className="app-secondary" disabled={busy} onClick={() => onAction?.('reject')}>Отказаться</button>}
@@ -113,7 +113,7 @@ function OfferCard({ offer, ownMemberId, detail = false, compact = false, busy, 
   </article>
 }
 
-export function ShiftOffersPanel({ organization, offerId, onClose, onOffer, embedded = false }: { organization: OrganizationSummary; offerId: string | null; onClose: () => void; onOffer: (id: string | null) => void; embedded?: boolean }) {
+export function ShiftOffersPanel({ organization, offerId, onClose, onOffer, embedded = false }: { organization: OrganizationSummary; offerId: string | null; onClose: () => void; onOffer: (id: string | null) => void; embedded?: boolean; tools?: ReactNode }) {
   const { apiRequest, locationId } = useAuth(), cache = useQueryClient()
   const [openingToken, setOpeningToken] = useState<string>()
   const [acceptOpening, setAcceptOpening] = useState(false)
@@ -122,6 +122,27 @@ export function ShiftOffersPanel({ organization, offerId, onClose, onOffer, embe
   const list = useOffers(organization.id, tab, page), query = useOffer(organization.id, offerId)
   const ownMemberId = organization.viewerMemberId
   const offer = query.data?.offer
+  const panel = useRef<HTMLElement>(null)
+  const previousOffer = useRef<string | null>(null)
+  const pages = list.data?.pagination.pages ?? 0
+  useLayoutEffect(() => {
+    if (!embedded) return
+    if (offerId) {
+      previousOffer.current = offerId
+      panel.current?.querySelector<HTMLButtonElement>('.app-back')?.focus()
+    } else if (previousOffer.current && !list.isLoading) {
+      const row = panel.current?.querySelector<HTMLButtonElement>(
+        `[data-offer="${CSS.escape(previousOffer.current)}"] .staffly-action-surface__open`
+      )
+      row?.focus({ preventScroll: true })
+      row?.scrollIntoView({ block: 'nearest' })
+      previousOffer.current = null
+    }
+  }, [embedded, offerId, list.isLoading])
+  function changePage(next: number) {
+    setPage(next)
+    panel.current?.scrollIntoView({ block: 'start' })
+  }
   const canManage = canAccess(organization,'offers.approve')
   async function action(value: string) {
     if (!offer || busy) return
@@ -146,15 +167,24 @@ export function ShiftOffersPanel({ organization, offerId, onClose, onOffer, embe
     finally { setBusy(false) }
   }
   function selectOffer(id: string | null) { setOpeningToken(undefined);setAcceptOpening(false); setWorkloadWarning(false);setAcknowledgeWorkload(false);setError(''); onOffer(id) }
-  const content = (close: () => void) => <>
+  const content = (close: () => void) => {
+    const shiftLink = offer && offer.status === 'COMPLETED' && <Link className="app-secondary offer-open-shift" onClick={close} to={`/app/organizations/${organization.id}/schedule?location=${offer.location.id}&month=${zonedDateAndTime(offer.source.startAt, offer.source.timezone).date.slice(0, 7)}&shift=${offer.partial?.replacementShiftId ?? (offer.target && offer.initiator.id === ownMemberId ? offer.target.id : offer.source.id)}`}>Открыть смену</Link>
+    return <>
     {openingToken && <OpeningHoursWarning checked={acceptOpening} onChange={setAcceptOpening} />}
-    {offerId ? <><button type="button" className="app-back" disabled={busy} onClick={() => selectOffer(null)}>Все предложения</button>{query.isLoading ? <div className="app-state"><span className="app-spinner" />Загружаем предложение…</div> : offer ? <><OfferCard offer={offer} ownMemberId={ownMemberId} detail busy={busy} onAction={v => void action(v)} />{offer.partial?.prepared && canAccess(organization, 'schedule.actual') && canAccess(organization, 'schedule.edit') && ['CANCELLED', 'REJECTED', 'INVALID'].includes(offer.status) && <button className="app-secondary" disabled={busy} onClick={() => void action('repeat')}>Повторить поиск замены</button>}{offer.status === 'COMPLETED' && <Link className="app-secondary offer-open-shift" onClick={close} to={`/app/organizations/${organization.id}/schedule?location=${offer.location.id}&month=${zonedDateAndTime(offer.source.startAt, offer.source.timezone).date.slice(0, 7)}&shift=${offer.partial?.replacementShiftId ?? (offer.target && offer.initiator.id === ownMemberId ? offer.target.id : offer.source.id)}`}>Открыть смену</Link>}</> : <div className="app-state" role="alert">{query.error?.message ?? 'Предложение недоступно.'}<button className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div>}</> : <>
-      <SegmentedNav variant="underline" label="Разделы предложений">{([['mine', 'Мне'], ['available', 'Доступные'], ['sent', 'Отправленные'], ...(canManage ? [['approval', 'Согласование']] : [])] as Array<[OfferTab, string]>).map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => { setTab(value); setPage(1) }}>{label}{value !== 'sent' && !!list.data?.counts[value as keyof typeof list.data.counts] && <span className="offer-count">{list.data.counts[value as keyof typeof list.data.counts]}</span>}</button>)}</SegmentedNav>
-      <AsyncPanel pending={list.isLoading} identity={`${tab}:${page}`} minHeight={300}>{list.isLoading ? <div className="app-state"><span className="app-spinner" />Загружаем предложения…</div> : list.isError ? <div className="app-state" role="alert">Не удалось загрузить предложения.<button className="app-secondary" onClick={() => void list.refetch()}>Повторить</button></div> : <><div className={`shift-offer-list${embedded ? ' shift-offer-list--rows' : ''}`}>{list.data?.offers.map(item => <OfferCard compact={embedded} key={item.id} offer={item} ownMemberId={ownMemberId} onOpen={() => selectOffer(item.id)} />)}</div>{!list.data?.offers.length && <div className="offer-empty"><span className="offer-empty__icon"><OfferIcon kind="calendar" /></span><strong>{tab === 'mine' ? 'Входящих предложений пока нет' : tab === 'available' ? 'Доступных смен пока нет' : tab === 'sent' ? 'Вы ещё не предлагали смены' : 'Нет предложений для согласования'}</strong><p>{tab === 'sent' ? 'Откройте свою будущую смену и выберите «Передать или обменять».' : 'Новые предложения появятся здесь.'}</p></div>}{list.data && list.data.pagination.pages > 1 && <nav className="shift-history__pagination" aria-label="Страницы предложений"><button disabled={page === 1 || list.isFetching} onClick={() => setPage(p => p - 1)}>Назад</button><span>{page} из {list.data.pagination.pages}</span><button disabled={page === list.data.pagination.pages || list.isFetching} onClick={() => setPage(p => p + 1)}>Далее</button></nav>}</>}</AsyncPanel>
+    {offerId ? <><button type="button" className="app-back" disabled={busy} onClick={() => selectOffer(null)}>Все предложения</button>{query.isLoading ? <div className="app-state"><span className="app-spinner" />Загружаем предложение…</div> : offer ? <><OfferCard offer={offer} ownMemberId={ownMemberId} detail shiftLink={embedded && shiftLink} busy={busy} onAction={v => void action(v)} />{offer.partial?.prepared && canAccess(organization, 'schedule.actual') && canAccess(organization, 'schedule.edit') && ['CANCELLED', 'REJECTED', 'INVALID'].includes(offer.status) && <button className="app-secondary" disabled={busy} onClick={() => void action('repeat')}>Повторить поиск замены</button>}{!embedded && shiftLink}</> : <div className="app-state" role="alert">{query.error?.message ?? 'Предложение недоступно.'}<button className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div>}</> : <>
+      <SegmentedNav variant={embedded ? 'segmented' : 'underline'} label="Разделы предложений">{([['mine', 'Мне'], ['available', 'Доступные'], ['sent', 'Отправленные'], ...(canManage ? [['approval', 'Согласование']] : [])] as Array<[OfferTab, string]>).map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => { setTab(value); setPage(1) }}>{label}{value !== 'sent' && !!list.data?.counts[value as keyof typeof list.data.counts] && <span className="offer-count">{list.data.counts[value as keyof typeof list.data.counts]}</span>}</button>)}</SegmentedNav>
+      {embedded && pages > 1 && <div className="offer-pages">
+        <span>Всего предложений · {list.data?.pagination.total}</span>
+        <Select aria-label="Страница предложений" disabled={list.isFetching} value={String(page)} onChange={event => changePage(Number(event.target.value))}>
+          {Array.from({ length: pages }, (_, index) => <option key={index} value={index + 1}>Страница {index + 1} из {pages}</option>)}
+        </Select>
+      </div>}
+      <AsyncPanel pending={list.isLoading} identity={`${tab}:${page}`} minHeight={300}>{list.isLoading ? <div className="app-state"><span className="app-spinner" />Загружаем предложения…</div> : list.isError ? <div className="app-state" role="alert">Не удалось загрузить предложения.<button className="app-secondary" onClick={() => void list.refetch()}>Повторить</button></div> : <><div className={`shift-offer-list${embedded ? ' shift-offer-list--rows' : ''}`}>{list.data?.offers.map(item => <OfferCard compact={embedded} key={item.id} offer={item} ownMemberId={ownMemberId} onOpen={() => selectOffer(item.id)} />)}</div>{!list.data?.offers.length && <div className="offer-empty"><span className="offer-empty__icon"><OfferIcon kind="calendar" /></span><strong>{tab === 'mine' ? 'Входящих предложений пока нет' : tab === 'available' ? 'Доступных смен пока нет' : tab === 'sent' ? 'Вы ещё не предлагали смены' : 'Нет предложений для согласования'}</strong><p>{tab === 'sent' ? 'Откройте свою будущую смену и выберите «Передать или обменять».' : 'Новые предложения появятся здесь.'}</p></div>}{list.data && list.data.pagination.pages > 1 && <nav className="shift-history__pagination" aria-label="Страницы предложений"><button disabled={page === 1 || list.isFetching} onClick={() => changePage(page - 1)}>Назад</button><span>{page} из {list.data.pagination.pages}</span><button disabled={page === list.data.pagination.pages || list.isFetching} onClick={() => changePage(page + 1)}>Далее</button></nav>}</>}</AsyncPanel>
     </>}
     {workloadWarning&&offer?.canApprove&&<label className="planning-checkbox"><input type="checkbox" checked={acknowledgeWorkload} onChange={e=>setAcknowledgeWorkload(e.target.checked)}/><span>Подтверждаю назначение с превышением месячной нормы</span></label>}{error && <p className="form-inline-error" role="alert">{error}</p>}{busy && <p role="status" className="offer-note">Сохраняем и проверяем расписание…</p>}
   </>
-  if (embedded) return <section className="shift-offers-page">{content(() => onOffer(null))}</section>
+  }
+  if (embedded) return <section ref={panel} className="shift-offers-page">{content(() => onOffer(null))}</section>
   return <AnimatedOverlay variant="modal" className="shift-offer-overlay" onClose={onClose} dismissible={!busy}>{close => <DocumentDialog key={`${offerId ?? 'list'}:${offer?.status ?? 'loading'}`} title={offerId ? offer?.kind === 'SWAP' ? 'Предложение обмена' : 'Предложение смены' : 'Предложения смен'} eyebrow="" className={`shift-offer-dialog${!offerId ? ' shift-offer-dialog--list' : ''}`} busy={busy} onClose={close}>{content(close)}
   </DocumentDialog>}</AnimatedOverlay>
 }

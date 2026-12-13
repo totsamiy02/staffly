@@ -86,11 +86,11 @@
 .request-own-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 13px; }
 .request-own-actions .request-cancel { margin-top: 0; }
 .request-own-actions .app-secondary { width: 100%; }
-.request-types-settings { position: relative; padding: 28px; border: 1px solid var(--theme-border,#dedede); border-radius: 16px; background: var(--theme-surface,#fff); }
-.request-types-settings > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+.request-types-settings { position: relative; container: request-types / inline-size; padding: 20px 24px; border: 1px solid var(--theme-border,#dedede); border-radius: 16px; background: var(--theme-surface,#fff); }
+.settings-page .request-types-settings > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; }
 .request-types-settings > header h2 { font-size: 19px; }
 .request-types-settings > header p:last-child { max-width: 550px; margin-top: 6px; color: var(--theme-muted,#777); font-size: 12px; }
-.request-types-settings > section + section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--theme-border,#eee); }
+.request-types-settings > section + section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--theme-border,#eee); }
 .request-types-settings > section h3 { margin-bottom: 9px; color: var(--theme-muted,#777); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
 .request-type-row { display: flex; min-height: 58px; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--theme-surface-muted,#f6f6f6); }
 .request-type-row + .request-type-row { margin-top: 6px; }

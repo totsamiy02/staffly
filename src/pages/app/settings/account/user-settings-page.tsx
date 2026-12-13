@@ -1,3 +1,4 @@
+import { AccessIcon } from '../access/access-elements.tsx'
 import CopyReference from '../../../../component/ui/copy-reference.tsx'
 import SecurityHistory from '../shared/security-history.tsx'
 import { useFormSafety } from '../../../../app/forms/use-form-safety.ts'
@@ -58,6 +59,7 @@ export default function UserSettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileEditing, setProfileEditing] = useState(false)
+  const [focusField, setFocusField] = useState<'phone' | 'bio'>()
   const [imageBusy, setImageBusy] = useState(false)
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [profileError, setProfileError] = useState('')
@@ -108,7 +110,8 @@ export default function UserSettingsPage() {
     finally { setProfileBusy(false) }
   }
 
-  function editProfile(editing: boolean) {
+  function editProfile(editing: boolean, field?: 'phone' | 'bio') {
+    setFocusField(field)
     avatarDraft.reset()
     setFirstName(user?.firstName ?? ''); setLastName(user?.lastName ?? ''); setMiddleName(user?.middleName ?? '')
     setPhone(formatRussianPhone(user?.phone ?? '')); setBio(user?.bio ?? '')
@@ -135,39 +138,93 @@ export default function UserSettingsPage() {
   const organizationId = typeof requestedOrganizationId === 'string' && /^[0-9a-f-]{36}$/i.test(requestedOrganizationId) ? requestedOrganizationId : typeof requestedReturn === 'string' ? requestedReturn.match(/^\/app\/organizations\/([0-9a-f-]{36})/i)?.[1] : undefined
   const returnTo = typeof requestedReturn === 'string' && requestedReturn.startsWith('/app/') && requestedReturn !== '/app/settings' ? requestedReturn : organizationId ? `/app/organizations/${organizationId}` : '/app'
   const returnLabel = returnTo.startsWith('/app/organizations/') ? 'Вернуться в организацию' : 'К организациям'
+  const fullName = [user?.lastName, user?.firstName, user?.middleName].filter(Boolean).join(' ') || user?.displayName
+  const emailLink = <Link className="app-secondary app-compact-action" to="/app/settings?section=security">Изменить почту</Link>
   return <div className="app-page"><AppTopbar /><main className="account-settings-page">
     <Link className="app-back" to={returnTo}>{returnLabel}</Link>
-    <header><p className="app-eyebrow">Личный профиль</p><h1>Настройки</h1><p>Личные данные, безопасность и настройки вашего аккаунта.</p></header>
+    <PageHeading title="Настройки" description="Личные данные, безопасность и уведомления аккаунта." />
     <SegmentedNav label="Разделы настроек">{(Object.keys(sections) as Section[]).map(key => <button key={key} type="button" aria-pressed={section === key} onClick={() => selectSection(key)}>{sections[key].title}</button>)}</SegmentedNav>
-    <PageHeading level={2} className="account-settings-section-heading" {...sections[section]}
-      actions={section === 'profile' && !profileEditing ? <ProfileEditActions editing={false} onEdit={() => editProfile(true)} onCancel={() => void profileSafety.close(() => editProfile(false))} /> : undefined} />
+    {section !== 'profile' && <PageHeading level={2} className="account-settings-section-heading" {...sections[section]} />}
     <div className="account-settings-content">
     {section === 'data' && <DataLifecycleSettings />}
     {section === 'notifications' && <EmailNotificationSettings />}
-    {section === 'profile' && <section className={`profile-editor${profileEditing ? '' : ' profile-editor--view'}`}>
-      <aside><ImageUpload floatingControls endpoint="/profile/avatar" imageUrl={avatarDraft.url} onDraftChange={avatarDraft.change} name={user?.displayName ?? initial} avatarClassName="account-profile-card__avatar" disabled={!profileEditing || profileBusy} onBusyChange={setImageBusy} onChange={(avatarUrl) => { if (user) updateUser({ ...user, avatarUrl }); void queryClient.invalidateQueries({ queryKey: ['organization-members'] }) }} onMessage={setMessage} onError={setProfileError} /><div className="profile-editor__identity"><span>Ваша учетная запись</span><h2>{user?.displayName}</h2><p>{user?.email}</p></div></aside>
-      <form onSubmit={saveProfile} noValidate>
-        <div className="profile-settings-heading"><div><h3>Личные данные</h3><p>Имя и фамилия будут использоваться в шапке и списке сотрудников.</p></div></div>
+    {section === 'profile' && <section className={`settings-profile-card profile-editor${profileEditing ? '' : ' profile-editor--view'}`}>
+      <header className="settings-profile-head account-settings-section-heading">
+        <div className="settings-profile-avatar">
+          <ImageUpload
+            floatingControls
+            endpoint="/profile/avatar"
+            imageUrl={avatarDraft.url}
+            onDraftChange={avatarDraft.change}
+            name={user?.displayName ?? initial}
+            avatarClassName="settings-profile-avatar__preview settings-profile-avatar__preview--round"
+            disabled={!profileEditing || profileBusy}
+            onBusyChange={setImageBusy}
+            onChange={avatarUrl => {
+              if (user) updateUser({ ...user, avatarUrl })
+              void queryClient.invalidateQueries({ queryKey: ['organization-members'] })
+            }}
+            onMessage={setMessage}
+            onError={setProfileError}
+          />
+        </div>
+        <div className="settings-profile-identity">
+          <h2 aria-label="Профиль" aria-description={fullName}>{fullName}</h2>
+          {user?.publicId && <div className="settings-profile-meta">
+            <CopyReference value={String(user.publicId)} label="ID пользователя" />
+          </div>}
+        </div>
+        {!profileEditing && <ProfileEditActions editing={false} onEdit={() => editProfile(true)} onCancel={() => editProfile(false)} />}
+      </header>
+      {!profileEditing ? <div className="profile-details-groups settings-profile-summary">
+        <section>
+          <h3>Контакты</h3>
+          <dl className="settings-profile-contacts">
+            <div>
+              <dt>Электронная почта</dt>
+              <dd>{user?.email && <CopyReference hideLabel label="электронную почту" value={user.email} />}</dd>
+            </div>
+            {user?.phone && <div>
+              <dt>Телефон</dt>
+              <dd><CopyReference hideLabel label="телефон" value={formatRussianPhone(user.phone)} /></dd>
+            </div>}
+          </dl>
+          <div className="settings-profile-actions">
+            {!user?.phone && <button className="app-secondary app-compact-action" type="button" onClick={() => editProfile(true, 'phone')}>Добавить телефон</button>}
+            {emailLink}
+          </div>
+        </section>
+        <section>
+          <h3>О себе</h3>
+          {user?.bio ? <p className="settings-profile-description">{user.bio}</p> : <>
+            <p>Расскажите коллегам, чем вы занимаетесь и по каким вопросам к вам обращаться.</p>
+            <button className="app-secondary app-compact-action" type="button" onClick={() => editProfile(true, 'bio')}>Добавить описание</button>
+          </>}
+        </section>
+      </div> : <form className="settings-profile-form" onSubmit={saveProfile} noValidate>
         <fieldset className="profile-edit-fields" disabled={profileBusy || imageBusy}><div className="profile-details-groups">
-          <ProfileDetails title="Основная информация" icon="people" columns={3} editing={profileEditing} items={[
-            { label: 'ID пользователя', value: user?.publicId&&<CopyReference hideLabel value={String(user.publicId)} label="ID пользователя" />, wide:true },
+          <ProfileDetails title="Основная информация" icon="people" columns={3} editing items={[
             { label: 'Фамилия', value: user?.lastName, editor: <input aria-label="Фамилия" value={lastName} onChange={e => setLastName(e.target.value)} maxLength={80} autoComplete="family-name" /> },
             { label: 'Имя', value: user?.firstName, editor: <input aria-label="Имя" value={firstName} onChange={e => setFirstName(e.target.value)} maxLength={80} autoComplete="given-name" /> },
             { label: 'Отчество', value: user?.middleName, editor: <input aria-label="Отчество" value={middleName} onChange={e => setMiddleName(e.target.value)} maxLength={80} autoComplete="additional-name" /> },
           ]} />
-          <ProfileDetails title="Контакты" icon="mail" editing={profileEditing} items={[
+          <ProfileDetails title="Контакты" icon="mail" editing items={[
             { label: 'Электронная почта', value: user?.email, editor: <input aria-label="Электронная почта" value={user?.email ?? ''} readOnly aria-readonly="true" /> },
-            { label: 'Телефон', value: formatRussianPhone(user?.phone ?? ''), editor: <input aria-label="Телефон" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(formatRussianPhone(e.target.value))} maxLength={18} autoComplete="tel" /> },
+            { label: 'Телефон', value: formatRussianPhone(user?.phone ?? ''), editor: <input autoFocus={focusField === 'phone'} aria-label="Телефон" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(formatRussianPhone(e.target.value))} maxLength={18} autoComplete="tel" /> },
           ]} />
-          <ProfileDetails title="О себе" icon="info" columns={1} prose editing={profileEditing} items={[
-            { label: 'Информация для коллег', value: user?.bio, editor: <textarea aria-label="Информация для коллег" value={bio} onChange={e => setBio(e.target.value)} maxLength={500} rows={4} /> },
+          <ProfileDetails title="О себе" icon="info" columns={1} prose editing items={[
+            { label: 'Информация для коллег', value: user?.bio, editor: <textarea autoFocus={focusField === 'bio'} aria-label="Информация для коллег" value={bio} onChange={e => setBio(e.target.value)} maxLength={500} rows={4} /> },
           ]} />
-          <Link className="profile-email-link" to="/app/settings?section=security">Изменить почту в настройках безопасности</Link>
+          {emailLink}
         </div></fieldset>
 
         {profileError && <p className="form-inline-error" role="alert">{profileError}</p>}
-        {profileEditing && <ProfileEditActions editing busy={profileBusy || imageBusy} onEdit={() => editProfile(true)} onCancel={() => void profileSafety.close(() => editProfile(false))} />}
-      </form>
+        <ProfileEditActions editing busy={profileBusy || imageBusy} onEdit={() => editProfile(true)} onCancel={() => void profileSafety.close(() => editProfile(false))} />
+      </form>}
+      <footer className="settings-profile-privacy">
+        <AccessIcon name="people" />
+        Имя и фото отображаются в списке сотрудников ваших организаций.
+      </footer>
     </section>}
 
     {section === 'security' && <><LoginMethodsSettings methods={loginMethods.data} pending={loginMethods.isPending} failed={loginMethods.isError} onReload={() => { void queryClient.invalidateQueries({ queryKey: ['auth-login-methods'] }); void queryClient.invalidateQueries({ queryKey: ['auth-sessions'] }) }} />{loginMethods.data?.hasPassword && <section className="password-editor"><div><p className="app-eyebrow">Безопасность</p><h2>Изменить пароль</h2><p>Введите текущий пароль и придумайте новый. После сохранения остальные сеансы будут завершены, а на почту придёт уведомление.</p></div><form onSubmit={changePassword}><PasswordField label="Текущий пароль" value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" /><PasswordField label="Новый пароль" value={newPassword} onChange={setNewPassword} autoComplete="new-password" /><PasswordField label="Повторите новый пароль" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />{newPassword && <div className="password-requirements" aria-label="Требования к паролю">{passwordRequirements.map((requirement) => <span className={requirement.test(newPassword) ? 'password-requirement password-requirement--valid' : 'password-requirement'} key={requirement.label}>{requirement.label}</span>)}</div>}{passwordError && <p className="form-inline-error" role="alert">{passwordError}</p>}<button className="app-primary" disabled={passwordBusy || !currentPassword || !newPassword || !confirmPassword}>{passwordBusy ? 'Обновляем…' : 'Изменить пароль'}</button></form></section>}
