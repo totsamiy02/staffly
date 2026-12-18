@@ -155,7 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           for theme in light dark; do
-            npm run test:interface:public -- --browsers="$ADMIN_BROWSER" --theme="$theme" --pg-bin=/usr/lib/postgresql/18/bin --output="artifacts/tests/public-interface/$theme"
+            npm run test:interface:public -- --loading="${{ matrix.browser == 'chrome' }}" --browsers="$ADMIN_BROWSER" --theme="$theme" --pg-bin=/usr/lib/postgresql/18/bin --output="artifacts/tests/public-interface/$theme"
           done
         env:
           ADMIN_BROWSER: ${{ matrix.browser }}

@@ -183,7 +183,7 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
             if (options.loading === 'true') {
               try {
                 const { checkLoading } = await import('./loading-scenarios.mjs')
-                await checkLoading({ page: anonPage, workspace: ownerPage, organizationId: fixture.org.id, origin, theme, check: (scenario, passed) => {
+                await checkLoading({ screenshotPrefix: path.join(output, name + '-' + preset), page: anonPage, workspace: ownerPage, organizationId: fixture.org.id, origin, theme, check: (scenario, passed) => {
                   results.checks.push({ browser: name, preset, name: scenario, passed })
                   assert(passed, scenario)
                 } })
