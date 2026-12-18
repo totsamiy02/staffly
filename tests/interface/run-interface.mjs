@@ -183,13 +183,15 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
             if (options.loading === 'true') {
               try {
                 const { checkLoading } = await import('./loading-scenarios.mjs')
-                await checkLoading({ screenshotPrefix: path.join(output, name + '-' + preset), page: anonPage, workspace: ownerPage, organizationId: fixture.org.id, origin, theme, check: (scenario, passed) => {
+                await checkLoading({ screenshotPrefix: path.join(output, name + '-' + preset), page: anonPage, workspace: ownerPage, organizationId: fixture.org.id, locationId: fixture.org.locationId, origin, theme, check: (scenario, passed) => {
                   results.checks.push({ browser: name, preset, name: scenario, passed })
                   assert(passed, scenario)
                 } })
               } catch (error) {
                 results.errors.push({ browser: name, preset, scenario: 'loading', error: error.message })
+                console.error(name, preset, 'loading', error.message)
                 await anonPage.screenshot({ path: path.join(output, name + '-' + preset + '-loading-failure.png') })
+                await ownerPage.screenshot({ path: path.join(output, name + '-' + preset + '-workspace-loading-failure.png') })
               }
             }
             if (routes.some(([route]) => route === 'auth' || route === 'home')) { try { await publicScenarios({ page: anonPage, origin, browser: name, preset, results, capture: captureState }) } catch (error) { results.errors.push({ browser: name, preset, scenario: 'public-keyboard', error: error.message }) } }

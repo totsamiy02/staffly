@@ -1,6 +1,6 @@
+import RequestsRoute from '../requests/requests-route.tsx'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import { PageSkeleton } from '../../../component/ui/skeleton.tsx'
-import AvailabilityWorkspace from '../schedule/availability/availability-workspace.tsx'
 import SelfExitWorkspace from '../organizations/self-exit-work.tsx'
 import { writeTabValue } from '../../../app/workspace/tab-storage.ts'
 import { rememberModuleRoute, moduleRoute } from '../../../app/workspace/module-route.ts'
@@ -17,7 +17,7 @@ import { useAuth } from '../../../app/auth/auth-context.tsx'
 import LocationSwitcher from '../../../component/ui/location-switcher/location-switcher.tsx'
 import { Navigate, Link, NavLink, Route, Routes, useLocation, useParams, useNavigate, useNavigationType } from 'react-router-dom'
 import { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
-import { useOrganization, useLocations } from '../../../app/organizations/queries.ts'
+import type { useOrganization, useLocations } from '../../../app/organizations/queries.ts'
 import AppTopbar from '../topbar/app-topbar.tsx'
 import ModuleErrorBoundary from './module-error-boundary.tsx'
 import GuideIcon from '../../guide/guide-icon.tsx'
@@ -33,6 +33,7 @@ import { useHasOpenDialogs } from '../../../component/ui/modal/dialog-focus.ts'
 import './workspace-mobile.scss'
 import RequestErrorMessage from '../../../component/ui/request-error-message.tsx'
 
+const AvailabilityWorkspace = lazy(() => import('../schedule/availability/availability-workspace.tsx'))
 const DraftPage = lazy(() => import('../schedule/planning/draft-page.tsx'))
 const DemandPage = lazy(() => import('../schedule/planning/demand-page.tsx'))
 
@@ -44,7 +45,6 @@ const TimesheetPage = lazy(() => import('../schedule/timesheets/timesheet-page.t
 const StatisticsPage = lazy(() => import('../schedule/statistics/statistics-page.tsx'))
 const MyWorkTimePage = lazy(() => import('../schedule/time/my-work-time-page.tsx'))
 const DocumentsPage = lazy(() => import('../documents/documents-page.tsx'))
-const RequestsPage = lazy(() => import('../requests/requests-page.tsx'))
 const EventsPage = lazy(() => import('../events/events-page.tsx'))
 
 const modulePermissions:Record<string,Permission[]> = {employees:['members.view'],schedule:['timesheets.view','coverage.view','drafts.view','schedule.own','schedule.view','statistics.own','statistics.view','reports.preview','reports.export'],requests:['offers.accept','offers.approve','offers.transfer','offers.swap','vacations.view','vacations.collect','requests.own','requests.view','staffing.respond','staffing.create'],documents:['documents.view'],events:['events.view','events.create','events.edit','events.cancel'],settings:['members.positions','members.assign','coverage.manage','organization.edit','schedule.settings','schedule.templates','positions.manage','offers.settings','locations.edit','locations.create','requestTypes.manage']}
@@ -84,13 +84,14 @@ function WorkspaceLoadError({ retry, notFound, organizationId,error }: { retry: 
   </main></div>
 }
 
-export default function OrganizationLayout() {
+export default function OrganizationLayout({ query, locations }: {
+  query: ReturnType<typeof useOrganization>
+  locations: ReturnType<typeof useLocations>
+}) {
   const { organizationId } = useParams()
   const location = useLocation()
   const navigationType = useNavigationType(), previousPath = useRef(location.pathname)
   useLayoutEffect(() => { if (previousPath.current !== location.pathname && navigationType !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' }); previousPath.current = location.pathname }, [location.pathname, navigationType])
-  const query = useOrganization(organizationId)
-  const locations = useLocations(organizationId)
   const locationColors = useMemo(() => new Map(locations.data?.locations.map(point => [point.id, point.color])), [locations.data])
   const { user, locationId: requestedLocationId } = useAuth()
   const navigate = useNavigate()
@@ -206,12 +207,15 @@ export default function OrganizationLayout() {
         <Route path="schedule/timesheet" element={module(<TimesheetPage organization={organization} />)} />
         <Route path="schedule/statistics" element={module(<StatisticsPage organization={organization} />)} />
         <Route path="schedule/work-time" element={module(<MyWorkTimePage organization={organization} />)} />
-        <Route path="requests" element={module(<RequestsPage organization={organization} />)} />
+        <Route path="requests" element={module(<RequestsRoute organization={organization} />)} />
         <Route path="settings" element={module(<OrganizationSettings organization={organization} />)} />
         <Route path="events" element={module(<EventsPage organization={organization} />)} />
         <Route path="documents" element={module(<DocumentsPage organization={organization} />)} />
         <Route path="*" element={<ModuleNotFound organizationPath={organizationPath} />} />
       </Routes>}
-    <AvailabilityWorkspace organization={organization} /><SelfExitWorkspace organization={organization} /></main></TimeCorrectionProvider>
+    {sectionParams.get('availability') && <Suspense fallback={<Skeleton label="Загружаем доступность…" variant="text" />}>
+      <AvailabilityWorkspace organization={organization} />
+    </Suspense>}
+    <SelfExitWorkspace organization={organization} /></main></TimeCorrectionProvider>
   </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</MemberProfileProvider></SubscriptionProvider></LocationColorsContext.Provider>
 }

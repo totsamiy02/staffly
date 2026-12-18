@@ -1,6 +1,6 @@
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import RequestAssignment from './reviewer-transfer.tsx'
-import { openingHoursConfirmationFrom } from '../../../shared/organization-profile.ts'
+import { openingHoursConfirmationFrom } from '../../../shared/organization-display.ts'
 import OpeningHoursWarning from '../organizations/opening-hours-warning.tsx'
 import ConfirmationDialog from '../../../component/ui/modal/confirmation-dialog.tsx'
 import { useFormSafety } from '../../../app/forms/use-form-safety.ts'

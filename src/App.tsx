@@ -1,3 +1,4 @@
+import OrganizationRoute from './pages/app/shell/organization-route.tsx'
 import { hasLoadingSidebar, pageSurface } from './app/route/page-surface.ts'
 import { PageSkeleton } from './component/ui/skeleton.tsx'
 import { PublicServiceNotice } from './features/public-content/content.tsx'
@@ -27,7 +28,6 @@ const ForgotPasswordPage = lazy(() => import('./pages/auth/forgot-password.tsx')
 
 const OrganizationsPage = lazy(() => import('./pages/app/organizations/organizations-page.tsx'))
 const CreateOrganizationPage = lazy(() => import('./pages/app/organizations/create-organization-page.tsx'))
-const OrganizationLayout = lazy(() => import('./pages/app/shell/organization-layout.tsx'))
 const UserSettingsPage = lazy(() => import('./pages/app/settings/account/user-settings-page.tsx'))
 
 const GuidePage = lazy(() => import('./pages/guide/guide-page.tsx'))
@@ -73,7 +73,7 @@ function App() {
         <Route path="/app/organizations/new" element={<ProtectedRoute><CreateOrganizationPage /></ProtectedRoute>} />
         <Route path="/app/notifications" element={<Navigate to="/app" replace />} />
         <Route path="/app/settings" element={<ProtectedRoute><UserSettingsPage /></ProtectedRoute>} />
-        <Route path="/app/organizations/:organizationId/*" element={<ProtectedRoute><OrganizationLayout /></ProtectedRoute>} />
+        <Route path="/app/organizations/:organizationId/*" element={<ProtectedRoute><OrganizationRoute /></ProtectedRoute>} />
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/personal-data-consent" element={<PersonalDataConsent />} />

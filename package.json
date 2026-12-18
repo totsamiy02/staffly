@@ -37,6 +37,7 @@
     "db:time:plan": "node --env-file=src/server/.env --import tsx scripts/database-time-migration.ts",
     "db:time:apply": "node --env-file=src/server/.env --import tsx scripts/database-time-migration.ts --apply=true",
     "test:frontend": "node --import tsx tests/performance/load-test.mjs --profile=frontend",
+    "test:frontend:speed": "npm run test:frontend -- --current-only=true --request-tab=incoming",
     "test:interface": "node --import tsx tests/performance/load-test.mjs --profile=interface --modals=true",
     "test:interface:smoke": "node --import tsx tests/performance/load-test.mjs --profile=interface --browsers=chrome --routes=auth,account-profile,controls --viewports=desktop,mobile --quiet=true",
     "test:interface:public": "npm run test:interface -- --modals=false --routes=home,auth,register,verify,forgot,reset,yandex,contacts,privacy,consent,terms,offer,cookie-policy,licenses,email-unsubscribe,guide-personal-data --viewports=desktop,mobile --profile-menu=true --visual=false --quiet=true",
@@ -117,6 +118,6 @@
     "prisma": "^7.10.1",
     "sass-embedded": "^1.100.0",
     "typescript": "~6.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.7"
   }
 }

@@ -1,7 +1,7 @@
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { availabilityWarningFrom, type AvailabilityWarning } from '../../../../shared/availability.ts'
 import { AvailabilityWarningPanel } from '../availability/availability-elements.tsx'
-import {openingHoursConfirmationFrom} from '../../../../shared/organization-profile.ts'
+import {openingHoursConfirmationFrom} from '../../../../shared/organization-display.ts'
 import OpeningHoursWarning from '../../organizations/opening-hours-warning.tsx'
 import AsyncPanel from '../../../../component/ui/async-panel.tsx'
 import MemberProfileLink from '../../../../component/ui/member-profile-link.tsx'

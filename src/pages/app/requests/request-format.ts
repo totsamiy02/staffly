@@ -1,4 +1,4 @@
-import { requestStatusNames, processLabel } from '../../../app/requests/workflow.ts'
+import { requestStatusNames, processLabel } from '../../../shared/request-status.ts'
 import { displayDate, formatTime, zonedDateAndTime } from '../../../app/schedule/date-utils.ts'
 import type { RequestStatus, StaffRequest } from '../../../app/requests/types.ts'
 

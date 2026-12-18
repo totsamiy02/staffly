@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import Select from '../../../component/ui/select/select.tsx'
 import { TimeInput } from '../../../component/ui/date-picker/date-picker.tsx'
-import { emptyOpeningHours, hoursLabel, weekDays, weekDayNames, type OpeningHours } from '../../../shared/organization-profile.ts'
+import { emptyOpeningHours, hoursLabel, weekDays, weekDayNames, type OpeningHours } from '../../../shared/organization-display.ts'
 import './organization-profile.scss'
 export function OpeningHoursSummary({value}:{value?:OpeningHours|null}){
  if(!value||value.every(day=>day.status==='UNSET'))return <p className="profile-settings-note">Часы работы не заданы.</p>

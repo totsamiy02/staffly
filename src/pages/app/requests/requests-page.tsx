@@ -1,21 +1,19 @@
 import { RequestsSkeleton } from '../shared/list-skeleton.tsx'
 import ModuleIcon from '../../../component/ui/module-icon.tsx'
-import { useModuleFilters } from '../../../app/workspace/module-filters.ts'
+import type { RequestListState } from './requests-route.tsx'
 import AsyncPanel from '../../../component/ui/async-panel.tsx'
 import { useAccessRoles } from '../../../app/access/queries.ts'
-import VacationPlanning from './vacations/vacation-planning.tsx'
+import Skeleton from '../../../component/ui/skeleton.tsx'
 import { canAccess } from '../../../app/access/catalog.ts'
 import RequestsWorkspace from './requests-workspace.tsx'
-import { requestSections } from '../../../app/requests/navigation.ts'
-import RequestOffers from './request-offers.tsx'
 import { useLocations, useOrganizationDirectory } from '../../../app/organizations/queries.ts'
 import EmployeePicker from '../shared/employee-picker.tsx'
 import DatePicker from '../../../component/ui/date-picker/date-picker.tsx'
 import Select from '../../../component/ui/select/select.tsx'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import type { OrganizationRole, OrganizationSummary } from '../../../app/organizations/types.ts'
-import { useRequests, useRequestTypes } from '../../../app/requests/queries.ts'
+import type { OrganizationSummary } from '../../../app/organizations/types.ts'
+import { useRequestTypes } from '../../../app/requests/queries.ts'
 import type { RequestStatus, StaffRequest } from '../../../app/requests/types.ts'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 import DocumentDialog from '../../../component/ui/modal/document-dialog.tsx'
@@ -23,81 +21,53 @@ import './requests.scss'
 import './requests-redesign.scss'
 import { requestCountLabel, statusLabels } from './request-format.ts'
 import RequestCard from './request-card.tsx'
-import { RequestForm } from './request-form.tsx'
-import { RequestDrawer } from './request-drawer.tsx'
 
-export default function RequestsPage({ organization }: { organization: OrganizationSummary }) {
-  const [params] = useSearchParams()
-  const sections = requestSections(organization)
-  const selected = sections.find(section => section.id === params.get('tab'))?.id ?? sections[0]?.id ?? 'mine'
-  if (selected === 'vacations') return <RequestsWorkspace organization={organization} section="vacations">
-    <VacationPlanning organization={organization} />
-  </RequestsWorkspace>
-  if (selected === 'offers') return <RequestOffers organization={organization} />
-  return <RequestListPage organization={organization} />
+const VacationPlanning = lazy(() => import('./vacations/vacation-planning.tsx'))
+const RequestOffers = lazy(() => import('./request-offers.tsx'))
+const RequestForm = lazy(() => import('./request-form.tsx').then(module => ({ default: module.RequestForm })))
+const RequestDrawer = lazy(() => import('./request-drawer.tsx').then(module => ({ default: module.RequestDrawer })))
+
+type Props = { organization: OrganizationSummary } & (
+  | { section: 'list'; state: RequestListState }
+  | { section: 'vacations' | 'offers' }
+)
+
+function PendingRequest({ close }: { close: () => void }) {
+  return <DocumentDialog title="Заявка" eyebrow="Заявки" onClose={close} className="request-form-dialog">
+    <Skeleton label="Загружаем заявку…" />
+  </DocumentDialog>
 }
 
-function RequestListPage({ organization }: { organization: OrganizationSummary }) {
-  const reviewer = canAccess(organization, 'requests.view')
-  const ownRequests = canAccess(organization, 'requests.own'), staffingAccess = canAccess(organization, 'staffing.respond') || canAccess(organization, 'staffing.create')
-  const defaultScope = ownRequests ? 'mine' : reviewer ? 'incoming' : 'staffing'
-  const types = useRequestTypes(organization.id)
+export default function RequestsPage(props: Props) {
+  const { organization } = props
+  if (props.section === 'list') return <RequestListPage organization={organization} state={props.state} />
+  if (props.section === 'offers') return <RequestOffers organization={organization} />
+  return <RequestsWorkspace organization={organization} section="vacations">
+    <VacationPlanning organization={organization} />
+  </RequestsWorkspace>
+}
+
+function RequestListPage({ organization, state }: { organization: OrganizationSummary; state: RequestListState }) {
+  const { scope, filters, list, debouncedSearch, reviewer } = state
   const [params, setParams] = useSearchParams()
-  const initialScope = params.get('tab')
-  const scope = initialScope === 'staffing' && staffingAccess ? 'staffing' : reviewer && (initialScope === 'incoming' || initialScope === 'history') ? initialScope : defaultScope
   const points = useLocations(organization.id)
-  const filters = useModuleFilters(scope === 'staffing' ? 'requests-staffing' : 'requests', organization.id, {
-    pointId: scope === 'staffing' ? 'all' : organization.locationId ?? 'all',
-    memberId: '',
-    from: '',
-    to: '',
-    page: 1,
-    typeId: '',
-    role: '',
-    search: '',
-    status: '' as RequestStatus | ''
-  })
   const [pointId, setPointId] = filters.field('pointId')
-  const members = useOrganizationDirectory(organization.id, reviewer)
+  const [extraFilters, setExtraFilters] = useState(false)
+  const authorFilters = reviewer && (scope === 'incoming' || scope === 'history')
+  const members = useOrganizationDirectory(organization.id, extraFilters && authorFilters)
   const filterMembers = members.data?.members.filter(member => member.locations.some(point => pointId === 'all' || !pointId || point.locationId === pointId)) ?? []
   const [memberId, setMemberId] = filters.field('memberId')
   const [from, setFrom] = filters.field('from'), [to, setTo] = filters.field('to')
   const [page, setPage] = filters.field('page')
-  const [extraFilters, setExtraFilters] = useState(false)
   const [typeId, setTypeId] = filters.field('typeId')
   const [role, setRole] = filters.field('role')
-  const accessRoles = useAccessRoles(organization.id)
+  const types = useRequestTypes(organization.id, false, extraFilters)
+  const accessRoles = useAccessRoles(organization.id, extraFilters && authorFilters)
   const [search, setSearch] = filters.field('search')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [status, setStatus] = filters.field('status')
   const [creating, setCreating] = useState(Boolean(params.get('changeShift') || params.get('proposeShift') || params.get('dayOffShift') || params.get('reportAbsence') || params.get('staffing')))
   const [editingRequest, setEditingRequest] = useState<StaffRequest | null>(null)
   const selectedId = params.get('request')
-  useLayoutEffect(() => {
-    if (initialScope === 'absences') setParams(current => {
-      const next = new URLSearchParams(current)
-      next.set('tab', 'mine')
-      return next
-    }, { replace: true })
-  }, [initialScope, setParams])
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim())
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [search])
-  const list = useRequests(organization.id, scope, {
-    page,
-    pointId: pointId || undefined,
-    memberId: memberId || undefined,
-    from: from || undefined,
-    to: to || undefined,
-    status: scope === 'incoming' ? undefined : status || undefined,
-    typeId: typeId || undefined,
-    role: scope === 'mine' || !['OWNER', 'ADMIN', 'MEMBER'].includes(role) ? undefined : role as OrganizationRole,
-    roleId: scope === 'mine' || ['OWNER', 'ADMIN', 'MEMBER'].includes(role) ? undefined : role || undefined,
-    search: scope === 'mine' ? undefined : debouncedSearch || undefined
-  })
   function openRequest(id: string) {
     const request = list.data?.requests.find(item => item.id === id)
     setParams((current) => {
@@ -170,7 +140,7 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
           </footer>
         }>
         <div className="request-filter-dialog-fields filter-grid">
-          {reviewer && !['mine', 'staffing'].includes(scope) && <>
+          {authorFilters && <>
             <label className={scope === 'incoming' ? 'filter-grid__wide' : undefined}>
               <span>Поиск заявки</span>
               <input
@@ -223,7 +193,7 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
               </option>)}
             </Select>
           </label>}
-          {reviewer && !['mine', 'staffing'].includes(scope) && <>
+          {authorFilters && <>
             <label>
               <span>Роль автора</span>
               <Select value={role} onChange={(event) => {
@@ -312,42 +282,48 @@ function RequestListPage({ organization }: { organization: OrganizationSummary }
       </nav>}
     </AsyncPanel>
     {creating && <AnimatedOverlay variant="modal" onClose={() => setCreating(false)}>
-      {(close) => <RequestForm
-        organization={organization}
-        initialSystemCode={params.has('staffing') || scope === 'staffing' ? 'STAFFING' : params.has('dayOffShift') ? 'DAY_OFF' : params.has('reportAbsence') ? 'SICK' : undefined}
-        initialShiftId={params.get('changeShift') ?? params.get('dayOffShift') ?? undefined}
-        initialProposal={params.has('proposeShift')}
-        initialProposalDate={params.get('proposalDate') ?? undefined}
-        onClose={() => {
-          setParams(current => {
-            const next = new URLSearchParams(current)
-            next.delete('staffing')
-            next.delete('dayOffShift')
-            next.delete('reportAbsence')
-            next.delete('changeShift')
-            next.delete('proposeShift')
-            next.delete('proposalDate')
-            return next
-          }, { replace: true })
-          close()
-        }} />}
+      {close => <Suspense fallback={<PendingRequest close={close} />}>
+        <RequestForm
+          organization={organization}
+          initialSystemCode={params.has('staffing') || scope === 'staffing' ? 'STAFFING' : params.has('dayOffShift') ? 'DAY_OFF' : params.has('reportAbsence') ? 'SICK' : undefined}
+          initialShiftId={params.get('changeShift') ?? params.get('dayOffShift') ?? undefined}
+          initialProposal={params.has('proposeShift')}
+          initialProposalDate={params.get('proposalDate') ?? undefined}
+          onClose={() => {
+            setParams(current => {
+              const next = new URLSearchParams(current)
+              next.delete('staffing')
+              next.delete('dayOffShift')
+              next.delete('reportAbsence')
+              next.delete('changeShift')
+              next.delete('proposeShift')
+              next.delete('proposalDate')
+              return next
+            }, { replace: true })
+            close()
+          }} />
+      </Suspense>}
     </AnimatedOverlay>}
     {editingRequest && <AnimatedOverlay variant="modal" onClose={() => setEditingRequest(null)}>
-      {(close) => <RequestForm
-        organization={organization}
-        request={editingRequest}
-        onClose={close} />}
+      {close => <Suspense fallback={<PendingRequest close={close} />}>
+        <RequestForm
+          organization={organization}
+          request={editingRequest}
+          onClose={close} />
+      </Suspense>}
     </AnimatedOverlay>}
     {selectedId && <AnimatedOverlay variant="modal" onClose={closeRequest}>
-      {() => <RequestDrawer
-        organization={organization}
-        requestId={selectedId}
-        scope={scope}
-        onEdit={(item) => {
-          closeRequest()
-          setEditingRequest(item)
-        }}
-        onClose={closeRequest} />}
+      {close => <Suspense fallback={<PendingRequest close={close} />}>
+        <RequestDrawer
+          organization={organization}
+          requestId={selectedId}
+          scope={scope}
+          onEdit={(item) => {
+            closeRequest()
+            setEditingRequest(item)
+          }}
+          onClose={closeRequest} />
+      </Suspense>}
     </AnimatedOverlay>}
   </RequestsWorkspace>
 }

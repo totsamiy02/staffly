@@ -1,3 +1,4 @@
+import { contentObserver, measureNavigation, measureShiftForm, pageTiming } from './page-timing.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -49,6 +50,13 @@ async function inventory(directory) {
 }
 
 export async function runFrontend({ prisma, env, root, temporary, output, options, startApi }) {
+  const currentOnly = options['current-only'] === 'true'
+  const repetitions = Number(options['frontend-runs'] ?? 3)
+  assert(Number.isInteger(repetitions) && repetitions > 0, 'Expected a positive number of frontend runs')
+  const maxVisibleMs = Number(options['max-visible-ms'] ?? Infinity)
+  if (options['max-visible-ms'] !== undefined) {
+    assert(currentOnly && Number.isFinite(maxVisibleMs) && maxVisibleMs > 0, 'Use --max-visible-ms with a positive limit in test:frontend:speed')
+  }
   const requestTab = options['request-tab'] ?? 'mine'
   assert(['mine', 'incoming'].includes(requestTab), '--request-tab must be mine or incoming')
   const { createBusinessOrganization: createOrganization } = await import('../support/business-organization.ts')
@@ -109,12 +117,16 @@ export async function runFrontend({ prisma, env, root, temporary, output, option
     for (let i = 0; i < 100; i++) { try { port = Number((await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]); break } catch { await delay(100) } }
     assert(port, 'Headless Chrome did not start')
     const browser = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()
-    const result = { browser: browser.Browser, requestTab, repetitions: Number(options['frontend-runs'] ?? 3), methodology: 'Cold browser cache, gzip HTTP, 6x CPU slowdown, 1.6 Mbps down / 768 kbps up / 150ms latency, 390x844 viewport. Real local API with 40 synthetic members, 39 requests and shifts. Content-ready means a visible heading/main without route loaders, plus 400ms without an outstanding API response header. FCP/LCP use PerformanceObserver. Desktop Chrome emulation, not a physical low-end device or production network.', builds: {} }
+    const result = { browser: browser.Browser, requestTab, repetitions, methodology: 'Cold browser cache, gzip HTTP, 6x CPU slowdown, 1.6 Mbps down / 768 kbps up / 150ms latency, 390x844 viewport. Real local API with 40 synthetic members, 39 requests and shifts. Content-ready means a visible heading/main without route loaders, plus 400ms without an outstanding API response header. FCP/LCP use PerformanceObserver. Desktop Chrome emulation, not a physical low-end device or production network.', builds: {} }
     const routes = [['auth', '/auth', false], ['organizations', '/app', true], ['requests', `/app/organizations/${org.id}/requests?tab=${requestTab}`, true], ['schedule', `/app/organizations/${org.id}/schedule`, true], ['employees', `/app/organizations/${org.id}/employees`, true]]
-    for (const [label, build] of [['baseline', options.baseline ?? 'artifacts/frontend/baseline'], ['optimized', 'dist']]) {
+    if (currentOnly) routes.push(['documents', `/app/organizations/${org.id}/documents`, true])
+    const selected = options['frontend-routes']?.split(',') ?? routes.map(([name]) => name)
+    for (const name of selected) assert(routes.some(r => r[0] === name), 'Unknown frontend route: ' + name)
+    const builds = currentOnly ? [['current', 'dist']] : [['baseline', options.baseline ?? 'artifacts/frontend/baseline'], ['optimized', 'dist']]
+    for (const [label, build] of builds) {
       directory = path.resolve(root, build)
       const samples = []
-      for (const [name, route, authenticated] of routes.filter(r => !options['frontend-routes'] || options['frontend-routes'].split(',').includes(r[0]))) for (let run = 0; run < Number(options['frontend-runs'] ?? 3); run++) {
+      for (const [name, route, authenticated] of routes.filter(r => selected.includes(r[0]))) for (let run = 0; run < repetitions; run++) {
         const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json()
         const cdp = await connect(target.webSocketDebuggerUrl), inflight = new Map(), errors = [], responses = [], scripts = []
         let lastApi = Date.now(), transferredBytes = 0
@@ -137,6 +149,7 @@ export async function runFrontend({ prisma, env, root, temporary, output, option
           await cdp.call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
           await cdp.call('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1600 * 1024 / 8, uploadThroughput: 768 * 1024 / 8, connectionType: 'cellular4g' })
           await cdp.call('Page.addScriptToEvaluateOnNewDocument', { source: "window.__perf={lcp:0,longTasks:0};new PerformanceObserver(l=>{for(const e of l.getEntries())window.__perf.lcp=e.startTime}).observe({type:'largest-contentful-paint',buffered:true});new PerformanceObserver(l=>{for(const e of l.getEntries())window.__perf.longTasks+=Math.max(0,e.duration-50)}).observe({type:'longtask',buffered:true});" })
+          if (currentOnly) await cdp.call('Page.addScriptToEvaluateOnNewDocument', { source: contentObserver(name, requestTab) })
           await cdp.call('Network.clearBrowserCookies')
           if (authenticated) {
             const token = randomUUID() + randomUUID()
@@ -146,8 +159,8 @@ export async function runFrontend({ prisma, env, root, temporary, output, option
           await cdp.call('Page.navigate', { url: origin + route })
           let ready, measurement
           for (let i = 0; i < 300; i++) {
-            measurement = (await cdp.call('Runtime.evaluate', { expression: "({ready:!!document.querySelector('h1,h2')&&!document.querySelector('.app-loading,.route-loading')&&!!document.querySelector('form,main'),time:performance.now(),fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??0,...window.__perf})", returnByValue: true })).result.value
-            if (measurement?.ready && !inflight.size && Date.now() - lastApi > 400) { ready = true; break }
+            measurement = (await cdp.call('Runtime.evaluate', { expression: "({visible:window.__contentTiming?.visible,ready:!!document.querySelector('h1,h2')&&!document.querySelector('.app-loading,.route-loading')&&!!document.querySelector('form,main'),time:performance.now(),fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??0,...window.__perf})", returnByValue: true })).result.value
+            if (measurement?.ready && (!currentOnly || measurement.visible) && !inflight.size && Date.now() - lastApi > 400) { ready = true; break }
             await delay(100)
           }
           if (!ready) {
@@ -157,16 +170,53 @@ export async function runFrontend({ prisma, env, root, temporary, output, option
           assert.equal(errors.length, 0, errors.join('\n'))
           if (authenticated) assert(!responses.some(r => r.status >= 400), JSON.stringify(responses))
           assert(!scripts.some(s => /pdf-preview|pptx|presentation-charts|office-preview/.test(s)), 'An unopened viewer was fetched')
-          const sample = { name, run, contentReadyMs: Math.round(measurement.time), fcpMs: Math.round(measurement.fcp), lcpMs: Math.round(measurement.lcp), longTaskBlockingMs: Math.round(measurement.longTasks), transferredBytes, scripts }
-          samples.push(sample); console.log(JSON.stringify({ build: label, ...sample, scripts: scripts.length }))
+          const sample = { name, run, contentReadyMs: Math.round(measurement.time), fcpMs: Math.round(measurement.fcp), lcpMs: Math.round(measurement.lcp), longTaskBlockingMs: Math.round(measurement.longTasks), transferredBytes, scripts: [...scripts] }
           if (run === 0) { const shot = await cdp.call('Page.captureScreenshot', { format: 'png' }); await writeFile(path.join(output, `${label}-${name}.png`), Buffer.from(shot.data, 'base64')) }
+          if (currentOnly) {
+            Object.assign(sample, await pageTiming(cdp))
+            if (name === 'requests' && requestTab === 'incoming') {
+              const incoming = sample.api.find(r => r.path.endsWith('/requests/incoming'))
+              assert(incoming, 'Incoming list rendered without a completed API request')
+              sample.incomingStartMs = incoming.startMs
+              assert(!sample.api.some(r => /\/(all-members|request-types|access\/roles)$/.test(r.path)), 'Unopened filters fetched lookup data')
+            }
+            if (name === 'employees') sample.navigation = await measureNavigation(cdp)
+            if (name === 'schedule') {
+              assert(!sample.scripts.some(file => /shift-form-modal-|absence-panel-/.test(file)), 'Unopened schedule dialog fetched')
+              sample.shiftForm = await measureShiftForm(cdp)
+            }
+            assert.equal(errors.length, 0, errors.join('\n'))
+            if (authenticated) assert(!responses.some(r => r.status >= 400), JSON.stringify(responses))
+          }
+          samples.push(sample)
+          const metrics = currentOnly ? { name, run, visibleMs: sample.visibleMs, contentReadyMs: sample.contentReadyMs, transferredBytes: sample.transferredBytes } : sample
+          console.log(JSON.stringify({ build: label, ...metrics, scripts: sample.scripts.length }))
         } finally { cdp.close(); await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`) }
       }
       result.builds[label] = { inventory: await inventory(directory), samples }
       await writeFile(path.join(output, 'frontend-progress.json'), JSON.stringify(result, null, 2))
     }
     const median = values => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)]
-    result.comparison = routes.map(([name]) => {
+    if (currentOnly) {
+      result.methodology += ' visibleMs measures the second frame with route-specific content, without the 400ms idle wait. Navigation starts at a DOM link click and reuses the active session and JS modules. API timings include browser network emulation and queueing.'
+      result.summary = selected.map(name => {
+        const rows = result.builds.current.samples.filter(s => s.name === name)
+        return { name, ...Object.fromEntries(['visibleMs', 'fcpMs', 'lcpMs', 'longTaskBlockingMs', 'transferredBytes', 'jsBytes'].map(key => [key, median(rows.map(r => r[key]))])) }
+      })
+      result.navigation = ['schedule', 'employees'].flatMap(name => {
+        const times = result.builds.current.samples.flatMap(s => s.navigation ?? []).filter(n => n.name === name).map(n => n.visibleMs)
+        return times.length ? [{ name, visibleMs: median(times) }] : []
+      })
+      const incomingStarts = result.builds.current.samples.filter(s => s.incomingStartMs !== undefined).map(s => s.incomingStartMs)
+      if (incomingStarts.length) result.incomingStartMs = median(incomingStarts)
+      const formTimes = result.builds.current.samples.filter(s => s.shiftForm).map(s => s.shiftForm.visibleMs)
+      if (formTimes.length) result.shiftFormMs = median(formTimes)
+      console.table(result.summary)
+      if (result.navigation.length) console.table(result.navigation)
+      for (const { name, visibleMs } of [...result.summary, ...result.navigation]) {
+        assert(visibleMs <= maxVisibleMs, name + ' median ' + visibleMs + ' ms exceeds ' + maxVisibleMs + ' ms')
+      }
+    } else result.comparison = routes.map(([name]) => {
       const before = result.builds.baseline.samples.filter(s => s.name === name), after = result.builds.optimized.samples.filter(s => s.name === name)
       if (!before.length || !after.length) return null
       const summarize = rows => Object.fromEntries(['contentReadyMs', 'fcpMs', 'lcpMs', 'longTaskBlockingMs', 'transferredBytes'].map(key => [key, median(rows.map(r => r[key]))]))

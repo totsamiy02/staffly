@@ -16,7 +16,6 @@ import DocumentActionsMenu from '../../documents/document-actions-menu.tsx'
 import { useTeamSettings, useCoverage } from '../../../../app/schedule/planning/team-planning.ts'
 import CoveragePanel, { CoverageIndicator } from '../planning/coverage-panel.tsx'
 import { canAccess } from '../../../../app/access/catalog.ts'
-import { ShiftOfferForm, ShiftOffersPanel } from '../offers/shift-offers.tsx'
 import { useOffers, useOfferSettings } from '../../../../app/schedule/offers.ts'
 import Select from '../../../../component/ui/select/select.tsx'
 import ScheduleAgenda from './schedule-agenda.tsx'
@@ -24,7 +23,6 @@ import ScheduleHistory from './schedule-history.tsx'
 import { lazy, Suspense } from 'react'
 import { useToast } from '../../../../component/ui/toast/toast-context.ts'
 import { absenceNames } from '../../../../app/schedule/absence-format.ts'
-import AbsencePanel from '../absences/absence-panel.tsx'
 import { invalidateOrganizationWork } from '../../../../app/live-query.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -38,12 +36,15 @@ import type { WorkShift } from '../../../../app/schedule/types.ts'
 import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx'
 import { ScheduleTools } from '../shared/schedule-tabs.tsx'
 import ScheduleSectionHeader from '../shared/schedule-section-header.tsx'
-import ShiftFormModal from '../shared/shift-form-modal.tsx'
 import DaySchedulePanel from './day-schedule-panel.tsx'
 import ModuleIcon from '../../../../component/ui/module-icon.tsx'
 import '../schedule.scss'
 import '../schedule-redesign.scss'
 
+const ShiftFormModal = lazy(() => import('../shared/shift-form-modal.tsx'))
+const AbsencePanel = lazy(() => import('../absences/absence-panel.tsx'))
+const ShiftOffersPanel = lazy(() => import('../offers/shift-offers.tsx').then(module => ({ default: module.ShiftOffersPanel })))
+const ShiftOfferForm = lazy(() => import('../offers/shift-offers.tsx').then(module => ({ default: module.ShiftOfferForm })))
 const RequestForm = lazy(() => import('../../requests/request-form.tsx').then(module => ({ default: module.RequestForm })))
 
 const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
@@ -227,7 +228,9 @@ export default function SchedulePage({ organization, historyMode = false }: { or
   }
 
   return <section className="schedule-page schedule-redesign">
-    {searchParams.has('absences') && <AbsencePanel organization={organization} focusId={searchParams.get('absence')} onClose={() => setSearchParams(current => { const next = new URLSearchParams(current); next.delete('absences'); next.delete('absence'); return next }, { replace: true })} />}
+    {searchParams.has('absences') && <Suspense fallback={<Skeleton label="Загрузка формы…" variant="text" className="route-loading" />}>
+      <AbsencePanel organization={organization} focusId={searchParams.get('absence')} onClose={() => setSearchParams(current => { const next = new URLSearchParams(current); next.delete('absences'); next.delete('absence'); return next }, { replace: true })} />
+    </Suspense>}
     {returnToRequest && <Link className="app-back" to={returnToRequest}>Вернуться к заявке</Link>}
     <ScheduleSectionHeader organization={organization} showTools={historyMode}
       title={historyMode ? 'История смен' : 'Расписание'}
@@ -295,8 +298,12 @@ export default function SchedulePage({ organization, historyMode = false }: { or
 
     </>}
 
-    {offersOpen && <ShiftOffersPanel organization={organization} offerId={searchParams.get('offer')} onOffer={id => openOffer(id)} onClose={closeOffers} />}
-    {offeringShift && <ShiftOfferForm organization={organization} shift={offeringShift} onClose={() => setOfferingShift(null)} onCreated={id => openOffer(id)} />}
+    {offersOpen && <Suspense fallback={<Skeleton label="Загрузка формы…" variant="text" className="route-loading" />}>
+      <ShiftOffersPanel organization={organization} offerId={searchParams.get('offer')} onOffer={id => openOffer(id)} onClose={closeOffers} />
+    </Suspense>}
+    {offeringShift && <Suspense fallback={<Skeleton label="Загрузка формы…" variant="text" className="route-loading" />}>
+      <ShiftOfferForm organization={organization} shift={offeringShift} onClose={() => setOfferingShift(null)} onCreated={id => openOffer(id)} />
+    </Suspense>}
     {dayOffShift && <AnimatedOverlay variant="modal" onClose={() => setDayOffShift(null)}>{close => <Suspense fallback={<Skeleton label="Загрузка формы…" variant="page" className="route-loading" />}><RequestForm organization={organization} initialSystemCode="DAY_OFF" initialShiftId={dayOffShift.id} onClose={close} /></Suspense>}</AnimatedOverlay>}
     {selectedDate && !adding && !editing && !offersOpen && !offeringShift && !searchParams.has('absences') && <AnimatedOverlay variant="modal" className="day-schedule-overlay" onClose={closeDay}>{close => <DaySchedulePanel
       key={selectedDate}
@@ -341,7 +348,9 @@ export default function SchedulePage({ organization, historyMode = false }: { or
     />}</AnimatedOverlay>}
 
     {replacementShiftId && <ReplacementDialog organization={organization} shiftId={replacementShiftId} onClose={() => setReplacementShiftId(null)} onSaved={async () => { setReplacementShiftId(null); await invalidateOrganizationWork(queryClient, organization.id) }} />}
-    {(adding || editing) && selectedDate && <ShiftFormModal organization={organization} members={members.data?.members ?? []} date={selectedDate} shift={editing} onClose={() => { setAdding(false); setEditing(null); setSelectedDate(null); if (returnToRequest) navigate(returnToRequest, { replace: true }) }} />}
+    {(adding || editing) && selectedDate && <Suspense fallback={<Skeleton label="Загрузка формы…" variant="text" className="route-loading" />}>
+      <ShiftFormModal organization={organization} members={members.data?.members ?? []} date={selectedDate} shift={editing} onClose={() => { setAdding(false); setEditing(null); setSelectedDate(null); if (returnToRequest) navigate(returnToRequest, { replace: true }) }} />
+    </Suspense>}
     {cancelling && <AnimatedOverlay variant="modal" onClose={() => { setCancelling(null); setCancelReason('') }}>{(close) => <div className="cancel-shift-modal"><p className="app-eyebrow">Отмена смены</p><h2>Отменить смену {cancelling.memberName}?</h2><p>Смена останется в истории и перестанет учитываться в рабочем времени.</p><label><span>Причина отмены</span><textarea value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} maxLength={500} rows={3} autoFocus /></label>{actionError && <p className="form-inline-error">{actionError}</p>}<footer><button className="app-secondary" disabled={busy} onClick={close}>Назад</button><button className="app-danger" disabled={busy || cancelReason.trim().length < 3} onClick={() => void cancel(close)}>{busy ? 'Отменяем…' : 'Отменить смену'}</button></footer></div>}</AnimatedOverlay>}
 
   </section>

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { isCustomLocationColor, locationColors, type LocationColor } from '../../shared/organization-profile.ts'
+import { isCustomLocationColor, locationColors, type LocationColor } from '../../shared/organization-display.ts'
 
 const participantPlural = new Intl.PluralRules('ru-RU')
 

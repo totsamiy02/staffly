@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { locationAccent } from '../../../app/organizations/format.ts'
-import { isCustomLocationColor, type CustomLocationColor, type LocationColor } from '../../../shared/organization-profile.ts'
+import { isCustomLocationColor, type CustomLocationColor, type LocationColor } from '../../../shared/organization-display.ts'
 import './location-color-picker.scss'
 
 const presets = { teal: '#447a76', cyan: '#4f899d', rose: '#ac526d', clay: '#bd715e' } as const

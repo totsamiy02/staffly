@@ -1,4 +1,4 @@
-import { openingHoursConfirmationFrom } from '../../../../shared/organization-profile.ts'
+import { openingHoursConfirmationFrom } from '../../../../shared/organization-display.ts'
 import OpeningHoursWarning from '../../organizations/opening-hours-warning.tsx'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'

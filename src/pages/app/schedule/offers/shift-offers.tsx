@@ -1,5 +1,5 @@
 import Skeleton from '../../../../component/ui/skeleton.tsx'
-import { openingHoursConfirmationFrom } from '../../../../shared/organization-profile.ts'
+import { openingHoursConfirmationFrom } from '../../../../shared/organization-display.ts'
 import OpeningHoursWarning from '../../organizations/opening-hours-warning.tsx'
 import PartialShiftForm from './partial-shift-form.tsx'
 import { useFormSafety } from '../../../../app/forms/use-form-safety.ts'
