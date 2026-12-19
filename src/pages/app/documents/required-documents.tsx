@@ -2,6 +2,7 @@ import Skeleton from '../../../component/ui/skeleton.tsx'
 import { Link } from 'react-router-dom'
 import { useDocuments } from '../../../app/documents/queries.ts'
 import { stateLabels } from '../../../app/documents/types.ts'
+import '../requests/requests.scss'
 import './documents.scss'
 export default function RequiredDocuments({ organizationId }: { organizationId: string }) {
   const query = useDocuments(organizationId, { scope: 'required', pageSize: 5 })

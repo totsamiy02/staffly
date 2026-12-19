@@ -38,6 +38,8 @@ assert(/^[A-Za-z0-9_+/-]+$/.test(databaseTimezone), 'Invalid database timezone')
 new Intl.DateTimeFormat('en', { timeZone: databaseTimezone }).format()
 const processTimezone = options['process-timezone'] ?? 'UTC'
 new Intl.DateTimeFormat('en', { timeZone: processTimezone }).format()
+const traceSql = options.sql === 'true'
+const preloadStatements = traceSql || options.profile === 'scale'
 const seconds = Number(options.seconds ?? 20)
 assert(Number.isInteger(seconds) && seconds >= 5 && seconds <= 120, '--seconds must be 5–120')
 const bin = options['pg-bin'] ?? '/Applications/Postgres.app/Contents/Versions/18/bin'
@@ -187,6 +189,8 @@ async function httpPhase(name, clients, concurrency, { thinkMs = 750, writes = 0
     assert.equal(response.status, 200, `Preflight ${endpoint}: ${body.slice(0, 300)}`)
   }
   const created = []
+  // The runner owns this disposable cluster. Exclude fixture setup and preflight.
+  if (traceSql) await admin.query('SELECT pg_stat_statements_reset()')
   await monitor(phase, async () => {
     const start = performance.now(), deadline = start + seconds * 1000
     await Promise.all(Array.from({ length: concurrency }, async (_, index) => {
@@ -216,9 +220,20 @@ async function httpPhase(name, clients, concurrency, { thinkMs = 750, writes = 0
       } while (performance.now() < deadline)
     }))
     phase.elapsedSeconds = +((performance.now() - start) / 1000).toFixed(2)
+    if (traceSql) {
+      phase.sql = (await admin.query(`
+        SELECT calls::int, rows::int, round(total_exec_time::numeric, 2) AS total_ms,
+               round(mean_exec_time::numeric, 3) AS mean_ms, left(query, 1000) AS statement
+        FROM pg_stat_statements
+        WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+          AND query NOT LIKE '%pg_stat_%'
+        ORDER BY total_exec_time DESC LIMIT 20
+      `)).rows
+    }
     phase.requests = records.length
     phase.requestsPerSecond = +(records.length / phase.elapsedSeconds).toFixed(1)
     phase.latency = samples(records.map(r => r.ms))
+    phase.successLatency = samples(records.filter(r => r.status === 200 || r.status === 201).map(r => r.ms))
     phase.statuses = Object.fromEntries([...new Set(records.map(r => r.status))].map(status => [status, records.filter(r => r.status === status).length]))
     phase.operations = Object.fromEntries([...new Set(records.map(r => r.operation))].map(operation => {
       const matching = records.filter(r => r.operation === operation)
@@ -275,7 +290,7 @@ try {
   console.log('Creating disposable PostgreSQL cluster and applying project migrations…')
   await command(path.join(bin, 'initdb'), ['-D', data, '-U', 'loadbench', '--auth-local=trust', '--auth-host=trust', '--encoding=UTF8', `--locale=${options.locale ?? 'en_US.UTF-8'}`])
   const dbPort = await freePort()
-  await command(path.join(bin, 'pg_ctl'), ['-D', data, '-l', path.join(temporary, 'postgres.log'), '-o', `-h 127.0.0.1 -p ${dbPort} -k ${temporary} -c timezone=${databaseTimezone}${options.profile === 'scale' ? ' -c shared_preload_libraries=pg_stat_statements' : ''}`, '-w', 'start'])
+  await command(path.join(bin, 'pg_ctl'), ['-D', data, '-l', path.join(temporary, 'postgres.log'), '-o', `-h 127.0.0.1 -p ${dbPort} -k ${temporary} -c timezone=${databaseTimezone}${preloadStatements ? ' -c shared_preload_libraries=pg_stat_statements' : ''}`, '-w', 'start'])
   clusterStarted = true
   admin = new pg.Client({ connectionString: `postgresql://loadbench@127.0.0.1:${dbPort}/postgres` })
   await admin.connect()
@@ -287,7 +302,7 @@ try {
   await command(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy', '--config', config])
   await admin.end()
   admin = new pg.Client({ connectionString: env.DATABASE_URL }); await admin.connect()
-  if (options.profile === 'scale') await admin.query('CREATE EXTENSION pg_stat_statements')
+  if (preloadStatements) await admin.query('CREATE EXTENSION pg_stat_statements')
   Object.assign(process.env, env)
   ;({ prisma } = await import('../../src/server/db.ts'))
   await writeFile(path.join(temporary, 'metrics.mjs'), `

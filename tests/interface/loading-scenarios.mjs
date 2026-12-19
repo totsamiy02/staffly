@@ -4,6 +4,7 @@ import { holdRequests } from './hold-requests.mjs'
 async function checkParallelRead(page, target, module, endpoint, check) {
   const script = url => url.pathname.endsWith('/' + module + '.tsx')
   const release = await holdRequests(page, script)
+  let shell
   try {
     const [, request] = await Promise.all([
       page.waitForRequest(request => script(new URL(request.url()))),
@@ -11,9 +12,20 @@ async function checkParallelRead(page, target, module, endpoint, check) {
       page.goto(target, { waitUntil: 'commit' }),
     ])
     check(module + '-read-during-import', request.method() === 'GET')
+    if (module === 'organization-layout') {
+      shell = await page.locator('.staffly-page-skeleton__layout.has-sidebar > .staffly-skeleton').boundingBox()
+      assert(shell, 'Expected visible workspace skeleton while the shell import is pending')
+    }
     return request
   } finally {
     await release()
+    if (shell) {
+      const content = await page.locator('.workspace-content').boundingBox()
+      const aligned = content && ['x', 'y', 'width'].every(key => Math.abs(shell[key] - content[key]) < 4)
+      if (!aligned) console.error('Workspace skeleton mismatch', { shell, content }, await page.evaluate(() =>
+        [...document.querySelectorAll('.app-topbar,.workspace-sidebar,.workspace-sidebar > *')].map(node => [node.className, node.offsetHeight, getComputedStyle(node).marginBottom])))
+      check('workspace-shell-loading-layout', Boolean(aligned))
+    }
   }
 }
 
@@ -91,6 +103,7 @@ export async function checkLoading({ screenshotPrefix, page, workspace, organiza
         return {
           offset,
           width: bounds.width,
+          height: bounds.height,
           top: bounds.top - node.closest('.async-panel').getBoundingClientRect().top,
           columns: cells.map(cell => Math.round(cell.getBoundingClientRect().left - bounds.left)),
           fits: bounds.left >= -1 && bounds.right <= innerWidth + 1 && node.scrollWidth <= node.clientWidth + 1,
@@ -131,6 +144,11 @@ export async function checkLoading({ screenshotPrefix, page, workspace, organiza
     if (name === 'members') await workspace.getByRole('table', { name: 'Сотрудники организации', exact: true }).waitFor()
     const ready = await capture('ready')
     if (name === 'requests') {
+      check('incoming-name-fits-profile-button', await row.locator('.request-row__name').evaluate(name => {
+        const button = name.closest('button')
+        return button && button.clientWidth > 0 && button.scrollWidth <= button.clientWidth + 1 &&
+          (name.scrollWidth <= name.clientWidth + 1 || getComputedStyle(name).textOverflow === 'ellipsis')
+      }))
       const lookups = ['all-members', 'request-types', 'access/roles'].map(path =>
         '/api/organizations/' + organizationId + '/' + path)
       const loaded = await workspace.evaluate(() => performance.getEntriesByType('resource').map(e => new URL(e.name).pathname))
@@ -156,7 +174,8 @@ export async function checkLoading({ screenshotPrefix, page, workspace, organiza
     const aligned = pending.columns.length >= 3 &&
       pending.columns.slice(0, 3).every((x, i) => Math.abs(x - ready.columns[i]) < 4)
     const stable = Math.abs(pending.width - ready.width) < 3 && Math.abs(pending.top - ready.top) < 8
-    const passed = pending.fits && ready.fits && aligned && stable
+    const heightMatches = name !== 'requests' || Math.abs(pending.height - ready.height) < 8
+    const passed = pending.fits && ready.fits && aligned && stable && heightMatches
     if (!passed) console.error('Loading layout mismatch', { name, pending, ready })
     check(name + '-loading-layout', passed)
   }

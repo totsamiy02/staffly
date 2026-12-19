@@ -90,6 +90,10 @@ it('paginates 6000 archived requests and notifications in SQL with bounded query
       await prisma.organizationRequest.createMany({data:ids.slice(start,start+500).map((id,i)=>requestData({id,createdAt:new Date(1700000000000+start+i),formSnapshot:i%2?{version:1,visibility:'TEAM'}:{version:1,stages:[{name:'Restricted',memberId:members.employee}]}}))})
       await prisma.accountNotification.createMany({data:ids.slice(start,start+500).map(requestId=>({organizationId:org,userId:users.viewer,requestId,type:'REQUEST_CREATED',title:'History',message:'Test'}))})
     }
+    // The disposable database has just grown from a handful of rows to 6000.
+    // Establish the archive's cardinalities before measuring, independently of
+    // when the background auto-analyze worker runs during the full suite.
+    await databasePool.query('ANALYZE requests, account_notifications')
     let maxRows = 0
     const observed = new WeakSet<import('pg').PoolClient>()
     const record = (result: any) => { if (Array.isArray(result?.rows)) maxRows = Math.max(maxRows, result.rows.length) }

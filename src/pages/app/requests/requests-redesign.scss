@@ -11,7 +11,14 @@
   .request-unread { width:6px; height:6px; flex:0 0 6px; border-radius:50%; background:var(--theme-accent,#6d59d9); }
   .request-row__type, .request-row__period { display:grid; gap:5px; }
   .request-type-label { width:fit-content; border-radius:5px; padding:5px 8px; background:var(--theme-surface-muted,#f1f2f4); color:var(--theme-text,#555); font-size:11px; }
-  .request-row__type .location-badge { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .request-row__name, .request-row__type .location-badge {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .request-row__period strong { font-size:11px; font-weight:400; line-height:1.5; white-space:normal; }
   .request-row__arrow { color:var(--theme-muted,#9397a0); font-size:20px; }
   .requests-empty { margin-top: 0; background:var(--theme-surface,#fff); border:1px solid var(--theme-border,#e5e6e9); border-radius:9px; h2 { font-size:18px; } }
@@ -49,6 +56,12 @@
   .request-table-header { display:none; }
   .request-row { grid-template-columns:minmax(0,1fr) auto; gap:10px 12px; padding:16px; .request-row__person { grid-column:1; } .request-status { grid-row:1; grid-column:2; max-width:120px; } .request-row__type { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; } .request-row__period { grid-column:1/-1; } .request-row__arrow { display:none; } time { display:block; grid-column:1/-1; font-size:10px; } }
   .members-pagination { gap:8px; flex-wrap:wrap; span { order:-1; width:100%; } }
+  @media (max-width: 400px) {
+    .request-row {
+      grid-template-columns: minmax(0, 1fr);
+      .request-status { grid-column: 1; grid-row: 2; justify-self: start; }
+    }
+  }
  }
  .request-modal.document-dialog.request-form-dialog { padding:20px; max-height:calc(100dvh - 2 * var(--dialog-viewport-gap)); border-radius:var(--dialog-radius); .request-date-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
  .request-modal.document-dialog.request-detail-dialog { padding:18px; >header { top:-18px; margin:-18px -18px 0; padding:18px; } .request-detail-person { padding:14px; } .request-detail-grid>div { padding:12px; } }

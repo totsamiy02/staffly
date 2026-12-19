@@ -33,3 +33,11 @@
 .login-methods__target { margin: 0; overflow-wrap: anywhere; line-height: 1.6; }
 .login-methods__dialog .sensitive-code { width: min(100%, 320px); }
 @media (max-width: 600px) { .login-methods__notice { margin-inline: 20px; } }
+
+.login-methods__list > .staffly-skeleton {
+  padding: 0;
+  .staffly-skeleton-shape { height: 110px; }
+  @media (max-width: 600px) {
+    .staffly-skeleton-shape { height: 180px; }
+  }
+}

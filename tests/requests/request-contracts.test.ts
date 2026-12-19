@@ -11,6 +11,7 @@ import { getMembership } from '../../src/server/organizations/access/permissions
 import routes from '../../src/server/requests/routes.ts'
 import { requestInclude, readRequestPage } from '../../src/server/requests/request-read.ts'
 import { publicRequest } from '../../src/server/requests/request-presenter.ts'
+import { listRequestTypes } from '../../src/server/requests/type-service.ts'
 import type { RequestMutationResponse, RequestDetail } from '../../src/shared/requests.ts'
 
 let userId: string, organizationId: string, typeId: string, token: string, base: string
@@ -67,4 +68,22 @@ it('keeps the bounded SQL projection equivalent to Prisma, preserving user JSON 
   assert.equal(page.total, 1)
   assert.deepEqual(publicRequest(page.rows[0], actor.id, actor), publicRequest(direct, actor.id, actor))
   assert.equal(publicRequest(page.rows[0], actor.id, actor).answers.observed_at, '2038-01-02T03:04:05Z')
+})
+
+it('submits by existing ID without modifying the catalog and rejects a missing ID', async () => {
+  const where = { organizationId, systemCode: 'VACATION' as const }
+  const missing = await prisma.requestType.findFirstOrThrow({ where })
+  await prisma.requestType.delete({ where: { id: missing.id } })
+  const submit = (requestTypeId: string) => fetch(`${base}/organizations/${organizationId}/requests`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requestTypeId, comment: 'Catalog isolation', submissionKey: randomUUID() }),
+  })
+  assert.equal((await submit(typeId)).status, 201)
+  const rejected = await submit(missing.id)
+  assert.equal(rejected.status, 404)
+  assert.equal((await rejected.json()).code, 'REQUEST_TYPE_NOT_FOUND')
+  assert.equal(await prisma.requestType.count({ where }), 0)
+  const restored = await listRequestTypes(userId, organizationId)
+  assert.ok(restored.some(type => type.systemCode === 'VACATION' && type.id !== missing.id))
 })

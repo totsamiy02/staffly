@@ -12,7 +12,17 @@ export async function checkPersonnelCard({ op, ep, mp, origin, base, location, o
         const heading = await page.locator('.workspace-page-heading').boundingBox(), tabs = await page.locator('.members-navigation').boundingBox();
         assert(heading && tabs && tabs.y >= heading.y + heading.height, 'Employee tabs belong below the page heading');
         await row.locator('.member-profile-trigger').click();
-        await expect(page.locator('.member-personnel')).toBeVisible();
+        const profile = page.locator('.member-profile-dialog');
+        await expect(profile.getByRole('button', { name: 'Обзор', exact: true })).toHaveAttribute('aria-pressed', 'true');
+        await expect(profile.locator('.member-personnel')).toHaveCount(0);
+        await expect(profile.getByRole('button', { name: /^Период профиля/ })).toHaveCount(0);
+        if (page === op) {
+            await profile.screenshot({path: path.join(output, viewport + '-' + theme + '-profile-overview.png')});
+            await profile.getByRole('button', { name: 'Рабочее время', exact: true }).click();
+            await expect(profile.getByRole('button', { name: /^Период профиля/ })).toBeVisible();
+        }
+        await profile.getByRole('button', { name: 'Кадровые данные', exact: true }).click();
+        await expect(profile.locator('.member-personnel')).toBeVisible();
     };
     const fit = async (page) => {
         const size = await page.evaluate(() => ({
@@ -25,9 +35,11 @@ export async function checkPersonnelCard({ op, ep, mp, origin, base, location, o
             for (const element of await elements.all()) {
                 const size = await element.evaluate(node => ({
                     width: node.clientWidth,
-                    scroll: node.scrollWidth
+                    scroll: node.scrollWidth,
+                    viewport: innerWidth,
+                    overflowing: [...node.querySelectorAll('*')].filter(el => el.getBoundingClientRect().right > node.getBoundingClientRect().right + 1).slice(0, 6).map(el => [el.className,el.clientWidth])
                 }));
-                assert(size.scroll <= size.width + 1, selector + ' fits its container');
+                assert(size.scroll <= size.width + 1, selector + " fits its container " + JSON.stringify(size));
             }
         }
     };
@@ -125,6 +137,7 @@ export async function checkPersonnelCard({ op, ep, mp, origin, base, location, o
             name: 'Мой профиль в организации',
             exact: false
         }).click();
+        await ep.getByRole('button', { name: 'Кадровые данные', exact: true }).click();
         await ep.getByRole('button', {
             name: 'Изменить мои рабочие контакты',
             exact: true

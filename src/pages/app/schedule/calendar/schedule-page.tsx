@@ -105,15 +105,27 @@ export default function SchedulePage({ organization, historyMode = false }: { or
   const [calendarView, setCalendarView] = useState<'month' | 'week' | 'day' | 'list'>('month')
   const [previewDate, setPreviewDate] = useState(initialDay ?? (initialMonth === currentMonth ? todayDate : `${initialMonth}-01`))
   const points = useLocations(organization.id)
-  const visibleShifts = (schedule.data?.shifts ?? []).filter(shift => (historyMode || shift.status !== 'CANCELLED') && (shiftView === 'all' || shift.memberId === ownMemberId))
-  const previewShifts = visibleShifts.filter(shift => shiftCoversDate(shift, previewDate, organization.timezone)).sort((a, b) => a.scheduledStartAt.localeCompare(b.scheduledStartAt))
-  const previewAbsences = (schedule.data?.absences ?? []).filter(absence => previewDate >= absence.startDate && previewDate <= absence.endDate && (shiftView === 'all' || absence.memberId === ownMemberId))
+  const visibleShifts = useMemo(() =>
+    (schedule.data?.shifts ?? []).filter(shift => (historyMode || shift.status !== 'CANCELLED') && (shiftView === 'all' || shift.memberId === ownMemberId)),
+    [schedule.data?.shifts, historyMode, shiftView, ownMemberId],
+  )
+  const previewShifts = useMemo(() =>
+    visibleShifts.filter(shift => shiftCoversDate(shift, previewDate, organization.timezone)).sort((a, b) => a.scheduledStartAt.localeCompare(b.scheduledStartAt)),
+    [visibleShifts, previewDate, organization.timezone],
+  )
+  const visibleAbsences = useMemo(() =>
+    (schedule.data?.absences ?? []).filter(absence => (shiftView === 'all' || absence.memberId === ownMemberId)),
+    [schedule.data?.absences, shiftView, ownMemberId],
+  )
+  const previewAbsences = useMemo(() =>
+    visibleAbsences.filter(absence => previewDate >= absence.startDate && previewDate <= absence.endDate),
+    [visibleAbsences, previewDate],
+  )
   const weekStart = addDays(previewDate, -((new Date(`${previewDate}T00:00:00Z`).getUTCDay() + 6) % 7))
   const displayedDays = calendarView === 'week' ? Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)) : range.days
   useLayoutEffect(() => { setPreviewDate(current => current.startsWith(month) ? current : month === currentMonth ? todayDate : `${month}-01`) }, [month, currentMonth, todayDate])
   const requestedShiftId = searchParams.get('shift')
   const linkedDetails = useShiftDetails(organization.id, requestedShiftId && schedule.data && !schedule.isPlaceholderData && !schedule.data.shifts.some(shift => shift.id === requestedShiftId) ? requestedShiftId : null)
-  const visibleAbsences = (schedule.data?.absences ?? []).filter(absence => (shiftView === 'all' || absence.memberId === ownMemberId))
   const selectedShifts = selectedDate ? visibleShifts.filter((shift) => shiftCoversDate(shift, selectedDate, organization.timezone)) : []
   if (selectedDate && linkedShift && shiftCoversDate(linkedShift, selectedDate, organization.timezone) && !selectedShifts.some(shift => shift.id === linkedShift.id)) selectedShifts.unshift(linkedShift)
   const selectedAbsences = selectedDate ? visibleAbsences.filter((absence) => selectedDate >= absence.startDate && selectedDate <= absence.endDate) : []

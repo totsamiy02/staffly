@@ -178,13 +178,17 @@ jobs:
       contents: read
 
   personnel:
-    name: Personnel / ${{ matrix.theme }}
+    name: ${{ matrix.suite }} / ${{ matrix.theme }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         theme: [light, dark]
+        suite: [Personnel, Workspace]
+    env:
+      PERSONNEL_THEME: ${{ matrix.theme }}
+      PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -197,68 +201,49 @@ jobs:
       - run: bash scripts/ci/install-postgres.sh
       - run: npx prisma generate
       - run: npx playwright install --with-deps chromium
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
       - name: Verify owner, manager and employee lifecycle
+        if: matrix.suite == 'Personnel'
         run: npm run test:personnel -- --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
       - name: Verify organization creation, profiles and error layout
+        if: matrix.suite == 'Personnel'
         run: node --import tsx tests/performance/load-test.mjs --profile=organization-profile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/organization-profile
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
-      - name: Verify shared modal controls and request settings
-        run: node --import tsx tests/performance/load-test.mjs --profile=workspace --checks="modal layouts,modal close protection,network error retains event,constructor protects,lifecycle:" --browsers=chrome --viewports=desktop,mobile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/forms
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Verify shared modals, request settings and document folders
+        if: matrix.suite == 'Workspace'
+        run: node --import tsx tests/performance/load-test.mjs --profile=workspace --checks="modal layouts,modal close protection,network error retains event,constructor protects,lifecycle:,system request folder,unified library" --browsers=chrome --viewports=desktop,mobile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/forms
       - name: Verify forms, requests, events, planning, tabs, plans and scoped roles
+        if: matrix.suite == 'Workspace'
         run: |
           for checks in 'multitab:' 'forms:' 'request-submit:' 'planning:,shift-offers:' 'event-audience:' 'release-boundaries:'; do
             node --import tsx tests/performance/load-test.mjs --profile=workspace --checks="$checks" --browsers=chrome --viewports=desktop,mobile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output="artifacts/tests/personnel/workspace-${checks%%:*}"
           done
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Verify network failure recovery
+        if: matrix.suite == 'Workspace'
+        run: node --import tsx tests/performance/load-test.mjs --profile=workspace --checks="network failures:" --browsers=chrome --viewports=desktop,mobile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/network
       - name: Verify timesheet closure, corrections and accounting Excel
+        if: matrix.suite == 'Personnel'
         run: npm run test:timesheet -- --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/timesheet
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
       - name: Verify contextual bulk assignments and retries
+        if: matrix.suite == 'Personnel'
         run: node --import tsx tests/performance/load-test.mjs --profile=member-bulk --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/member-bulk
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
       - name: Verify multi-date shifts, individual times and atomic saves
+        if: matrix.suite == 'Personnel'
         run: node --import tsx tests/performance/load-test.mjs --profile=shift-batch --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/shift-batch
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
       - name: Verify automatic vacation balances, permissions and request impact
+        if: matrix.suite == 'Personnel'
         run: node --import tsx tests/performance/load-test.mjs --profile=vacation-balances --theme="$PERSONNEL_THEME" --browsers=chrome --viewports=desktop,mobile,narrow --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/vacation-balances
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
       - name: Verify voluntary organization exit and remaining assignments
+        if: matrix.suite == 'Personnel'
         run: node --import tsx tests/performance/load-test.mjs --profile=self-exit --theme="$PERSONNEL_THEME" --viewports=desktop,mobile,narrow --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/self-exit
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
 
       - name: Verify employee availability and replacement selection
+        if: matrix.suite == 'Personnel'
         run: node --import tsx tests/performance/load-test.mjs --profile=availability --theme="$PERSONNEL_THEME" --viewports=desktop,mobile,narrow --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/availability
-        env:
-          PERSONNEL_THEME: ${{ matrix.theme }}
-          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
 
       - name: Save personnel diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: personnel-${{ matrix.theme }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: personnel-${{ matrix.suite }}-${{ matrix.theme }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/tests/personnel/
           retention-days: 7
           if-no-files-found: error

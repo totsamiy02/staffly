@@ -18,6 +18,7 @@ import '../app/settings/access/access-settings.scss'
 import '../app/schedule/schedule.scss'
 import '../app/schedule/schedule-redesign.scss'
 import '../app/schedule/reports/reporting.scss'
+import '../app/requests/requests.scss'
 import '../app/documents/documents.scss'
 
 const noop = () => {}
@@ -60,7 +61,7 @@ const guideScreenshots: Partial<Record<GuideExampleId, { width: number; height: 
 
 export default function GuideExample({ example }: { example: GuideExampleId }) {
   const screenshot = guideScreenshots[example]
-  if (screenshot) return <div className="guide-example guide-example--screenshot">
+  if (screenshot) return <div className="guide-example guide-example--screenshot" style={{ maxWidth: screenshot.width, marginInline: 'auto' }}>
     <ProgressiveImage
       src={`/guide/examples/${example}.webp`}
       previewSrc={`/guide/examples/${example}-preview.webp`}

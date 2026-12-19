@@ -14,7 +14,7 @@ import { ensureReviewers,stageReviewers } from './reviewers.ts'
 
 import { lockShift,reconcileShiftRequests } from './shift-conflicts.ts'
 
-import { ApiError } from '../api-error.ts'
+import { ApiError, isTransactionConflict } from '../api-error.ts'
 import { prisma } from '../db.ts'
 import { getMembership } from '../organizations/access/permissions.ts'
 
@@ -67,7 +67,7 @@ export async function resolveRequest(userId: string, organizationId: string, req
     if (error instanceof ApiError) throw error
     const detail = String(error)
     if (detail.includes('23P01') || detail.includes('work_shifts_no_overlap')) throw new ApiError(409, 'SHIFT_OVERLAP', 'В предложенное время у сотрудника уже есть смена.')
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'P2034') throw new ApiError(409, 'REQUEST_CONFLICT', 'Расписание изменилось одновременно с решением. Проверьте заявку и повторите действие.')
+    if (isTransactionConflict(error)) throw new ApiError(409, 'REQUEST_CONFLICT', 'Расписание изменилось одновременно с решением. Проверьте заявку и повторите действие.')
     throw error
   })
 

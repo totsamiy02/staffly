@@ -28,7 +28,7 @@ export default function RequestCard({ request, incoming, onOpen }: { request: St
         <span>
           <strong>
             <MemberProfileLink memberId={request.createdByMemberId} locationId={request.locationId}>
-              {request.creatorName}
+              <span className="request-row__name" title={request.creatorName}>{request.creatorName}</span>
             </MemberProfileLink>
           </strong>
           <small>
@@ -44,7 +44,7 @@ export default function RequestCard({ request, incoming, onOpen }: { request: St
         <span className="request-type-label">
           {request.typeNameSnapshot}
         </span>
-        <small className="location-badge" {...locationAccent(request.locationId ?? '')}>⌖ {request.locationName}</small>
+        <small className="location-badge" title={request.locationName ?? undefined} {...locationAccent(request.locationId ?? '')}>⌖ {request.locationName}</small>
         {request.staffingPositionName && <small>
           {request.staffingPositionName}
         </small>}

@@ -1,4 +1,5 @@
 import { clickWorkspaceLink } from './workspace-navigation.mjs'
+import { collectLoading, observeLoading } from './loading-trace.mjs'
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { randomUUID, createHash } from 'node:crypto'
@@ -96,6 +97,9 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
             }))
             if (['/verify-email', '/reset-password'].includes(location.pathname)) history.replaceState({ ...history.state, usr: { email: 'interface-pending@example.test' } }, '')
           }, theme)
+          if (options.trace === 'true') {
+            for (const value of [context, anon]) await value.addInitScript(observeLoading)
+          }
           const raw = randomUUID() + randomUUID()
           await prisma.authSession.create({ data: { userId: fixture.owner.id, refreshTokenHash: createHash('sha256').update(raw).digest('hex'), idleExpiresAt: new Date(Date.now() + 4 * 3600000), absoluteExpiresAt: new Date(Date.now() + 4 * 3600000) } })
           await context.addCookies([{ name: 'staffly_refresh', value: raw, domain: '127.0.0.1', path: '/api/auth', httpOnly: true, sameSite: 'Lax' }])
@@ -116,6 +120,43 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                 await page.goto(origin + route, { waitUntil: 'domcontentloaded' }); await settle(page)
                 assert.equal(await page.locator('html').getAttribute('data-theme'), theme, 'The requested theme did not initialize')
                 entry.geometry = await pageGeometry(page)
+                if (options.trace === 'true') entry.loading = await collectLoading(page)
+                if (options.responsive === 'true') {
+                  entry.widths = []
+                  try {
+                    for (const size of [320, 360, 390, 430, 600, 720, 760, 761, 768, 800, 801, 1024, 1100, 1101, 1280, 1440, 1920]) {
+                      await page.setViewportSize({ width: size, height })
+                      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+                      const geometry = await pageGeometry(page)
+                      const issues = await page.evaluate(() => {
+                        const problems = []
+                        const controls = 'button, a.app-secondary, a.app-primary, [role=tab]'
+                        for (const button of document.querySelectorAll(controls)) {
+                          const box = button.getBoundingClientRect()
+                          if (!box.width || !box.height || button.closest('[aria-hidden=true],[inert]')) continue
+                          const label = button.className || button.tagName
+                          if (button.scrollWidth > button.clientWidth + 2) problems.push(['clipped', label])
+                          const next = button.nextElementSibling
+                          if (!next?.matches(controls)) continue
+                          const other = next.getBoundingClientRect()
+                          if (Math.min(box.right, other.right) - Math.max(box.left, other.left) > 2 &&
+                              Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) > 2) {
+                            problems.push(['overlap', label, next.className])
+                          }
+                        }
+                        return problems
+                      })
+                      entry.widths.push({ width: size, scrollWidth: geometry.scrollWidth, overflow: geometry.overflow, smallFields: geometry.smallFields, issues })
+                      if (geometry.scrollWidth > size + 2 || geometry.smallFields.length || geometry.themeOverlapsForm) {
+                        results.errors.push({ browser: name, preset, scenario: routeName, width: size, error: 'Responsive layout regression' })
+                        await page.screenshot({ path: path.join(output, name + '-' + preset + '-' + routeName + '-' + size + '.png') })
+                      }
+                    }
+                  } finally {
+                    await page.setViewportSize({ width, height })
+                    await settle(page)
+                  }
+                }
                 const sectionLabel = routeName.startsWith('requests-') ? 'Разделы заявок'
                   : routeName.startsWith('settings-') ? 'Разделы настроек'
                   : routeName === 'schedule' ? 'Разделы расписания' : null

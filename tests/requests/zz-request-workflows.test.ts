@@ -38,6 +38,29 @@ after(async()=>{
   await prisma.$disconnect()
 })
 describe('request refactor: processes, roles, files and accounting',()=>{
+  it('commits only one of two simultaneous approvals and one overlapping assignment', async () => {
+    const type = (await listRequestTypes(employee, org)).find(item => item.systemCode === 'OTHER')!
+    const request = await createRequest(employee, org, { requestTypeId: type.id, comment: 'Одновременная проверка' })
+    const decisions = await Promise.allSettled([owner, admin].map(user =>
+      resolveRequest(user, org, request.id, 'APPROVED', null)))
+    assert.equal(decisions.filter(result => result.status === 'fulfilled').length, 1)
+    const rejected = decisions.find(result => result.status === 'rejected')
+    assert.equal(rejected?.reason.status, 409)
+    assert.match(rejected.reason.code, /^(REQUEST_ALREADY_RESOLVED|REQUEST_CONFLICT)$/)
+    assert.equal((await getRequest(employee, org, request.id)).request.status, 'APPROVED')
+    assert.equal(await prisma.requestEvent.count({ where: { requestId: request.id, type: 'APPROVED' } }), 1)
+
+    const interval = { memberId: employeeMember, startDate: '2088-12-31', endDate: '2089-01-01',
+      endTime: '06:00', breakMinutes: 30, description: null }
+    const writes = await Promise.allSettled(['22:00', '23:00'].map(startTime =>
+      createShift(owner, org, { ...interval, startTime })))
+    assert.equal(writes.filter(result => result.status === 'fulfilled').length, 1)
+    const conflict = writes.find(result => result.status === 'rejected')
+    assert.equal(conflict?.reason.status, 409)
+    assert.match(conflict.reason.code, /^(SHIFT_OVERLAP|SHIFT_CONFLICT)$/)
+    assert.equal(await prisma.workShift.count({ where: { organizationId: org, memberId: employeeMember,
+      scheduledEndAt: new Date('2089-01-01T03:00:00Z') } }), 1)
+  })
   it('deletes unused custom types while protecting system types and permissions', async () => {
     const type = await createRequestType(owner, org, { name: 'Удаляемый тип', dateMode: 'NONE', requiresComment: false, allowsAttachments: false })
     await assert.rejects(deleteRequestType(employee, org, type.id), code('INSUFFICIENT_PERMISSIONS'))

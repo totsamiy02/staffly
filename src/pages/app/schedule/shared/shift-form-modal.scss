@@ -51,6 +51,7 @@
     .planning-checkbox { align-items: center; }
     .planning-checkbox > span { font-size: 12px; font-weight: 500; }
     .planning-time { gap: 14px; }
+    .shift-form__selectors { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
     label { min-width: 0; }
     label > span { line-height: 1.4; }
     input:not([type=checkbox]), .staffly-control { min-height: 40px; }

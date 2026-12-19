@@ -17,7 +17,6 @@ import { zonedDateTimeToUtc } from '../schedule/timezone.ts'
 import { lockShift } from './shift-conflicts.ts'
 
 import { dateValue,memberName,validateTypeFields,type CreateInput } from './request-input.ts'
-import { ensureSystemTypes } from './type-service.ts'
 
 export async function createRequest(userId: string, organizationId: string, input: CreateInput) {
   const author = await getMembership(userId, organizationId)
@@ -25,7 +24,8 @@ export async function createRequest(userId: string, organizationId: string, inpu
   if(input.subjectMemberId && input.subjectMemberId !== author.id){requirePermission(author,'requests.onBehalf');const target=await prisma.organizationMember.findFirst({where:{id:input.subjectMemberId,organizationId,leftAt:null,locationMemberships:{some:{locationId:author.locationId,leftAt:null}}}});if(!target)throw new ApiError(404,'MEMBER_NOT_FOUND','Сотрудник недоступен в этой точке.');actor=await getMembership(target.userId,organizationId)}
   if(input.submissionKey){const previous=await prisma.organizationRequest.findFirst({where:{organizationId,submissionKey:input.submissionKey,authorMemberId:author.id}});if(previous)return previous}
   const actorUser = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, firstName: true, lastName: true, middleName: true } })
-  await ensureSystemTypes(organizationId)
+  // This operation accepts an existing ID. Seeding missing system types
+  // generates new IDs and cannot make the supplied ID valid.
   const type = await prisma.requestType.findFirst({ where: { id: input.requestTypeId, organizationId, isActive: true, deletedAt: null } })
   if (!type) throw new ApiError(404, 'REQUEST_TYPE_NOT_FOUND', 'Активный тип заявки не найден.')
   if (type.systemCode === 'STAFFING_RESPONSE') throw new ApiError(400, 'STAFFING_RESPONSE_ONLY', 'Откликнитесь на открытую заявку на подмену.')

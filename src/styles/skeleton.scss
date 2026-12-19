@@ -54,7 +54,6 @@
 }
 
 .staffly-page-skeleton { min-height: 100dvh; background: var(--staffly-canvas); }
-.staffly-page-skeleton--public { min-height: max(440px, 65dvh); }
 .staffly-page-skeleton__header {
   display: flex;
   align-items: center;
@@ -153,6 +152,21 @@
   display: flex;
 }
 
+// Match the type and location badges, period, comment and status of a list row.
+.async-panel__pending .request-card.request-row {
+  .request-row__type > :first-child { height: 26px; }
+  .request-row__type > :last-child { height: 23px; }
+  .request-row__period { padding-block: 4px; }
+  .request-status > .list-placeholder-line { height: 14px; }
+  @media (max-width: 700px) {
+    .request-row__type { flex-direction: column; }
+    .request-row__type > .list-placeholder-line { align-self: flex-start; }
+    > span.request-status { padding: 0; }
+    .request-status > .list-placeholder-line { height: 26px; }
+    time { min-height: 15px; }
+  }
+}
+
 .async-panel__pending .document-folder-open .document-system-folder__name {
   display: grid;
   gap: 10px;
@@ -170,5 +184,63 @@
     .list-placeholder-identity > :last-child { gap: 12px; padding-block: 8px; }
     .list-placeholder-identity > :last-child > :first-child { height: 36px; }
     .document-row__access, .document-row__ack { padding-block: 8px; }
+  }
+}
+
+// Available before the lazy workspace stylesheet arrives.
+:root {
+  --workspace-header-height: 92px;
+  --workspace-sidebar-width: 270px;
+  --workspace-sidebar-compact: 88px;
+}
+@media (max-width: 800px) {
+  :root { --workspace-header-height: 74px; }
+}
+
+.staffly-page-skeleton--workspace {
+  .staffly-page-skeleton__header { height: calc(var(--workspace-header-height) + 1px); }
+  .has-sidebar {
+    min-height: calc(100dvh - var(--workspace-header-height) - 1px);
+    grid-template-columns: var(--workspace-sidebar-width) minmax(0, 1fr);
+    &.is-collapsed { grid-template-columns: var(--workspace-sidebar-compact) minmax(0, 1fr); }
+    > .staffly-skeleton { padding: 22px clamp(26px, 3.5vw, 58px); }
+  }
+  // Tablet navigation stacks above the module. Its final height varies with
+  // permissions and the number of locations, so reserve the common two rows.
+  @media (min-width: 761px) and (max-width: 1100px) {
+    .has-sidebar, .has-sidebar.is-collapsed {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    .has-sidebar aside {
+      padding: 16px 24px;
+      border: 0;
+      border-bottom: 1px solid var(--theme-border, #e2e2e2);
+      .staffly-skeleton__shapes { gap: 16px; }
+      span:first-child { height: 106px; }
+      span:nth-child(2) { height: 90px; }
+      span:last-child { height: 122px; }
+      @media (max-height: 850px) { span:nth-child(2) { height: 56px; } }
+      @media (max-width: 800px) { padding: 14px; }
+    }
+  }
+  @media (max-width: 800px) {
+    .has-sidebar > .staffly-skeleton { padding-inline: 18px; }
+  }
+  @media (max-width: 760px) {
+    .has-sidebar, .has-sidebar.is-collapsed {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    .has-sidebar aside {
+      display: block;
+      padding: 8px 12px;
+      border: 0;
+      border-bottom: 1px solid var(--theme-border, #e2e2e2);
+      .staffly-skeleton__shapes { grid-template-columns: 1fr 1fr; gap: 6px; }
+      span { height: 42px; }
+      span:last-child { height: 26px; grid-column: 1 / -1; width: 65%; }
+    }
+    .has-sidebar > .staffly-skeleton { padding-top: 16px; }
   }
 }

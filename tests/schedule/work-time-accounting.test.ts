@@ -57,3 +57,23 @@ it('uses elapsed minutes across DST, keeps overnight boundaries, and sums minute
   const total = Array.from({ length: 60 }, () => intervalMinutes('2026-01-01T00:00Z', '2026-01-01T00:01Z')).reduce((sum, value) => sum + value, 0);
   assert.equal(total / 60, 1);
 });
+
+it('accounts for one overnight interval at the year boundary in different location timezones', () => {
+  for (const [zone, start, end] of [
+    ['Europe/Moscow', '2028-12-31T19:00:00.000Z', '2029-01-01T03:00:00.000Z'],
+    ['Asia/Yekaterinburg', '2028-12-31T17:00:00.000Z', '2029-01-01T01:00:00.000Z'],
+    ['Asia/Vladivostok', '2028-12-31T12:00:00.000Z', '2028-12-31T20:00:00.000Z'],
+  ]) {
+    const scheduledStartAt = zonedDateTimeToUtc('2028-12-31', '22:00', zone).toISOString();
+    const scheduledEndAt = zonedDateTimeToUtc('2029-01-01', '06:00', zone).toISOString();
+    assert.deepEqual([scheduledStartAt, scheduledEndAt], [start, end]);
+    const overnight = {
+      ...shift, scheduledStartAt, scheduledEndAt, actualStartAt: start, actualEndAt: end,
+      attendance: 'WORKED' as const, breakMinutes: 45, actualBreakMinutes: 30,
+    };
+    const total = calculateWorkTime(overnight, Date.parse('2029-01-02T00:00Z'));
+    assert.equal(total.plannedMinutes, 480);
+    assert.equal(total.confirmedMinutes, 480);
+    assert.equal(total.estimatedMinutes, 480);
+  }
+});

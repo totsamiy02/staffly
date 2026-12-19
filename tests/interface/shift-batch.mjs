@@ -100,6 +100,11 @@ export async function runShiftBatch({ prisma, env, root, temporary, output, opti
               await page.goto(`${origin}/app/organizations/${org.id}/schedule?location=${point.id}&month=2030-11`)
               await page.getByRole('button', { name: /Добавить смену/ }).first().click()
               let dialog = page.getByRole('dialog', { name: 'Создать смену', exact: true })
+              await check('the default time template fits without truncation', async () => {
+                const value = dialog.getByRole('combobox', { name: 'Шаблон времени', exact: true }).locator(':scope > span')
+                await expect(value).toHaveText('Свободное время')
+                assert(await value.evaluate(node => node.clientWidth > 0 && node.scrollWidth <= node.clientWidth + 1))
+              })
               await check('existing employee search filters names and shows the actual avatar', async () => {
                 await dialog.getByRole('checkbox', { name: 'Добавить смены на несколько дат', exact: true }).check()
                 dialog = page.getByRole('dialog', { name: 'Создать смены', exact: true })

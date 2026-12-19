@@ -1,68 +1,65 @@
 .request-modal.document-dialog.subscription-gate {
-  width: min(460px, 100%);
-  max-width: 460px;
-  padding: 28px;
+  --inset: clamp(16px, 5vw, 26px);
+  width: min(466px, 100%);
+  max-width: 466px;
+  padding: var(--inset);
   color: var(--theme-text-strong, #222);
+  overflow-wrap: anywhere;
 
   > header {
-    align-items: flex-start;
-    margin: 0 0 16px;
-    h2 { font-size: 21px; line-height: 1.35; letter-spacing: -.4px; }
-    .app-eyebrow { font-size: 10px; margin-bottom: 7px; }
+    display: flow-root;
+    margin: 0 0 8px;
+    position: relative;
+    > button {
+      position: absolute; right: -6px; top: -6px;
+      background: var(--theme-surface, white); border-radius: 50%;
+      width: 34px; height: 34px;
+    }
+    h2 { font-size: 22px; line-height: 1.3; letter-spacing: -.4px; margin: 14px 0 0; }
   }
-  .subscription-gate__description {
-    margin: 0 0 24px;
-    font-size: 13px;
-    line-height: 1.65;
-    color: var(--theme-muted, #666);
+  .subscription-gate__preview {
+    position: relative;
+    overflow: hidden;
+    height: clamp(110px, 22dvh, 156px);
+    margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 22px;
+    background: radial-gradient(ellipse at 30% 90%, #c7e9d9, transparent 65%), linear-gradient(120deg, #f0f8f6, #e7e5f7);
+    > div {
+      margin: 26px 13% 0;
+      background: white; color: #343840; transform: rotate(-3deg);
+      box-shadow: 0 6px 20px #234e4430; border-radius: 11px;
+      padding: 14px 6%; font-size: 11px;
+      strong { color: #18764d; }
+      > span { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 4px; padding: 6px 0; border-bottom: 1px solid #eee; }
+    }
+    > b {
+      position: absolute; left: 3%; top: 42%;
+      display: grid; place-items: center;
+      width: 12%; aspect-ratio: 1; background: linear-gradient(145deg,#2aa879,#096043);
+      box-shadow: 0 7px 14px #11563735; border-radius: 10px;
+      color: white; font-size: 24px; transform: rotate(-8deg);
+    }
+    ~ button { top: calc(12px - var(--inset)); right: calc(12px - var(--inset)); }
   }
-  .subscription-gate__plan {
-    border-top: 1px solid var(--theme-border, #e7e7e7);
-    border-bottom: 1px solid var(--theme-border, #e7e7e7);
-    padding: 18px 0;
+  .subscription-gate__caption {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding-right: 32px; font-size: 13px; color: var(--theme-muted, #666);
+    strong { padding: 5px 9px; border-radius: 7px; color: var(--theme-accent,#704599); background: var(--theme-accent-bg,#f3eef9); }
   }
-  .subscription-gate__plan-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    strong { font-size: 17px; font-weight: 600; }
-    span { font-size: 11px; color: var(--theme-muted, #666); }
-  }
+  > p { font-size: 13px; line-height: 1.6; margin: 14px 0; color: var(--theme-muted, #666); }
   .subscription-gate__limits {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 18px;
-    div { display: flex; flex-direction: column; gap: 5px; }
-    dt { font-size: 11px; color: var(--theme-muted, #666); }
-    dd { margin: 0; font-size: 18px; font-weight: 600; }
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+    margin: 18px 0; padding: 16px 0; border-block: 1px solid var(--theme-border,#eee);
+    div + div { border-left: 1px solid var(--theme-border,#eee); padding-left: 8px; }
+    dt { font-size: 12px; color: var(--theme-muted, #666); }
+    dd { margin: 4px 0 0; font-size: 15px; font-weight: 600; }
   }
-  .subscription-gate__organization {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-    margin: 18px 0 0;
-    font-size: 12px;
-    span { color: var(--theme-muted, #666); }
-    strong { font-weight: 500; overflow-wrap: anywhere; }
-  }
-  > p:not([class]) { font-size: 12px; line-height: 1.6; margin-top: 16px; color: var(--theme-muted, #666); }
   > footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin: 24px 0 0;
-    padding: 0;
-    > button { width: auto; flex: 0 1 auto; min-height: 42px; padding: 10px 14px; font-size: 12px; }
+    display: flex; gap: 10px; margin: 16px 0 0; padding: 0;
+    > button { width: auto; min-height: 42px; padding: 10px 12px; font-size: 13px; white-space: normal; }
+    .app-primary { flex: 1; }
   }
-}
-@media (max-width: 480px) {
-  .request-modal.document-dialog.subscription-gate {
-    padding: 22px;
-    > header h2 { font-size: 20px; }
-    > footer { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  @media (max-width: 450px) {
+    > footer { display: grid; grid-template-columns: minmax(0,1fr); }
+    .subscription-gate__limits dt { font-size: 11px; }
   }
 }

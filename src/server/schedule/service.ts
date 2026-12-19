@@ -15,7 +15,7 @@ import { cancelShiftRequests, lockShift } from '../requests/shift-conflicts.ts'
 import { Prisma, type WorkShift, type ShiftOfferKind, type ShiftOfferStatus } from '../../generated/prisma/client.ts'
 import { prisma } from '../db.ts'
 import { cachedRead } from '../read-cache.ts'
-import { ApiError } from '../api-error.ts'
+import { ApiError, isTransactionConflict } from '../api-error.ts'
 import { getMembership } from '../organizations/access/permissions.ts'
 import { addCalendarDays, startOfZonedDate, zonedDateTimeToUtc } from './timezone.ts'
 import { recordShiftNotification } from '../organizations/notification-service.ts'
@@ -226,7 +226,7 @@ export async function createShiftBatch(userId: string, organizationId: string, i
     }, { isolationLevel: 'Serializable' })
     return { shifts: result.map(item => publicShift(item.created)) }
   } catch (error) {
-    if (isOverlapError(error) || (error as { code?: string }).code === 'P2034') throw new ApiError(409, 'SHIFT_CONFLICT', 'Расписание изменилось или смены пересекаются. Пакет не сохранён. Проверьте даты и повторите.')
+    if (isOverlapError(error) || isTransactionConflict(error)) throw new ApiError(409, 'SHIFT_CONFLICT', 'Расписание изменилось или смены пересекаются. Пакет не сохранён. Проверьте даты и повторите.')
     throw error
   }
 }

@@ -144,6 +144,15 @@ export async function runFrontend({ prisma, env, root, temporary, output, option
           cdp.on('Network.loadingFinished', e => { transferredBytes += e.encodedDataLength; if (inflight.delete(e.requestId)) lastApi = Date.now() })
           cdp.on('Network.loadingFailed', e => { if (inflight.delete(e.requestId)) lastApi = Date.now() })
           await cdp.call('Page.enable'); await cdp.call('Runtime.enable'); await cdp.call('Network.enable')
+          const sheets = new Map()
+          if (options['css-coverage'] === 'true') {
+            cdp.on('CSS.styleSheetAdded', ({ header }) => {
+              if (header.sourceURL.startsWith(origin + '/') && !header.isInline) sheets.set(header.styleSheetId, header.length)
+            })
+            await cdp.call('DOM.enable')
+            await cdp.call('CSS.enable')
+            await cdp.call('CSS.startRuleUsageTracking')
+          }
           await cdp.call('Network.setCacheDisabled', { cacheDisabled: true })
           await cdp.call('Emulation.setCPUThrottlingRate', { rate: 6 })
           await cdp.call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
@@ -187,6 +196,23 @@ export async function runFrontend({ prisma, env, root, temporary, output, option
             }
             assert.equal(errors.length, 0, errors.join('\n'))
             if (authenticated) assert(!responses.some(r => r.status >= 400), JSON.stringify(responses))
+          }
+          if (options['css-coverage'] === 'true') {
+            const { ruleUsage } = await cdp.call('CSS.stopRuleUsageTracking')
+            // CDP returns ranges that matched. A rule unused here may still be
+            // essential in other themes, routes, breakpoints or interaction states.
+            let total = 0, matched = 0
+            for (const [id, length] of sheets) {
+              total += length
+              let end = 0
+              const ranges = ruleUsage.filter(rule => rule.used && rule.styleSheetId === id)
+                .sort((a, b) => a.startOffset - b.startOffset)
+              for (const rule of ranges) {
+                matched += Math.max(0, rule.endOffset - Math.max(end, rule.startOffset))
+                end = Math.max(end, rule.endOffset)
+              }
+            }
+            sample.cssCoverage = { totalCharacters: total, matchedCharacters: matched }
           }
           samples.push(sample)
           const metrics = currentOnly ? { name, run, visibleMs: sample.visibleMs, contentReadyMs: sample.contentReadyMs, transferredBytes: sample.transferredBytes } : sample

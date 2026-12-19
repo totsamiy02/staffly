@@ -1,3 +1,4 @@
+import { isSidebarCollapsed } from '../../app/workspace/sidebar.ts'
 import type { PageSurface } from '../../app/route/page-surface.ts'
 
 type SkeletonVariant = 'rows' | 'text' | 'cards' | 'page' | 'preview'
@@ -35,12 +36,13 @@ export function PageSkeleton({ surface = 'workspace', label = 'Загружае�
   label?: string
   sidebar?: boolean
 }) {
+  const collapsed = sidebar && surface === 'workspace' && isSidebarCollapsed()
   return <main className={`app-loading staffly-page-skeleton staffly-page-skeleton--${surface}`} role="status" aria-label={label}>
     {sidebar && <div className="staffly-page-skeleton__header" aria-hidden="true">
       <span className="staffly-skeleton-shape" />
       <span className="staffly-skeleton-shape" />
     </div>}
-    <div className={`staffly-page-skeleton__layout${sidebar ? ' has-sidebar' : ''}`}>
+    <div className={`staffly-page-skeleton__layout${sidebar ? ' has-sidebar' : ''}${collapsed ? ' is-collapsed' : ''}`}>
       {sidebar && <aside aria-hidden="true"><Shapes variant="rows" /></aside>}
       <div className="staffly-skeleton staffly-skeleton--page">
         <Shapes variant="page" />

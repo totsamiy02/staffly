@@ -24,9 +24,8 @@ function useRequestFiles(organizationId: string, page = 1, search = '') {
 export function RequestFilesFolder({ organizationId, onOpen }: { organizationId: string; onOpen: () => void }) {
   const query = useRequestFiles(organizationId)
   return <article className="document-folder-row document-system-folder"><button type="button" className="document-folder-open" onClick={onOpen}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3V6Z" /></svg>
-    <span className="document-system-folder__name"><strong>Вложения заявок</strong><small>{query.data ? `${fileCount(query.data.pagination.total)} · ${sizeLabel(query.data.totalBytes)}` : 'Автоматическая папка'}</small></span>
-    <span className="document-system-folder__label">Системная</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M21 11 12 20a6 6 0 0 1-9-8l10-10a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9" /></svg>
+    <span className="document-system-folder__name"><strong>Вложения заявок</strong><span>Из заявок</span><small>{query.data ? `${fileCount(query.data.pagination.total)} · ${sizeLabel(query.data.totalBytes)}` : 'Автоматическая папка'}</small></span>
   </button></article>
 }
 export default function RequestFiles({ organization, onBack }: { organization: OrganizationSummary; onBack: () => void }) {

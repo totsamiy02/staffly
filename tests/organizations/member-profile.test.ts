@@ -59,7 +59,9 @@ describe('organization member profiles', () => {
   })
   it('shows own profile without granting access to another employee', async () => {
     await prisma.organizationMember.update({ where: { id: restrictedMember }, data: { accessRoleId: (await prisma.accessRole.create({ data: { organizationId: org, name: 'No directory', permissions: [] } })).id } })
-    assert.equal((await profile(restricted, restrictedMember)).own, true)
+    const ownProfile = await profile(restricted, restrictedMember)
+    assert.equal(ownProfile.own, true)
+    assert.equal(ownProfile.capabilities.personnel, true)
     await assert.rejects(profile(restricted, member), /Недостаточно прав/)
   })
   it('redacts unavailable sections and private fields for a directory-only role', async () => {
@@ -67,12 +69,14 @@ describe('organization member profiles', () => {
     await prisma.organizationMember.update({ where: { id: restrictedMember }, data: { accessRoleId: role.id } })
     const result = await profile(restricted, member)
     assert.equal(result.member.email, ''); assert.equal(result.member.phone, null); assert.equal('personnelNumber' in result.member, false)
+    assert.equal(result.capabilities.personnel, false)
     assert.equal(result.capabilities.time, false); assert.equal(result.capabilities.documents, false); assert.equal(result.capabilities.requests, false)
     assert.equal('overview' in result && result.overview.corrections, null)
     for (const section of ['time', 'documents', 'requests'] as const) await assert.rejects(profile(restricted, member, { section }), /недоступн/)
   })
   it('counts corrected time and no-shows using existing accounting, scoped to the selected point and month', async () => {
     const result = await profile(owner, member)
+    assert.equal(result.capabilities.personnel, true)
     assert.ok('overview' in result)
     assert.equal(result.overview.period?.workedMinutes, 455); assert.equal(result.overview.period?.workedShifts, 1); assert.equal(result.overview.corrections, 1)
     const time = await profile(owner, member, { section: 'time' }); assert.ok('time' in time); assert.equal(time.time.history.length, 2)

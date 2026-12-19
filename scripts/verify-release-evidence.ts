@@ -1,5 +1,5 @@
 export type ReleaseEvidence = { repository:string; runId:number; runAttempt:number }
-const mandatoryNames=['Build and lint','Empty database and server tests','CI gate','Personnel / light','Personnel / dark',...['monitoring','management','operations','workflow','polish','review-fixes','service'].flatMap(s=>['light','dark'].map(t=>`Admin ${s} / ${t}`)),...['chrome','firefox','webkit'].map(b=>'Admin layout / '+b)]
+const mandatoryNames=['Build and lint','Empty database and server tests','CI gate','Personnel / light','Personnel / dark','Workspace / light','Workspace / dark',...['monitoring','management','operations','workflow','polish','review-fixes','service'].flatMap(s=>['light','dark'].map(t=>`Admin ${s} / ${t}`)),...['chrome','firefox','webkit'].map(b=>'Admin layout / '+b)]
 export async function verifyReleaseEvidence(evidence: ReleaseEvidence, appVersion:string, { token=process.env.GITHUB_TOKEN, request=fetch }: {token?:string;request?:typeof fetch}={}) {
  if(!/^[\w.-]+\/[\w.-]+$/.test(evidence.repository)||!Number.isSafeInteger(evidence.runId)||evidence.runId<1||!Number.isSafeInteger(evidence.runAttempt)||evidence.runAttempt<1||!/^[a-f0-9]{40}$/.test(appVersion))throw new Error('Invalid CI evidence')
  const base='https://api.github.com/repos/'+evidence.repository+'/actions/runs/'+evidence.runId

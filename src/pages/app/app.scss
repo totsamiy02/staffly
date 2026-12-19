@@ -1,4 +1,4 @@
-.app-page { --app-topbar-height: 92px; min-height: 100dvh; background: var(--theme-surface-muted,#f6f6f6); color: var(--theme-text-strong,#111); }
+.app-page { --app-topbar-height: var(--workspace-header-height); min-height: 100dvh; background: var(--theme-surface-muted,#f6f6f6); color: var(--theme-text-strong,#111); }
 .app-topbar { position: sticky; z-index: 20; top: 0; min-height: var(--app-topbar-height); border-bottom: 1px solid var(--theme-border,#e2e2e2); background: var(--theme-translucent,rgb(255 255 255 / 92%)); backdrop-filter: blur(12px); }
 .app-topbar__inner { width: min(calc(100% - 48px), 1180px); min-height: var(--app-topbar-height); margin-inline: auto; }
 .app-topbar--workspace .app-topbar__inner { width: 100%; padding-inline: clamp(18px, 3vw, 48px); }
@@ -122,8 +122,8 @@
 .organization-form small, .code-generator small { color: var(--theme-muted,#888); font-size: 11px; }
 .organization-form__actions { display: flex; justify-content: flex-end; gap: 9px; padding-top: 8px; }
 
-.workspace-shell { display: grid; min-height: calc(100dvh - 92px); grid-template-columns: 270px minmax(0, 1fr); transition: grid-template-columns .22s ease; }
-.workspace-shell--collapsed { grid-template-columns: 88px minmax(0, 1fr); }
+.workspace-shell { display: grid; min-height: calc(100dvh - 92px); grid-template-columns: var(--workspace-sidebar-width) minmax(0, 1fr); transition: grid-template-columns .22s ease; }
+.workspace-shell--collapsed { grid-template-columns: var(--workspace-sidebar-compact) minmax(0, 1fr); }
 .workspace-sidebar { position: sticky; top: 92px; display: flex; min-width: 0; height: calc(100dvh - 92px); align-self: start; overflow-y: auto; overscroll-behavior: contain; flex-direction: column; padding: 24px 14px; border-right: 1px solid var(--theme-border,#dedede); background: var(--theme-surface,#fff); }
 .workspace-sidebar__organization { display: flex; align-items: center; gap: 12px; padding: 0 8px 28px; }
 .workspace-sidebar__organization div { display: grid; min-width: 0; }
@@ -383,7 +383,6 @@
 .sessions-list article > button { padding: 8px 11px; border: 1px solid var(--theme-border,#ddd); border-radius: 8px; cursor: pointer; font-size: 10px; font-weight: 700; }
 
 @media (max-width: 800px) {
-  .app-page { --app-topbar-height: 74px; }
   .app-topbar { padding: 0 16px; }
   .app-topbar__inner, .app-topbar--workspace .app-topbar__inner { width: 100%; padding: 0; }
   .app-topbar__logo img { width: 105px; }
@@ -828,11 +827,13 @@
     justify-self: center;
     justify-content: center;
     align-items: center;
-    width: fit-content;
+    width: 100%;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
     max-width: 100%;
     min-height: 28px;
-    padding: 4px 12px;
-    gap: 13px;
+    padding: 7px 8px;
+    gap: 12px;
     border: 1px solid transparent;
     border-radius: 9px;
     background:
@@ -875,6 +876,10 @@
       border: 0;
       background: none;
       font-size: 11px;
+      min-width: 0;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
       line-height: 1.4;
     }
 

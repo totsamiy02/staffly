@@ -338,7 +338,7 @@ export default function ShiftFormModal({ organization, members, date, shift, act
               {!actual && <EmployeePicker members={members} value={memberId} onChange={chooseEmployee} />}
               <div className="shift-form__location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg><span><small>Точка смены</small><strong>{organization.location?.name ?? organization.name}</strong></span></div>
             </div>
-            {!actual && <div className="planning-time">
+            {!actual && <div className="planning-time shift-form__selectors">
               <label><span>Должность в смене</span><Select value={positionId} onChange={event => choosePosition(event.target.value)}><option value="">Без должности</option>{positions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></label>
               <label><span>Шаблон времени</span><Select value={templateId} onChange={event => applyTemplate(event.target.value)}><option value="">Свободное время</option>{templates.map(item => <option key={item.id} value={item.id}>{item.name} · {item.startTime}–{item.endTime}</option>)}</Select></label>
             </div>}

@@ -1,4 +1,4 @@
-import { clearSessionQueries } from './query-cache.ts'
+import { clearSessionQueries, refreshLiveQueries } from './query-cache.ts'
 import { startClientDiagnostics } from '../support/client-diagnostics.ts'
 import { readTabValue } from '../workspace/tab-storage.ts'
 import { documentMime } from '../file-preview/formats.ts'
@@ -201,7 +201,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }), () => tokenRef.current, refresh),
       onReady: () => {
         setLiveConnected(true)
-        void queryClient.invalidateQueries({ refetchType: 'active' })
+        void refreshLiveQueries(queryClient)
       },
       onChange: hints => {
         void applyLiveHints(queryClient, hints)

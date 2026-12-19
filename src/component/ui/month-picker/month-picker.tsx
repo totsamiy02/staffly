@@ -1,5 +1,6 @@
+import { observePickerPosition, usePickerDismissal } from '../picker-events.ts'
 import { createPortal } from 'react-dom'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import ModuleIcon from '../module-icon.tsx'
 import { formatMonth, moveMonth } from '../../../app/schedule/date-utils.ts'
 import './month-picker.scss'
@@ -28,14 +29,7 @@ export default function MonthPicker({ value, onChange, currentMonth, min = '2000
     setStyle({ visibility: 'hidden' })
     setOpen(true)
   }
-  useEffect(() => {
-    if (!open) return
-    const outside = (event: PointerEvent) => { if (!host.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) setOpen(false) }
-    const otherOpened = (event: Event) => { if ((event as CustomEvent<string>).detail !== panelId) setOpen(false) }
-    document.addEventListener('pointerdown', outside, true)
-    document.addEventListener('staffly:popover-open', otherOpened)
-    return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('staffly:popover-open', otherOpened) }
-  }, [open, panelId])
+  usePickerDismissal(open, panelId, host, popup, setOpen)
   useLayoutEffect(() => {
     if (!open) return
     function position() {
@@ -46,13 +40,7 @@ export default function MonthPicker({ value, onChange, currentMonth, min = '2000
       const upward = below < (popup.current?.scrollHeight ?? 310) && above > below
       setStyle({ position: 'fixed', width, maxHeight: Math.max(80, upward ? above : below), left: Math.max(inset, Math.min(rect.left, window.innerWidth - width - inset)), ...(upward ? { bottom: window.innerHeight - rect.top + gap, top: 'auto' } : { top: rect.bottom + gap, bottom: 'auto' }), visibility: 'visible' })
     }
-    position()
-    const observer = new ResizeObserver(position)
-    if (trigger.current) observer.observe(trigger.current)
-    function scroll(event: Event) { if (!popup.current?.contains(event.target as Node)) position() }
-    window.addEventListener('resize', position)
-    window.addEventListener('scroll', scroll, true)
-    return () => { observer.disconnect(); window.removeEventListener('resize', position); window.removeEventListener('scroll', scroll, true) }
+    return observePickerPosition(trigger, popup, position)
   }, [open, invalidYear])
   useLayoutEffect(() => {
     if (open && style.visibility === 'visible') popup.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()

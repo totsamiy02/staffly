@@ -62,9 +62,9 @@ export async function profileMenuScenarios({page,origin,fixture,browser,preset,r
       await expect(badge).toHaveCSS('background-image', /linear-gradient/)
       for (const label of [plan, role]) await expect(label).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       const [badgeBounds, cardBounds] = await Promise.all([badge.boundingBox(), organization.boundingBox()])
-      assert(badgeBounds && cardBounds && badgeBounds.width <= cardBounds.width
+      assert(badgeBounds && cardBounds && badgeBounds.width >= cardBounds.width - 24 && badgeBounds.width <= cardBounds.width
         && Math.abs(badgeBounds.x + badgeBounds.width / 2 - cardBounds.x - cardBounds.width / 2) < 1,
-      'The combined badge fits and is centered in the organization card')
+      'The combined badge spans the inner width and is centered in the organization card')
       const [planBounds, roleBounds] = await Promise.all([plan.boundingBox(), role.boundingBox()])
       assert(planBounds && roleBounds && roleBounds.x > planBounds.x + planBounds.width
         && Math.abs(planBounds.y + planBounds.height / 2 - roleBounds.y - roleBounds.height / 2) < 2,

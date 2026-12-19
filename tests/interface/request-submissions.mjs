@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { assertResponseStatus } from '../support/response-status.mjs'
 import { addBrowserSession } from './fixtures.ts'
+import { holdRequests } from './hold-requests.mjs'
 
 const exact = name => ({ name, exact: true })
 const dayAfter = days => new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10)
@@ -108,9 +109,30 @@ export async function checkRequestSubmissions({ page, origin, fixture, prisma, c
       await form.getByRole('textbox', { name: /^Комментарий/ }).fill(comment)
 
       const submit = form.getByRole('button', exact(code === 'SICK' ? label : 'Отправить заявку'))
+      const send = async () => {
+        if (code !== 'OTHER') return submit.click()
+        const matches = url => url.pathname === endpoint
+        let attempts = 0
+        const release = await holdRequests(page, matches, request => {
+          if (request.method() !== 'POST') return false
+          attempts++
+          return true
+        })
+        try {
+          await submit.click()
+          await expect.poll(() => attempts).toBe(1)
+          const saving = form.getByRole('button', exact('Сохраняем…'))
+          await expect(saving).toBeDisabled()
+          await expect(form.getByRole('textbox', { name: /^Комментарий/ })).toHaveValue(comment)
+          await saving.click({ force: true })
+        } finally {
+          await release()
+        }
+        assert.equal(attempts, 1)
+      }
       const [response] = await Promise.all([
         page.waitForResponse(item => item.request().method() === 'POST' && new URL(item.url()).pathname === endpoint),
-        submit.click(),
+        send(),
       ])
       await assertResponseStatus(response, 201)
       const { request } = await response.json()

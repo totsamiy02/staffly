@@ -77,15 +77,6 @@ export default function OrganizationSettings({ organization }: { organization: O
   const profileSafety = useFormSafety({ scope: 'organization-profile:' + organization.id, value: { name, description, industry, timezone, contactEmail, phone, website, address }, active: editing, busy: busy || imageBusy, extraDirty: logoDraft.dirty })
   useEffect(() => { setProfileEditing(false); resetLogo() }, [section, organization.id, canEditProfile, resetLogo])
 
-  const focusField = useRef<string | null>(null)
-  const form = useRef<HTMLFormElement>(null)
-  useLayoutEffect(() => {
-    if (editing && focusField.current) {
-      form.current?.querySelector<HTMLElement>(`[aria-label="${focusField.current}"]`)?.focus()
-    }
-    focusField.current = null
-  }, [editing])
-
   function editProfile(value: boolean) {
     logoDraft.reset()
     setExpectedRevision(organization.profileRevision);setIndustry(organization.industry??'');setName(organization.name); setDescription(organization.description ?? '')
@@ -159,14 +150,6 @@ export default function OrganizationSettings({ organization }: { organization: O
     { label: 'Сайт', value: organization.website },
     { label: 'Адрес', value: organization.address },
   ]
-  const missingContact = contacts.find(item => !item.value)
-  const addField = (label: string, text: string) => canEditProfile && !editing && (
-    <button type="button" className="app-secondary app-compact-action" onClick={() => {
-      focusField.current = label
-      editProfile(true)
-    }}>{text}</button>
-  )
-
   return <section className="settings-page"><PageHeading title="Настройки" description={canEditProfile ? 'Профиль организации и управление настройками.' : 'Сведения об организации для команды.'}/>
     <SegmentedNav label="Разделы настроек">{[['profile', 'Профиль организации'], ['locations', 'Точки'], ['subscription', 'Тариф'], ...(planningAllowed ? [['schedule','Расписание']] : []), ...(canAccess(organization,'requestTypes.manage') ? [['requests','Типы заявок']] : []), ...(organization.owner ? [['roles','Роли и доступ'],['access','Владение']] : [])].map(([key, label]) => <button key={key} type="button" aria-pressed={section === key} onClick={() => changeSection(key)}>{label}</button>)}</SegmentedNav>
     {section !== 'schedule' && error && <p className="app-alert app-alert--error">{error}</p>}
@@ -178,7 +161,6 @@ export default function OrganizationSettings({ organization }: { organization: O
         <div className="settings-profile-identity">
           <h2 aria-label="Профиль организации" aria-description={organization.name}>{organization.name}</h2>
           <div className="settings-profile-meta">
-            {organization.industry || editing ? <span>{organization.industry || 'Сфера не указана'}</span> : addField('Сфера деятельности', 'Указать сферу деятельности')}
             {organization.owner && organization.publicId && <CopyReference value={String(organization.publicId)} label="ID организации" />}
           </div>
         </div>
@@ -186,34 +168,25 @@ export default function OrganizationSettings({ organization }: { organization: O
       </header>
       {!editing ? <div className="profile-details-groups settings-profile-summary">
         <section>
-          <h3>Контакты и адрес</h3>
-          {contacts.some(item => item.value) ? <>
-            <dl className="settings-profile-contacts">
-              {contacts.map(({ label, value, copyLabel = label }) => value && <div key={label}>
-                <dt>{label}</dt>
-                <dd><CopyReference hideLabel label={copyLabel} value={value} /></dd>
-              </div>)}
-            </dl>
-            {missingContact && addField(missingContact.label, 'Дополнить контакты')}
-          </> : <>
-            <p>Контактные данные пока не указаны.</p>
-            {addField('Рабочая почта', 'Добавить контакты')}
-          </>}
+          <h3>Об организации</h3>
+          <dl className="settings-profile-fields">
+            <div><dt>Сфера деятельности</dt><dd>{organization.industry || 'Не указана'}</dd></div>
+            <div><dt>Часовой пояс организации</dt><dd>{zoneLabel}</dd></div>
+            <div className="settings-profile-note"><dt>Информация для команды</dt>
+              <dd className="settings-profile-description">{organization.description || 'Не указана'}</dd>
+            </div>
+          </dl>
         </section>
         <section>
-          <h3>Информация для команды</h3>
-          {organization.description ? <p className="settings-profile-description">{organization.description}</p> : <>
-            <p>Описание организации пока не добавлено.</p>
-            {addField('Информация для команды', 'Добавить описание')}
-          </>}
-          <div className="settings-profile-zone">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" /><path d="M12 6v6l4 2" />
-            </svg>
-            <dl><dt>Часовой пояс организации</dt><dd>{zoneLabel}</dd></dl>
-          </div>
+          <h3>Контакты и адрес</h3>
+          <dl className="settings-profile-fields settings-profile-contacts">
+            {contacts.map(({ label, value, copyLabel = label }) => <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value ? <CopyReference hideLabel label={copyLabel} value={value} /> : <span>Не заполнено</span>}</dd>
+            </div>)}
+          </dl>
         </section>
-      </div> : <form ref={form} onSubmit={saveOrganization} className="organization-profile-form settings-profile-form"><fieldset className="profile-edit-fields" disabled={busy || imageBusy}><div className="profile-details-groups">
+      </div> : <form onSubmit={saveOrganization} className="organization-profile-form settings-profile-form"><fieldset className="profile-edit-fields" disabled={busy || imageBusy}><div className="profile-details-groups">
         <ProfileDetails title="Об организации" icon="building" editing items={[
           { label: 'Название', value: organization.name, editor: <input aria-label="Название" value={name} onChange={e => setName(e.target.value)} minLength={2} maxLength={120} required /> },
           { label:'Сфера деятельности',value:organization.industry,editor:<input aria-label="Сфера деятельности" maxLength={120} value={industry} onChange={e=>setIndustry(e.target.value)}/> },

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QueryClient, isCancelledError } from '@tanstack/react-query';
-import { clearSessionQueries } from '../../src/app/auth/query-cache.ts';
+import { clearSessionQueries, refreshLiveQueries } from '../../src/app/auth/query-cache.ts';
 
 test('session changes retain public guide/content but remove every private and unknown cache entry', async () => {
   const client = new QueryClient();
@@ -61,5 +61,20 @@ test('organization access changes refresh every tenant query while retaining oth
   await applyLiveHints(client, [{ topic: 'organization', organizationId: 'tenant' }]);
   for (const key of tenantKeys) assert.equal(client.getQueryState(key)?.isInvalidated, true, JSON.stringify(key));
   for (const key of unrelated) assert.equal(client.getQueryState(key)?.isInvalidated, false, JSON.stringify(key));
+  client.clear();
+});
+
+test('live refresh preserves only a fresh public announcement', async () => {
+  const client = new QueryClient();
+  const notice = ['public-content', 'announcement'];
+  const privateKey = ['organization', 'one'];
+  client.setQueryData(notice, null);
+  client.setQueryData(privateKey, {});
+  await refreshLiveQueries(client);
+  assert.equal(client.getQueryState(notice)?.isInvalidated, false);
+  assert.equal(client.getQueryState(privateKey)?.isInvalidated, true);
+  client.setQueryData(notice, null, { updatedAt: Date.now() - 60_000 });
+  await refreshLiveQueries(client);
+  assert.equal(client.getQueryState(notice)?.isInvalidated, true);
   client.clear();
 });

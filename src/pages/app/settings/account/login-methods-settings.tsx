@@ -80,7 +80,7 @@ export default function LoginMethodsSettings({ methods, pending, failed, onReloa
     finally { setBusy(false) }
   }
   return <section id="login-methods" className="sessions-editor login-methods"><header><div><p className="app-eyebrow">Доступ к аккаунту</p><h2>Способы входа</h2><p>Яндекс и пароль открывают один аккаунт. Данные профиля можно менять независимо от Яндекса.</p></div></header>
-    {pending ? <Skeleton label="Загружаем способы входа…" variant="text" /> : failed ? <div className="app-state"><p>Не удалось загрузить способы входа.</p><button className="app-secondary" onClick={onReload}>Повторить</button></div> : methods && <>
+    {pending ? <div className="login-methods__list"><Skeleton label="Загружаем способы входа…" /></div> : failed ? <div className="app-state"><p>Не удалось загрузить способы входа.</p><button className="app-secondary" onClick={onReload}>Повторить</button></div> : methods && <>
       {!methods.hasPassword && <p className="login-methods__notice">Вход через Яндекс работает без пароля Staffly. Создайте запасной пароль для входа по почте. При потере Яндекса доступ также можно восстановить кодом на текущую почту аккаунта. <Link to="/forgot-password" state={{ email: user?.email, returnTo: '/app/settings?section=security' }}>Создать пароль кодом на почту</Link></p>}
       <div className="login-methods__list">
         <article><MailIcon /><div><strong>Почта аккаунта</strong><span>{user?.email}</span><small>Для входа, восстановления доступа и писем Staffly</small></div><button className="app-secondary" disabled={busy || !methods.hasPassword && !methods.yandex.enabled} onClick={startEmail}>Изменить почту</button></article>

@@ -98,6 +98,11 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
           try {
             await page.goto(origin + base + '/events' + location)
             await expect(page.getByRole('button', { name: 'Открыть профиль', exact: true })).toBeVisible({ timeout: 20000 })
+            if (selectsGroup('endurance:')) {
+              const { checkEndurance } = await import('./workspace-endurance.mjs')
+              await checkEndurance({ page, origin, fixture, prisma, check, expect, result, name, viewport })
+              await page.goto(origin + base + '/events' + location)
+            }
             if (selectsGroup('multitab:')) {
               const { checkMultipleOrganizationTabs } = await import('./multiple-organization-tabs.mjs')
               await checkMultipleOrganizationTabs({ context, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
@@ -325,7 +330,7 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
               await page.getByRole('option', { name: 'Сначала новые', exact: true }).click()
               const rootQuery = new URL(page.url()).searchParams
               const system = page.locator('.document-system-folder').filter({ hasText: 'Вложения заявок' })
-              await expect(system).toContainText('Системная')
+              await expect(page.getByRole('region', { name: 'Системные папки' }).getByRole('button', { name: /Вложения заявок/ })).toBeVisible()
               await expect(system.getByRole('button')).toHaveCount(1)
               await system.getByRole('button').click()
               await expect(page.getByRole('heading', { name: 'Документы', exact: true })).toBeVisible()

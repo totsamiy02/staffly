@@ -1,3 +1,4 @@
+import { observePickerPosition, usePickerDismissal } from '../picker-events.ts'
 import { calendarKey as iso, parseCalendarDate as parse, calendarDate, browserToday } from './calendar-date.ts'
 import { createPortal } from 'react-dom'
 import { formatTimeEntry } from './time-format'
@@ -23,12 +24,8 @@ export default function DatePicker({ value, onChange, min, max, disabled, readOn
 
   useEffect(() => {
     setLabel(host.current?.closest('label')?.querySelector(':scope > span')?.textContent ?? '')
-    function outside(event: PointerEvent) { if (!host.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) setOpen(false) }
-    const otherOpened = (event: Event) => { if ((event as CustomEvent<string>).detail !== panelId) setOpen(false) }
-    document.addEventListener('staffly:popover-open', otherOpened)
-    document.addEventListener('pointerdown', outside, true)
-    return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('staffly:popover-open', otherOpened) }
   }, [panelId])
+  usePickerDismissal(open, panelId, host, popup, setOpen)
   useEffect(() => { setInvalid(false) }, [value])
   useLayoutEffect(() => {
     if (!open || popupStyle.visibility !== 'visible' || !pendingFocus.current) return
@@ -46,13 +43,7 @@ export default function DatePicker({ value, onChange, min, max, disabled, readOn
       const upward = below < (popup.current?.scrollHeight ?? 320) && above > below
       setPopupStyle({ position: 'fixed', width, maxWidth: width, minWidth: 0, maxHeight: Math.max(80, upward ? above : below), overflowY: 'auto', left: Math.max(inset, Math.min(rect.left, window.innerWidth - width - inset)), ...(upward ? { bottom: window.innerHeight - rect.top + gap, top: 'auto' } : { top: Math.max(inset, rect.bottom + gap), bottom: 'auto' }), visibility: 'visible' })
     }
-    position()
-    const observer = new ResizeObserver(position)
-    if (trigger.current) observer.observe(trigger.current)
-    function scroll(event: Event) { if (!popup.current?.contains(event.target as Node)) position() }
-    window.addEventListener('resize', position)
-    window.addEventListener('scroll', scroll, true)
-    return () => { observer.disconnect(); window.removeEventListener('resize', position); window.removeEventListener('scroll', scroll, true) }
+    return observePickerPosition(trigger, popup, position)
   }, [open, month, required, text])
 
   function openCalendar() {

@@ -1,3 +1,4 @@
+import { isSidebarCollapsed } from '../../../app/workspace/sidebar.ts'
 import RequestsRoute from '../requests/requests-route.tsx'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import { PageSkeleton } from '../../../component/ui/skeleton.tsx'
@@ -111,7 +112,7 @@ export default function OrganizationLayout({ query, locations }: {
   }, [])
   const dialogOpen = useHasOpenDialogs()
   const { setNavigationOpen } = useFloatingMessages()
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('staffly:sidebar-collapsed') === 'true' } catch { return false } })
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(isSidebarCollapsed)
   const [infoOrganizationId, setInfoOrganizationId] = useState<string | null>(null)
   useEffect(() => { setInfoOrganizationId(null) }, [organizationId])
   if (query.isLoading) return <PageSkeleton sidebar label="Загружаем организацию…" />

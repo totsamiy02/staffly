@@ -29,11 +29,12 @@ import MonthPicker from '../../../../component/ui/month-picker/month-picker.tsx'
 import ModuleIcon from '../../../../component/ui/module-icon.tsx'
 import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx'
 import DocumentDialog from '../../../../component/ui/modal/document-dialog.tsx'
-import { ProfileAbout, ProfileWorkplaces, ProfileMetrics, ProfileUpcoming, ProfileEmpty } from './member-profile-summary.tsx'
+import { ProfileAbout, ProfileUpcoming, ProfileEmpty } from './member-profile-summary.tsx'
 import { profileDate } from '../../../../app/member-profile/presentation.ts'
 import './member-profile.scss'
 
-const sectionLabels: Record<ProfileSection, string> = { overview: 'Обзор', time: 'Рабочее время', documents: 'Документы', requests: 'Заявки' }
+type ProfileTab = ProfileSection | 'personnel'
+const sectionLabels: Record<ProfileTab, string> = { overview: 'Обзор', time: 'Рабочее время', documents: 'Документы', requests: 'Заявки', personnel: 'Кадровые данные' }
 const requestLabels: Record<string, string> = { DRAFT: 'Черновик', RETURNED: 'Возвращена', PENDING: 'На рассмотрении', REGISTERED: 'Зарегистрирована', APPROVED: 'Согласована', REJECTED: 'Отклонена', CANCELLED: 'Отменена', EXPIRED: 'Срок истёк', INVALID: 'Неактуальна' }
 const absenceLabels: Record<string, string> = { VACATION: 'Отпуск', DAY_OFF: 'Выходной', SICK: 'Отсутствие', SICK_LEAVE: 'Больничный', ABSENCE: 'Отсутствие' }
 function dateLabel(value: string, timezone?: string) { return new Date(value).toLocaleDateString('ru-RU', { ...(timezone ? { timeZone: timezone } : { timeZone: 'UTC' }), day: 'numeric', month: 'long' }) }
@@ -41,7 +42,7 @@ function Pager({ page, pages, change }: { page: number; pages: number; change: (
 export default function MemberProfileDialog({ organization, memberId, initialLocationId, initialSection, onClose }: { organization: OrganizationSummary; memberId: string; initialLocationId: string; initialSection: ProfileSection; onClose: () => void }) {
   const subscription = useSubscription()
   // A direct Documents entry first discovers the allowed document kind in the public overview.
-  const [section, setSection] = useState<ProfileSection>(initialSection === 'documents' ? 'overview' : initialSection), [pointId, setPointId] = useState(initialLocationId), [month, setMonth] = useState(zonedDateAndTime(new Date().toISOString(), organization.timezone).date.slice(0, 7)), [page, setPage] = useState(1)
+  const [section, setSection] = useState<ProfileTab>(initialSection === 'documents' ? 'overview' : initialSection), [pointId, setPointId] = useState(initialLocationId), [month, setMonth] = useState(zonedDateAndTime(new Date().toISOString(), organization.timezone).date.slice(0, 7)), [page, setPage] = useState(1)
   const [kind, setKind] = useState<'personal' | 'acknowledgements'>('personal'), [requestState, setRequestState] = useState<'all' | 'pending'>('all'), [manage, setManage] = useState<'positions' | 'access' | null>(null)
   const [shiftId, setShiftId] = useState<string | null>(null), [shiftPage, setShiftPage] = useState(1)
   const workspace = useRef<HTMLDivElement | null>(null)
@@ -56,7 +57,7 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
       else activeTab.current?.focus()
     }
   }, [manage])
-  const query = useMemberProfileData(organization.id, memberId, { month, locationId: pointId, section, page, kind, requestState }), points = useLocations(organization.id)
+  const query = useMemberProfileData(organization.id, memberId, { month, locationId: pointId, section: section === 'personnel' ? 'overview' : section, page, kind, requestState }), points = useLocations(organization.id)
   const { apiRequest } = useAuth(), navigate = useNavigate()
   const data = query.data, member = data?.member
   const entryApplied = useRef(false)
@@ -70,14 +71,17 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
   const selectedOrganization = { ...organization, locationId: pointId, timezone: data?.location.timezone ?? organization.timezone }
   const shift = useQuery({ queryKey: ['shift-details', organization.id, shiftId, 'profile', pointId, shiftPage], enabled: !!shiftId, queryFn: () => apiRequest<{ shift: ShiftDetails }>(`/organizations/${organization.id}/shifts/${shiftId}?locationId=${pointId}&page=${shiftPage}`) })
   useEffect(() => { if (!sectionLoading && query.isSuccess && restoreTabFocus.current && activeTab.current) { activeTab.current.focus(); restoreTabFocus.current = false } }, [query.isSuccess, sectionLoading, section, pointId, month, page])
-  const selectSection = (value: ProfileSection) => { restoreTabFocus.current = true; setSection(value); setPage(1); setKind(data?.capabilities.personalDocuments ? 'personal' : 'acknowledgements') }
+  const selectSection = (value: ProfileTab) => { restoreTabFocus.current = true; setSection(value); setPage(1); setKind(data?.capabilities.personalDocuments ? 'personal' : 'acknowledgements') }
   const timeZone = data?.location.timezone ?? organization.timezone
-  const availableSections = (Object.keys(sectionLabels) as ProfileSection[]).filter(key => key !== 'documents' && (key === 'overview' || data?.capabilities[key]))
+  const availableSections = (Object.keys(sectionLabels) as ProfileTab[]).filter(key => key !== 'documents' && (key === 'overview' || data?.capabilities[key]))
   const compact = !!data && !data.capabilities.time && availableSections.length === 1
-  const profileOverview = section === 'overview' && !data?.capabilities.time
-  const showMonth = (section === 'overview' || section === 'time') && data?.capabilities.time
-  const showPoint = !!data && (data.capabilities.time || data.capabilities.schedule || data.capabilities.absences || section !== 'overview')
+  const showMonth = section === 'time' && data?.capabilities.time
   const locationOptions = points.data?.locations.filter(point => !point.archivedAt) ?? []
+  const showPoint = !!data && (section !== 'overview' || (locationOptions.length > 1 &&
+    (data.capabilities.schedule || data.capabilities.availability || data.capabilities.absences || data.capabilities.requests)))
+  useEffect(() => {
+    if (section === 'personnel' && data && !sectionLoading && !data.capabilities.personnel) setSection('overview')
+  }, [section, data, sectionLoading])
   const openShift = (id: string) => { setShiftPage(1); setShiftId(id) }
   const openSchedule = () => { const nextMonth = data?.overview?.upcoming?.[0] ? zonedDateAndTime(data.overview.upcoming[0].scheduledStartAt, timeZone).date.slice(0, 7) : zonedDateAndTime(new Date().toISOString(), timeZone).date.slice(0, 7); onClose(); navigate(`/app/organizations/${organization.id}/schedule?${new URLSearchParams({ location: pointId, month: nextMonth, ...(data?.own ? { view: 'mine' } : {}) })}`) }
   const openRequest = (id: string, status: string) => { onClose(); navigate(`/app/organizations/${organization.id}/requests?location=${pointId}&tab=${data?.own ? 'mine' : status === 'PENDING' ? 'incoming' : 'history'}&request=${id}`) }
@@ -85,15 +89,26 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
     {query.isPending && !data ? <Skeleton label="Загружаем профиль…" /> : query.isError || !data || !member ? <div className="app-state" role="alert"><p>{query.error?.message ?? 'Профиль недоступен.'}</p><button className="app-secondary" onClick={() => section === 'overview' ? void query.refetch() : selectSection('overview')}>{section === 'overview' ? 'Повторить' : 'Вернуться к обзору'}</button></div> : <>
       <div className="member-profile-heading"><Avatar url={member.avatarUrl} name={member.displayName} className="app-avatar" /><div className="member-profile-identity"><h3>{member.displayName}{data.own && <small>это вы</small>}</h3><div className="member-profile-role">{!!member.positions?.length && <span>{member.positions.map(position => position.name).join(', ')}</span>}<RoleBadge role={member.role} name={member.roleName ?? undefined} /></div><p className={`member-profile-presence${member.online && !member.leftAt ? ' is-online' : ''}`} title="Присутствие на сайте, не отметка о выходе на смену"><i aria-hidden="true" />{member.leftAt ? 'Бывший сотрудник' : member.online ? 'Сейчас в сети' : member.lastSeenAt ? `Был в сети ${new Date(member.lastSeenAt).toLocaleString('ru-RU', { timeZone, dateStyle: 'short', timeStyle: 'short' })}` : 'Недавно не появлялся'}</p></div>{(data.capabilities.managePositions || data.capabilities.manageAccess) && <div className="member-profile-management-actions">{data.capabilities.managePositions && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('positions') }}><AccessIcon name="briefcase" />Должности</button>}{data.capabilities.manageAccess && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('access') }}><AccessIcon name="shield" />Доступ</button>}</div>}</div>
       {availableSections.length > 1 && <SegmentedNav label="Разделы профиля">{availableSections.map(key => <button type="button" className={section === key ? 'active' : ''} aria-pressed={section === key} ref={section === key ? activeTab : undefined} key={key} onClick={() => selectSection(key)}>{sectionLabels[key]}</button>)}</SegmentedNav>}
-      <div className={`member-profile-workspace${profileOverview ? ' member-profile-workspace--personal' : ''}`} ref={workspace}><ProfileAbout data={data} showLocations={!profileOverview} />
+      <div className="member-profile-workspace" ref={workspace}>
+      {section === 'overview' && <ProfileAbout data={data} />}
       <main className="member-profile-content" aria-busy={sectionLoading}>{(showMonth || showPoint) && <div className="member-profile-filters">{showMonth && <MonthPicker label="Период профиля" value={month} currentMonth={zonedDateAndTime(new Date().toISOString(), timeZone).date.slice(0, 7)} onChange={value => { setMonth(value); setPage(1) }} />}{showPoint && <div className="member-profile-point"><ModuleIcon section="location" /><Select aria-label="Точка профиля" value={pointId} onChange={event => { setPointId(event.target.value); setPage(1) }}>{!locationOptions.some(point => point.id === pointId) && <option value={pointId}>{data.location.name}</option>}{locationOptions.map(point => <option key={point.id} value={point.id}>{point.name}</option>)}</Select></div>}</div>}
       <AsyncPanel pending={sectionLoading} identity={`${section}:${kind}:${requestState}:${pointId}:${month}:${page}`} minHeight={compact ? 0 : 160}><div className="member-profile-panel">
       {section === 'overview' && data.overview && <>{data.capabilities.availability && <button className="availability-profile-shortcut" onClick={() => {
         if (!subscription.available('availability')) { subscription.request({ feature: 'availability' }); return }
         onClose()
         navigate(`/app/organizations/${organization.id}/schedule?location=${pointId}&availability=${memberId}`)
-      }}><AvailabilityIcon /><span><strong>{data.own ? 'Моя доступность' : 'Доступность сотрудника'}</strong><small>Ограничения по дням и времени, исключения на отдельные даты</small></span><AccessIcon name="chevron" /></button>}<MemberPersonnel organizationId={organization.id} memberId={memberId} locationId={pointId} own={data.own}/>{data.capabilities.time ? <ProfileMetrics data={data} /> : <ProfileWorkplaces data={data} />}<ProfileUpcoming data={data} timezone={timeZone} onOpen={openShift} onSchedule={openSchedule} />
-      {(data.overview.pendingRequests !== null) && <section className="member-profile-block member-profile-attention" aria-label="Документы и заявки">{data.overview.pendingRequests !== null && <button type="button" className="member-profile-row" onClick={() => { selectSection('requests'); setRequestState('pending') }}><ModuleIcon section="requests" /><strong>Заявки</strong><span className={`member-profile-status ${data.overview.pendingRequests ? 'is-pending' : 'is-success'}`}><AccessIcon name={data.overview.pendingRequests ? 'history' : 'check'} />{data.overview.pendingRequests ? `На рассмотрении: ${data.overview.pendingRequests}` : 'Нет ожидающих'}</span><AccessIcon name="chevron" /></button>}</section>}{data.overview.nextAbsence && <section className="member-profile-absence"><AccessIcon name="absence" /><div><span>Следующее отсутствие</span><strong>{dateLabel(data.overview.nextAbsence.startDate)}–{dateLabel(data.overview.nextAbsence.endDate)}</strong><small>{absenceLabels[data.overview.nextAbsence.type] ?? 'Отсутствие'}</small></div></section>}</>}
+      }}><AvailabilityIcon /><span><strong>{data.own ? 'Моя доступность' : 'Доступность сотрудника'}</strong><small>{data.own ? 'Когда я могу выходить на смены' : 'Дни, часы и исключения'}</small></span><AccessIcon name="chevron" /></button>}<ProfileUpcoming data={data} timezone={timeZone} onOpen={openShift} onSchedule={openSchedule} />
+      {!!data.overview.pendingRequests && data.capabilities.requests && (
+        <section className="member-profile-block member-profile-attention" aria-label="Заявки">
+          <button type="button" className="member-profile-row" onClick={() => { selectSection('requests'); setRequestState('pending') }}>
+            <ModuleIcon section="requests" /><strong>Заявки</strong>
+            <span className="member-profile-status is-pending"><AccessIcon name="history" />На рассмотрении: {data.overview.pendingRequests}</span>
+            <AccessIcon name="chevron" />
+          </button>
+        </section>
+      )}
+      {data.overview.nextAbsence && <section className="member-profile-absence"><AccessIcon name="absence" /><div><span>Следующее отсутствие</span><strong>{dateLabel(data.overview.nextAbsence.startDate)}–{dateLabel(data.overview.nextAbsence.endDate)}</strong><small>{absenceLabels[data.overview.nextAbsence.type] ?? 'Отсутствие'}</small></div></section>}</>}
+      {section === 'personnel' && data.capabilities.personnel && <MemberPersonnel organizationId={organization.id} memberId={memberId} locationId={pointId} own={data.own} />}
       {section === 'time' && data.time && <>
         <WorkTimeTotals metrics={data.time.period} />
         {data.time.history.length ? <div className="member-profile-table-scroll"><table className="member-profile-table"><thead><tr><th>Дата</th><th>Смена по плану</th><th>Расчёт и состояние</th><th>Источник</th><th><span className="member-profile-sr-only">Действия со сменой</span></th></tr></thead><tbody>{data.time.history.map(item => <tr key={item.id}>

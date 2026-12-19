@@ -1,3 +1,4 @@
+import { personnelCapabilities } from './member-personnel-service.ts'
 import { memberIdentityWhere } from '../access/member-policy.ts'
 import { prisma } from '../db.ts'
 import { ApiError } from '../api-error.ts'
@@ -29,6 +30,7 @@ export async function memberProfile(userId: string, organizationId: string, memb
   const workingInPoint = target.locationMemberships.some(item => item.locationId === actor.locationId) || target.locationTransfers.length > 0
   const targetInPoint = target.role === 'OWNER' || !!target.accessRoleId || workingInPoint || target.accessAssignments.some(item => item.locationId === actor.locationId)
   const capabilities = {
+    personnel: personnelCapabilities(actor, target).view,
     availability: !target.leftAt && hasPermission(actor, own ? 'availability.own' : 'availability.view'),
     time: hasPermission(actor, own ? 'statistics.own' : 'statistics.view'),
     schedule: hasPermission(actor, own ? 'schedule.own' : 'schedule.view'),
