@@ -388,7 +388,10 @@ export async function checkOrganizationForms({ page, origin, fixture, prisma, ch
       return true
     })
     try {
-      await page.goto(`${origin}/app/organizations/${trial.id}/settings?section=subscription`)
+      // Navigate within the workspace so the route reads the saved default point.
+      // Opening a dialog only updates local state and need not rerender the route.
+      await page.goto(`${origin}/app/organizations/${trial.id}/settings?section=profile`)
+      await button(page, 'Тариф').click()
       await expect(current).toHaveText('Бесплатный')
       await button(page, 'Подключить Бизнес').click()
       await expect.poll(() => scopedReadStarted).toBe(true)
