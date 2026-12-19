@@ -206,3 +206,48 @@
  .demand-day-plan__compact {display:inline;}
  .demand-page .demand-calendar-card .planning-month__grid>.staffly-action-surface {padding-inline:3px;}
 }
+
+.request-modal.document-dialog.planning-dialog {
+  --planning-inset: clamp(16px, 4vw, 24px);
+  display: flex;
+  flex-direction: column;
+  > header {
+    flex: none;
+    padding: var(--planning-inset);
+    .app-eyebrow { margin-bottom: 6px; }
+  }
+  .planning-dialog-form {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--planning-inset);
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    gap: 16px;
+    > footer {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+      gap: 10px; padding-top: 16px; margin: 0;
+      border-top: 1px solid var(--theme-border, #e5e5ea);
+      &:empty { display: none; }
+      > button {
+        min-height: 42px; max-width: 100%; padding: 10px 14px;
+        font-size: 13px; font-weight: 600; line-height: 1.4; white-space: normal;
+      }
+      .planning-cancel-shift { color: var(--theme-danger, #aa383e); border-color: var(--theme-danger-border, #e8bec0); }
+      @media (max-width: 520px) { > button { flex: 1 1 100%; } }
+    }
+  }
+}
+.planning-shift-summary {
+  min-width: 0; overflow-wrap: anywhere;
+  > strong { font-size: 17px; }
+  dl { margin: 14px 0 0; border-radius: 12px; background: var(--theme-surface-muted,#f6f6f8); padding: 4px 16px; }
+  dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; padding: 12px 0; }
+  dl > div + div { border-top: 1px solid var(--theme-border,#e5e5ea); }
+  dt { color: var(--theme-muted,#64646e); font-size: 13px; }
+  dd { margin: 0; text-align: right; white-space: pre-wrap; font-weight: 550; }
+  @media (max-width: 460px) {
+    dl > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    dd { text-align: left; }
+  }
+}

@@ -143,7 +143,7 @@ export default function OrganizationLayout({ query, locations }: {
     const content = <><NavigationIcon section={path} /><span>{label}</span>{path === 'documents' && <DocumentNavBadge organizationId={organization.id} />}</>
     return mobile
       ? <Link to={target} key={label} aria-current={currentSegment === path ? 'page' : undefined}>{content}</Link>
-      : <NavLink end to={target} key={label} title={sidebarCollapsed ? label : undefined}>{content}</NavLink>
+      : <NavLink end={path !== 'schedule'} to={target} key={label} title={sidebarCollapsed ? label : undefined}>{content}</NavLink>
   })
   const footerLinks = <>
     <NavLink end className="workspace-sidebar__back" title={sidebarCollapsed ? 'Все организации' : undefined} to="/app">

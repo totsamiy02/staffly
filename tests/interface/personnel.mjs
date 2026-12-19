@@ -249,6 +249,11 @@ export async function runPersonnel({ prisma, env, root, output, options, tempora
           }
           await op.setViewportSize(originalSize)
           await op.screenshot({ path: path.join(output, viewport + '-' + theme + '-partial-calendar.png') })
+          await card.locator('.day-schedule-card__person .member-profile-link:has(strong)').click()
+          await expect(op.locator('.member-profile-dialog .member-profile-heading')).toBeVisible()
+          await op.keyboard.press('Escape')
+          await expect(op.locator('.member-profile-dialog')).toHaveCount(0)
+          await expect(card).toBeVisible()
         })
         await check('all three role interfaces fit the mobile and desktop viewport in the selected theme',async()=>{
           for(const page of pages){assert.equal(await page.locator('html').getAttribute('data-theme'),theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2))}

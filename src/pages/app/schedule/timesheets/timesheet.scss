@@ -5,7 +5,7 @@
   p { line-height: 1.6; }
   .schedule-section-header { margin-bottom: 20px; gap: 16px; }
   button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--theme-text-strong, #444); outline-offset: 3px; }
-  input[type='month'], textarea {
+  textarea {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
@@ -27,14 +27,9 @@
   > span { color: var(--theme-muted, #666); font-size: 12px; overflow-wrap: anywhere; }
 }
 .timesheet-month {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
+  width: min(100%, 290px);
   min-width: 0;
-  max-width: 100%;
-  > button { flex: 0 0 36px; min-height: 38px; padding: 8px; }
-  > label { display: grid; gap: 6px; flex: 1 1 156px; min-width: 0; font-size: 11px; color: var(--theme-muted, #666); }
-  input[type='month'] { min-height: 38px; padding: 7px 10px; font-size: 13px; }
+  .staffly-month { width: 100%; }
 }
 .timesheet-status {
   display: flex;

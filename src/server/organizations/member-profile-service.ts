@@ -12,7 +12,7 @@ import { startOfZonedDate, zonedParts } from '../schedule/timezone.ts'
 import { listMemberProfileDocuments } from '../documents/service.ts'
 import { listRequests } from '../requests/service.ts'
 
-export type MemberProfileOptions = { month: string; page: number; section: 'overview' | 'time' | 'documents' | 'requests'; kind: 'personal' | 'acknowledgements'; requestState: 'all' | 'pending' }
+export type MemberProfileOptions = { summary?: 'compact'; month: string; page: number; section: 'overview' | 'time' | 'documents' | 'requests'; kind: 'personal' | 'acknowledgements'; requestState: 'all' | 'pending' }
 export async function memberProfile(userId: string, organizationId: string, memberId: string, options: MemberProfileOptions) {
   const actor = await getMembership(userId, organizationId)
   if (actor.id !== memberId) requirePermission(actor, 'members.view', actor.locationId)
@@ -72,12 +72,13 @@ export async function memberProfile(userId: string, organizationId: string, memb
   }
   const now = new Date(), todayParts = zonedParts(new Date(), actor.organization.timezone)
   const today = new Date(Date.UTC(todayParts.year, todayParts.month - 1, todayParts.day))
+  const full = options.summary !== 'compact'
   const [time, corrections, upcoming, nextAbsence, documents, requests] = await Promise.all([
-    capabilities.time ? memberStatistics(userId, organizationId, memberId, { from, to, memberState: 'all', sort: 'name', direction: 'asc', page: 1, limit: 1 }) : null,
-    capabilities.time ? prisma.workShift.count({ where: { organizationId, locationId: actor.locationId, memberId, scheduledStartAt: range, adjustments: { some: {} } } }) : null,
+    full && capabilities.time ? memberStatistics(userId, organizationId, memberId, { from, to, memberState: 'all', sort: 'name', direction: 'asc', page: 1, limit: 1 }) : null,
+    full && capabilities.time ? prisma.workShift.count({ where: { organizationId, locationId: actor.locationId, memberId, scheduledStartAt: range, adjustments: { some: {} } } }) : null,
     capabilities.schedule ? prisma.workShift.findMany({ where: { organizationId, locationId: actor.locationId, memberId, status: 'SCHEDULED', scheduledEndAt: { gt: now } }, orderBy: { scheduledStartAt: 'asc' }, take: 2, select: { id: true, scheduledStartAt: true, scheduledEndAt: true, positionNameSnapshot: true } }) : null,
     capabilities.absences && (own || targetInPoint) ? prisma.employeeAbsence.findFirst({ where: { organizationId, memberId, cancelledAt: null, endDate: { gte: today } }, orderBy: { startDate: 'asc' }, select: { startDate: true, endDate: true, type: true } }) : null,
-    capabilities.acknowledgements ? listMemberProfileDocuments(userId, organizationId, memberId, 'acknowledgements', 1, true) : null,
+    full && capabilities.acknowledgements ? listMemberProfileDocuments(userId, organizationId, memberId, 'acknowledgements', 1, true) : null,
     capabilities.requests ? listRequests(userId, organizationId, 'profile', { page: 1, pageSize: 1, memberId, status: 'PENDING' }) : null,
   ])
   return { ...base, overview: { period: time?.period ?? null, corrections, upcoming, nextAbsence: nextAbsence ? { ...nextAbsence, type: own || hasPermission(actor, 'absences.details') ? nextAbsence.type : 'ABSENCE' } : null, pendingDocuments: documents?.pagination.total ?? null, pendingRequests: requests?.pagination.total ?? null } }

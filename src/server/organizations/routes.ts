@@ -117,7 +117,7 @@ router.get('/organizations/:organizationId/security-history', async (request, re
 
 router.get('/organizations/:organizationId/members/:memberId/profile', async (request, response) => {
   const { organizationId, memberId } = parse(memberParams, request.params)
-  const options = parse(z.object({ month: z.string().regex(/^(20\d{2})-(0[1-9]|1[0-2])$/), page: z.coerce.number().int().min(1).max(100000).default(1), section: z.enum(['overview', 'time', 'documents', 'requests']).default('overview'), kind: z.enum(['personal', 'acknowledgements']).default('personal'), requestState: z.enum(['all', 'pending']).default('all') }), request.query)
+  const options = parse(z.object({ month: z.string().regex(/^(20\d{2})-(0[1-9]|1[0-2])$/), page: z.coerce.number().int().min(1).max(100000).default(1), section: z.enum(['overview', 'time', 'documents', 'requests']).default('overview'), kind: z.enum(['personal', 'acknowledgements']).default('personal'), requestState: z.enum(['all', 'pending']).default('all'), summary: z.literal('compact').optional() }), request.query)
   response.set('Cache-Control', 'private, no-store')
   response.json(await auditSensitiveAccess({ action: 'MEMBER_PROFILE', userId: auth(request).userId, organizationId, resourceType: 'MEMBER', resourceId: memberId }, () => memberProfile(auth(request).userId, organizationId, memberId, options)))
 })

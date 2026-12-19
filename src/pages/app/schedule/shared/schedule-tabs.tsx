@@ -3,7 +3,7 @@ import { canAccess } from '../../../../app/access/catalog.ts'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import { LockBadge } from '../../subscriptions/plan-ui.tsx'
 import SegmentedNav from '../../../../component/ui/segmented-nav/segmented-nav.tsx'
-import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import type { OrganizationSummary } from '../../../../app/organizations/types.ts'
 import '../schedule.scss'
 import '../schedule-redesign.scss'
@@ -21,7 +21,7 @@ export default function ScheduleTabs({ organization, showTools = true }: { organ
   const timesheetAvailable = canViewTimesheet && subscription.available('timesheets')
     || canPreviewReport && subscription.available('reports')
   return <div className="schedule-navigation"><SegmentedNav className="schedule-module-tabs" label="Разделы расписания" continuityKey={`schedule:${organization.id}:${organization.locationId}`}>
-    {(canAccess(organization,'schedule.view') || canAccess(organization,'schedule.own') || canAccess(organization,'coverage.view')) && <NavLink end to={base}>Календарь</NavLink>}
+    {(canAccess(organization,'schedule.view') || canAccess(organization,'schedule.own') || canAccess(organization,'coverage.view')) && <NavLink end to={`${base}${timesheetParams.size ? `?${timesheetParams}` : ''}`}>Календарь</NavLink>}
     {canAccess(organization,'statistics.own') && <NavLink to={`${base}/work-time${timesheetParams.size ? `?${timesheetParams}` : ''}`}>Рабочее время</NavLink>}
     {canAccess(organization,'statistics.view') && <NavLink to={`${base}/statistics${timesheetParams.size ? `?${timesheetParams}` : ''}`}>Статистика</NavLink>}
 
@@ -35,10 +35,15 @@ export default function ScheduleTabs({ organization, showTools = true }: { organ
 export function ScheduleTools({ organization }: { organization: OrganizationSummary }) {
   const drafts = useDrafts(organization.id), settings = useTeamSettings(organization.id), subscription = useSubscription(), navigate = useNavigate()
   const base = `/app/organizations/${organization.id}/schedule`
+  const { pathname, search } = useLocation()
+  const params = new URLSearchParams()
+  if (organization.locationId) params.set('location', organization.locationId)
+  const month = new URLSearchParams(search).get('month')
+  if (month) params.set('month', month)
   const planning = subscription.available('planning')
   if (!((settings.data?.discussionEnabled || drafts.data?.drafts.length) || canAccess(organization, 'drafts.view') || canAccess(organization, 'coverage.view'))) return null
   return <div className="schedule-navigation__tools" aria-label="Инструменты расписания">
-    {((settings.data?.discussionEnabled || !!drafts.data?.drafts.length) || canAccess(organization,'drafts.view')) && <button type="button" disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/drafts?location=${organization.locationId}`) : subscription.request({ feature: 'planning' })}>Согласование графика{!planning && <LockBadge plan="BUSINESS" />}</button>}
-    {canAccess(organization,'coverage.view') && <button type="button" disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/demand?location=${organization.locationId}`) : subscription.request({ feature: 'planning' })}>Потребность{!planning && <LockBadge plan="BUSINESS" />}</button>}
+    {((settings.data?.discussionEnabled || !!drafts.data?.drafts.length) || canAccess(organization,'drafts.view')) && <button type="button" aria-current={pathname === `${base}/drafts` ? 'page' : undefined} disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/drafts?${params}`) : subscription.request({ feature: 'planning' })}>Согласование графика{!planning && <LockBadge plan="BUSINESS" />}</button>}
+    {canAccess(organization,'coverage.view') && <button type="button" aria-current={pathname === `${base}/demand` ? 'page' : undefined} disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/demand?${params}`) : subscription.request({ feature: 'planning' })}>Потребность{!planning && <LockBadge plan="BUSINESS" />}</button>}
   </div>
 }

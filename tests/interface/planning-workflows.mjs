@@ -63,8 +63,12 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
 
   await check('planning: demand protects unsaved edits during navigation and saves overnight staffing', async () => {
     await page.goto(`${base}/demand?location=${mainPoint.id}`)
+    await expect(button(page, 'Потребность')).toHaveAttribute('aria-current', 'page')
+    await expect(page.locator('.workspace-sidebar a[aria-current="page"]').filter({hasText:'Расписание'}).first()).toBeVisible()
+    await expect(page.getByRole('link', {name:/К расписанию/})).toHaveAttribute('href', new RegExp('schedule\\?location=' + mainPoint.id))
     const editor = page.locator('.demand-editor-card')
     await button(editor, 'Рабочий день').click()
+    await record('demand')
     await editor.getByRole('combobox', exact('Должность')).click()
     await page.getByRole('option', exact(position.name)).click()
     await field(editor, 'Начало').fill('21:00')
@@ -164,6 +168,8 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
     const workShift = () => prisma.workShift.findUniqueOrThrow({ where: { id: shift.id } })
     await page.getByRole('region', exact('Предварительный график команды')).getByRole('button', { name: new RegExp('^' + displayDate(nextMonth).replaceAll('.', '\\.') + ' ·') }).click()
     await page.getByRole('button', { name: /^Открыть предварительную смену/ }).click()
+    await expect(page.locator('.planning-shift-summary')).toBeVisible()
+    await record('shift-summary')
     await button(page.getByRole('dialog'), 'Изменить смену').click()
     const change = page.locator('.schedule-shift-dialog')
     await field(change.getByRole('group', exact('Окончание смены')), 'Время').fill('18:00')

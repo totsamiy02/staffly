@@ -1,4 +1,4 @@
-import Skeleton from '../../../../component/ui/skeleton.tsx'
+import ProfileSkeleton from './profile-skeleton.tsx'
 import { AvailabilityIcon } from '../../schedule/availability/availability-elements.tsx'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import { WorkTimeTotals } from '../../schedule/time/work-time-totals.tsx'
@@ -8,8 +8,7 @@ import AsyncPanel from '../../../../component/ui/async-panel.tsx'
 import ShiftDetailsDialog from '../../schedule/time/shift-details-dialog.tsx'
 import { accountedTimeLabel } from '../../../../app/schedule/time/time-correction.ts'
 import TimeCorrectionAction from '../../schedule/time/time-correction-action.tsx'
-import { MemberPositions } from '../organization-members.tsx'
-import { MemberAccessDialog } from '../../settings/access/access-settings.tsx'
+import { lazy, Suspense } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -32,6 +31,9 @@ import DocumentDialog from '../../../../component/ui/modal/document-dialog.tsx'
 import { ProfileAbout, ProfileUpcoming, ProfileEmpty } from './member-profile-summary.tsx'
 import { profileDate } from '../../../../app/member-profile/presentation.ts'
 import './member-profile.scss'
+
+const MemberPositions = lazy(() => import('../organization-members.tsx').then(module => ({ default: module.MemberPositions })))
+const MemberAccessDialog = lazy(() => import('../../settings/access/access-settings.tsx').then(module => ({ default: module.MemberAccessDialog })))
 
 type ProfileTab = ProfileSection | 'personnel'
 const sectionLabels: Record<ProfileTab, string> = { overview: 'Обзор', time: 'Рабочее время', documents: 'Документы', requests: 'Заявки', personnel: 'Кадровые данные' }
@@ -70,7 +72,7 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
   useLayoutEffect(() => { if (workspace.current) workspace.current.scrollTop = 0 }, [section, pointId, month])
   const selectedOrganization = { ...organization, locationId: pointId, timezone: data?.location.timezone ?? organization.timezone }
   const shift = useQuery({ queryKey: ['shift-details', organization.id, shiftId, 'profile', pointId, shiftPage], enabled: !!shiftId, queryFn: () => apiRequest<{ shift: ShiftDetails }>(`/organizations/${organization.id}/shifts/${shiftId}?locationId=${pointId}&page=${shiftPage}`) })
-  useEffect(() => { if (!sectionLoading && query.isSuccess && restoreTabFocus.current && activeTab.current) { activeTab.current.focus(); restoreTabFocus.current = false } }, [query.isSuccess, sectionLoading, section, pointId, month, page])
+  useEffect(() => { if (!sectionLoading && query.isSuccess && restoreTabFocus.current && activeTab.current) { activeTab.current.focus({ preventScroll: true }); restoreTabFocus.current = false } }, [query.isSuccess, sectionLoading, section, pointId, month, page])
   const selectSection = (value: ProfileTab) => { restoreTabFocus.current = true; setSection(value); setPage(1); setKind(data?.capabilities.personalDocuments ? 'personal' : 'acknowledgements') }
   const timeZone = data?.location.timezone ?? organization.timezone
   const availableSections = (Object.keys(sectionLabels) as ProfileTab[]).filter(key => key !== 'documents' && (key === 'overview' || data?.capabilities[key]))
@@ -86,7 +88,7 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
   const openSchedule = () => { const nextMonth = data?.overview?.upcoming?.[0] ? zonedDateAndTime(data.overview.upcoming[0].scheduledStartAt, timeZone).date.slice(0, 7) : zonedDateAndTime(new Date().toISOString(), timeZone).date.slice(0, 7); onClose(); navigate(`/app/organizations/${organization.id}/schedule?${new URLSearchParams({ location: pointId, month: nextMonth, ...(data?.own ? { view: 'mine' } : {}) })}`) }
   const openRequest = (id: string, status: string) => { onClose(); navigate(`/app/organizations/${organization.id}/requests?location=${pointId}&tab=${data?.own ? 'mine' : status === 'PENDING' ? 'incoming' : 'history'}&request=${id}`) }
   return <AnimatedOverlay variant="modal" className="member-profile-overlay" dismissible={!shiftId && !manage} onClose={onClose}>{close => <DocumentDialog title="Профиль сотрудника" eyebrow={organization.name} className={`member-profile-dialog${compact ? ' member-profile-dialog--compact' : ''}`} onClose={close} onEscape={shiftId || manage ? undefined : close}>
-    {query.isPending && !data ? <Skeleton label="Загружаем профиль…" /> : query.isError || !data || !member ? <div className="app-state" role="alert"><p>{query.error?.message ?? 'Профиль недоступен.'}</p><button className="app-secondary" onClick={() => section === 'overview' ? void query.refetch() : selectSection('overview')}>{section === 'overview' ? 'Повторить' : 'Вернуться к обзору'}</button></div> : <>
+    {query.isPending && !data ? <ProfileSkeleton /> : query.isError || !data || !member ? <div className="app-state" role="alert"><p>{query.error?.message ?? 'Профиль недоступен.'}</p><button className="app-secondary" onClick={() => section === 'overview' ? void query.refetch() : selectSection('overview')}>{section === 'overview' ? 'Повторить' : 'Вернуться к обзору'}</button></div> : <>
       <div className="member-profile-heading"><Avatar url={member.avatarUrl} name={member.displayName} className="app-avatar" /><div className="member-profile-identity"><h3>{member.displayName}{data.own && <small>это вы</small>}</h3><div className="member-profile-role">{!!member.positions?.length && <span>{member.positions.map(position => position.name).join(', ')}</span>}<RoleBadge role={member.role} name={member.roleName ?? undefined} /></div><p className={`member-profile-presence${member.online && !member.leftAt ? ' is-online' : ''}`} title="Присутствие на сайте, не отметка о выходе на смену"><i aria-hidden="true" />{member.leftAt ? 'Бывший сотрудник' : member.online ? 'Сейчас в сети' : member.lastSeenAt ? `Был в сети ${new Date(member.lastSeenAt).toLocaleString('ru-RU', { timeZone, dateStyle: 'short', timeStyle: 'short' })}` : 'Недавно не появлялся'}</p></div>{(data.capabilities.managePositions || data.capabilities.manageAccess) && <div className="member-profile-management-actions">{data.capabilities.managePositions && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('positions') }}><AccessIcon name="briefcase" />Должности</button>}{data.capabilities.manageAccess && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('access') }}><AccessIcon name="shield" />Доступ</button>}</div>}</div>
       {availableSections.length > 1 && <SegmentedNav label="Разделы профиля">{availableSections.map(key => <button type="button" className={section === key ? 'active' : ''} aria-pressed={section === key} ref={section === key ? activeTab : undefined} key={key} onClick={() => selectSection(key)}>{sectionLabels[key]}</button>)}</SegmentedNav>}
       <div className="member-profile-workspace" ref={workspace}>
@@ -129,7 +131,7 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
       </div></AsyncPanel>
       </main></div>
     </>}
-    {manage && member && createPortal(<div className="member-profile-management">{manage === 'positions' ? <MemberPositions organization={selectedOrganization} member={{ ...member, locations: member.locations.map(point => ({ locationId: point.id, role: 'MEMBER' as const })) }} onClose={() => setManage(null)} onSaved={() => { setManage(null); void query.refetch() }} /> : <MemberAccessDialog org={organization.id} memberId={member.id} onClose={() => { setManage(null); void query.refetch() }} />}</div>, document.body)}
+    {manage && member && createPortal(<div className="member-profile-management"><Suspense fallback={<div className="schedule-modal"><div className="request-modal"><ProfileSkeleton /></div></div>}>{manage === 'positions' ? <MemberPositions organization={selectedOrganization} member={{ ...member, locations: member.locations.map(point => ({ locationId: point.id, role: 'MEMBER' as const })) }} onClose={() => setManage(null)} onSaved={() => { setManage(null); void query.refetch() }} /> : <MemberAccessDialog org={organization.id} memberId={member.id} onClose={() => { setManage(null); void query.refetch() }} />}</Suspense></div>, document.body)}
 
     {shiftId && createPortal(<AnimatedOverlay variant="modal" className="member-profile-child-overlay" onClose={() => setShiftId(null)}>{childClose => <ShiftDetailsDialog shift={shift.data?.shift} pending={shift.isPending} error={shift.error?.message} onRetry={() => void shift.refetch()} timezone={timeZone} locationId={pointId} page={shiftPage} onPage={setShiftPage} onClose={childClose} />}</AnimatedOverlay>, document.body)}
   </DocumentDialog>}</AnimatedOverlay>

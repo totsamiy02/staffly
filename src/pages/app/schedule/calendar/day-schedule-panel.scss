@@ -2,7 +2,7 @@
   padding:var(--dialog-viewport-gap);
   .document-dialog.day-schedule-panel {
     display:flex; flex-direction:column; width:min(520px,100%); max-height:calc(100dvh - 2 * var(--dialog-viewport-gap)); height:auto; min-height:0; padding:0; overflow:hidden; border:1px solid var(--theme-border,#e5e6e9); border-radius:var(--dialog-radius); background:var(--theme-surface,#fff); box-shadow:0 16px 70px #151c2826; color:var(--theme-text-strong,#191a1d); font-size:13px;
-    p {margin:0;}
+    :where(p) {margin:0;}
     button,a {touch-action:manipulation;}
     button:focus-visible,a:focus-visible,input:focus-visible,.day-schedule-panel__body:focus-visible {outline:2px solid var(--theme-focus,#80718f);outline-offset:2px;}
   }
@@ -116,3 +116,21 @@
 
 .day-schedule-card__time { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 480px) { .day-schedule-card__time { grid-template-columns: 1fr; > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } } }
+
+.day-schedule-panel .day-schedule-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  > :is(p, dl, .day-schedule-card__actions) { margin: 0; }
+  .day-schedule-card__position { margin: 0; align-items: center; }
+  .day-schedule-card__actions { margin: 2px 0 0; }
+  .day-schedule-card__actions .schedule-cancel-button {
+    background: var(--theme-danger-bg, #fff4f4);
+    border-color: var(--theme-danger-border, #ebc8c8);
+  }
+  .day-schedule-card__time dd { font-size: clamp(15px, 3.6vw, 18px); }
+  @media (max-width: 480px) {
+    padding: 14px;
+    .day-schedule-card__actions > button { flex: 1 1 135px; }
+  }
+}

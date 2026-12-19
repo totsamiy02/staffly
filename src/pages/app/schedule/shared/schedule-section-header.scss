@@ -56,3 +56,13 @@
     &:focus-visible { outline: 2px solid var(--theme-focus, #a18ab6); outline-offset: 2px; }
   }
 }
+.schedule-navigation__tools > button[aria-current="page"] {
+  background: var(--theme-accent-bg,#efe8f7);
+  border-color: var(--theme-accent-border,#d6c6e7);
+  color: var(--theme-accent,#654580);
+  font-weight: 650;
+}
+.team-planning .schedule-section-actions {
+  display: flex;
+  > a { display: inline-flex; align-items: center; text-decoration: none; }
+}

@@ -11,9 +11,23 @@ export async function checkPersonnelCard({ op, ep, mp, origin, base, location, o
         await expect(row).toBeVisible();
         const heading = await page.locator('.workspace-page-heading').boundingBox(), tabs = await page.locator('.members-navigation').boundingBox();
         assert(heading && tabs && tabs.y >= heading.y + heading.height, 'Employee tabs belong below the page heading');
+        const loads = []
+        const track = request => {
+            const url = new URL(request.url())
+            if (url.pathname.endsWith('/members/' + member.id + '/profile')) loads.push(url.searchParams.get('summary'))
+        }
+        page.on('request', track)
         await row.locator('.member-profile-trigger').click();
         const profile = page.locator('.member-profile-dialog');
         await expect(profile.getByRole('button', { name: 'Обзор', exact: true })).toHaveAttribute('aria-pressed', 'true');
+        page.off('request', track)
+        assert.deepEqual(loads, ['compact'], 'Open profile with a single compact request')
+        const geometry = () => profile.evaluate(dialog => {
+            const workspace = dialog.querySelector('.member-profile-workspace')
+            return [dialog.offsetHeight, dialog.offsetTop, workspace.scrollWidth - workspace.clientWidth]
+        })
+        const initial = await geometry()
+        assert.equal(initial[2], 0, 'No horizontal scroll in overview')
         await expect(profile.locator('.member-personnel')).toHaveCount(0);
         await expect(profile.getByRole('button', { name: /^Период профиля/ })).toHaveCount(0);
         if (page === op) {
@@ -23,6 +37,7 @@ export async function checkPersonnelCard({ op, ep, mp, origin, base, location, o
         }
         await profile.getByRole('button', { name: 'Кадровые данные', exact: true }).click();
         await expect(profile.locator('.member-personnel')).toBeVisible();
+        await expect.poll(geometry).toEqual(initial)
     };
     const fit = async (page) => {
         const size = await page.evaluate(() => ({

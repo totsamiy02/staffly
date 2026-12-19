@@ -1,3 +1,4 @@
+import MonthPicker from '../../../../component/ui/month-picker/month-picker.tsx';
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { WorkTimeRulesButton } from '../time/work-time-totals.tsx';
 import { workTimeStateNames } from '../../../../shared/work-time.ts';
@@ -112,15 +113,8 @@ export default function TimesheetPage({ organization }: {
     {!permitted ? <div className="app-state">Для просмотра табеля требуется разрешение.</div> : <>
       <div className="timesheet-toolbar">
         <div className="timesheet-month">
-          <button type="button" className="app-secondary" aria-label="Предыдущий месяц" disabled={busy} onClick={() => changeMonth(moveMonth(month, -1))}>←</button>
-          <label>
-            <span>Месяц табеля</span>
-            <input type="month" value={month} min="2000-01" max="2199-12" disabled={busy} onChange={event => {
-              if (event.target.value)
-                changeMonth(event.target.value);
-            }} />
-          </label>
-          <button type="button" className="app-secondary" aria-label="Следующий месяц" disabled={busy} onClick={() => changeMonth(moveMonth(month, 1))}>→</button>
+          <MonthPicker label="Месяц табеля" value={month} currentMonth={monthKeyInZone(new Date(), organization.timezone)}
+            min="2000-01" max="2199-12" disabled={busy} onChange={changeMonth} />
         </div>
         <span>
           {data?.snapshot.location ?? organization.location?.name} · {data?.snapshot.timezone ?? organization.timezone}
