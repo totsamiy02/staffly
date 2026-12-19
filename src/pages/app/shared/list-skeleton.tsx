@@ -1,3 +1,4 @@
+import { FolderContent, SystemFolderGroup } from '../documents/folder-layout.tsx'
 import { Fragment, type ReactNode } from 'react'
 
 function Line({ width = 90 }: { width?: number }) {
@@ -55,13 +56,18 @@ export function RequestsSkeleton() {
   </ListSkeleton>
 }
 
-function FolderSkeleton({ system = false, attachments = false }: { system?: boolean; attachments?: boolean }) {
-  return <div className={system ? 'document-folder-row document-system-folder' : 'document-folder-row'}>
-    <div className="document-folder-open">
-      <span className="staffly-skeleton-shape" style={{ width: 38, height: 38, borderRadius: 10 }} />
-      <span className="document-system-folder__name"><Line width={145} /><Line />{!attachments && <Line width={110} />}</span>
-    </div>
-    {!attachments && <Line width={24} />}
+function FolderSkeleton({ kind = 'folder' }: { kind?: 'folder' | 'attachments' | 'employees' }) {
+  // Let the same type and available width wrap known titles, even before data arrives.
+  const title = kind === 'employees' ? 'Документы сотрудников' : kind === 'attachments' ? 'Вложения заявок' : 'Главная'
+  return <div className={'document-folder-row' + (kind === 'folder' ? '' : ' document-system-folder')}>
+    <button className="document-folder-open" type="button" disabled>
+      <span className="staffly-skeleton-shape" style={{ width: 38, height: 38, borderRadius: 10, flex: 'none' }} />
+      <FolderContent title={<span className="staffly-skeleton-shape folder-placeholder-title">{title}</span>}
+        access={kind === 'attachments' ? <span><Line width={110} /></span> :
+          <span className="document-access-badge"><span><Line width={110} /></span></span>}
+        count={<Line />} />
+    </button>
+    {kind !== 'attachments' && <span className="document-actions-menu"><Line width={20} /></span>}
   </div>
 }
 
@@ -69,11 +75,10 @@ export function DocumentsSkeleton({ root, requestFiles }: { root: boolean; reque
   const folders = root && <>
     <h2 className="document-group-divider">Папки и документы организации</h2>
     <FolderSkeleton />
-    <div className="document-folder-group document-folder-group--system">
-      <h2>Системные папки</h2>
-      {requestFiles && <FolderSkeleton system attachments />}
-      <FolderSkeleton system />
-    </div>
+    <SystemFolderGroup>
+      {requestFiles && <FolderSkeleton kind="attachments" />}
+      <FolderSkeleton kind="employees" />
+    </SystemFolderGroup>
   </>
   return <ListSkeleton folders={folders} list="document-list" header="document-list-columns" columns={5}>
     <div className="document-row document-row--columns">

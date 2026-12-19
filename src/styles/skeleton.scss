@@ -144,7 +144,6 @@
     align-content: center;
   }
 
-  .document-system-folder__label { width: 76px; }
   .request-status { width: 100px; background: transparent; }
 }
 
@@ -167,15 +166,16 @@
   }
 }
 
-.async-panel__pending .document-folder-open .document-system-folder__name {
-  display: grid;
-  gap: 10px;
-  padding-block: 4px;
-  &:has(> :nth-child(3)) { padding-block: 8px; }
-}
-
-@media (max-width: 480px) {
-  .async-panel__pending .document-system-folder .document-system-folder__name > :first-child { height: 28px; }
+.async-panel__pending .document-folder-row {
+  .folder-placeholder-title { display: block; width: fit-content; color: transparent; border-radius: 5px; }
+  .document-actions-menu { display: grid; place-items: center; flex: 0 0 38px; }
+  .document-system-folder__name > :is(span:not(.document-access-badge), small),
+  .document-access-badge > span {
+    width: 100%;
+    display: grid;
+    align-items: center;
+    min-height: 1lh;
+  }
 }
 
 @media (max-width: 800px) {

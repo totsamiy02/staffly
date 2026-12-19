@@ -1,3 +1,4 @@
+import { FolderContent } from './folder-layout.tsx'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import RequestErrorMessage, { RequestErrorState } from '../../../component/ui/request-error-message.tsx'
 import ConfirmationDialog from '../../../component/ui/modal/confirmation-dialog.tsx'
@@ -25,7 +26,8 @@ export function RequestFilesFolder({ organizationId, onOpen }: { organizationId:
   const query = useRequestFiles(organizationId)
   return <article className="document-folder-row document-system-folder"><button type="button" className="document-folder-open" onClick={onOpen}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M21 11 12 20a6 6 0 0 1-9-8l10-10a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9" /></svg>
-    <span className="document-system-folder__name"><strong>Вложения заявок</strong><span>Из заявок</span><small>{query.data ? `${fileCount(query.data.pagination.total)} · ${sizeLabel(query.data.totalBytes)}` : 'Автоматическая папка'}</small></span>
+    <FolderContent title="Вложения заявок" access={<span>Из заявок</span>}
+      count={query.data ? `${fileCount(query.data.pagination.total)} · ${sizeLabel(query.data.totalBytes)}` : 'Автоматическая папка'} />
   </button></article>
 }
 export default function RequestFiles({ organization, onBack }: { organization: OrganizationSummary; onBack: () => void }) {
