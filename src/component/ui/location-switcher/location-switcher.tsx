@@ -109,7 +109,6 @@ export default function LocationSwitcher({ points, value, onChange, onOpen, tota
           aria-pressed={point.id === value} onClick={() => select(point)}>
           <span className="location-choice__dot" />
           <span><strong>{point.name}</strong>{(!shortList || point.archivedAt) && <small>{point.archivedAt ? 'Закрыта' : point.address || 'Адрес не указан'}</small>}</span>
-          <span aria-hidden="true">{point.id === value ? '✓' : ''}</span>
         </button>)}
         {!filtered.length && <p>Точка не найдена</p>}
       </div>

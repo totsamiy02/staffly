@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import AsyncPanel from '../../../component/ui/async-panel.tsx'
 import Select from '../../../component/ui/select/select.tsx'
 import SegmentedNav from '../../../component/ui/segmented-nav/segmented-nav.tsx'
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useRef, useState, useLayoutEffect } from 'react'
 import { useNotificationActions, useNotificationHistory, useOrganizations } from '../../../app/organizations/queries.ts'
 import { useInvitationClock } from '../../../app/organizations/invitation-time.ts'
 import { notificationDayLabel } from '../../../app/organizations/notification-format.ts'
@@ -23,7 +23,11 @@ export default function NotificationHistoryModal({ organizationId, locationId, o
   const organizations = useOrganizations()
   const actions = useNotificationActions(organizationId ?? (organizationFilter || undefined))
   const now = useInvitationClock()
-  const count = history.data?.unreadCount ?? 0
+  const [lastCount, setLastCount] = useState(0)
+  useLayoutEffect(() => {
+    if (history.data) setLastCount(history.data.unreadCount)
+  }, [history.data])
+  const count = history.data?.unreadCount ?? (history.isLoading ? lastCount : 0)
   const items = history.data?.notifications ?? []
   function reset() { setCursors([undefined]); list.current?.scrollTo(0, 0) }
   const busy = actions.read.isPending || actions.invitation.isPending || actions.remove.isPending || actions.readAll.isPending
@@ -33,14 +37,27 @@ export default function NotificationHistoryModal({ organizationId, locationId, o
   </header>}>
     <div className="notification-panel__filters">
       <SegmentedNav label="Статус уведомлений" variant="underline"><button aria-pressed={!unread} onClick={() => { setUnread(false); reset() }}>Все</button><button aria-pressed={unread} onClick={() => { setUnread(true); reset() }}>Непрочитанные {count > 0 && <span className="notification-count notification-count--soft">{count}</span>}</button></SegmentedNav>
-      <div className="notification-categories" aria-label="Тип уведомлений"><Select aria-label="Все типы уведомлений" value={category} onChange={event => { setCategory(event.target.value); reset() }}>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select>{categories.slice(1, 4).map(([value, label]) => <button key={value} aria-pressed={category === value} onClick={() => { setCategory(category === value ? '' : value); reset() }}>{label}</button>)}</div>
-      {!organizationId && <label className="notification-organization-filter"><span>Организация</span><Select aria-label="Организация" value={organizationFilter} onChange={event => { setOrganizationFilter(event.target.value); reset() }}><option value="">Все организации</option>{organizations.data?.organizations.map(org => <option value={org.id} key={org.id}>{org.name}</option>)}</Select></label>}
+      <div className="notification-filters">
+        <label><span>Тип уведомления</span>
+          <Select aria-label="Все типы уведомлений" value={category} onChange={event => { setCategory(event.target.value); reset() }}>
+            {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+        </label>
+        {!organizationId && <label><span>Организация</span>
+          <Select aria-label="Организация" value={organizationFilter} onChange={event => { setOrganizationFilter(event.target.value); reset() }}>
+            <option value="">Все организации</option>
+            {organizations.data?.organizations.map(org => <option value={org.id} key={org.id}>{org.name}</option>)}
+          </Select>
+        </label>}
+      </div>
     </div>
     {actions.error && <p role="alert" className="topbar-popover__error">Не удалось обработать уведомление. Попробуйте ещё раз.</p>}
-    <div className="notification-panel__list" ref={list}><AsyncPanel pending={history.isLoading} identity={`${unread}:${category}:${organizationFilter}:${cursors.length}`} minHeight={280} label="Загружаем уведомления…">{ history.isError ? <div className="notification-state"><NotificationIcon /><strong>Не удалось загрузить уведомления</strong><button onClick={() => void history.refetch()}>Повторить</button></div> : items.length ? items.map((item, index) => {
+    <div className="notification-panel__list" ref={list}><AsyncPanel pending={history.isLoading} pendingContent={<div className="notification-placeholder" aria-hidden="true">
+      {[0, 1, 2].map(row => <div key={row}><span className="staffly-skeleton-shape" /><span className="staffly-skeleton-shape" /><span className="staffly-skeleton-shape" /></div>)}
+    </div>} key={`${unread}:${category}:${organizationFilter}:${cursors.length}`} minHeight={280} label="Загружаем уведомления…"><div className="notification-results">{ history.isError ? <div className="notification-state"><NotificationIcon /><strong>Не удалось загрузить уведомления</strong><button onClick={() => void history.refetch()}>Повторить</button></div> : items.length ? items.map((item, index) => {
       const day = notificationDayLabel(item.createdAt, now)
       return <Fragment key={item.id}>{(!index || day !== notificationDayLabel(items[index - 1].createdAt, now)) && <h3 className="notification-day">{day}</h3>}<NotificationItem item={item} removing={actions.removingId === item.id} showOrganization={!organizationId} now={now} busy={busy} onDelete={id => actions.remove.mutate(id)} onRead={(id, value) => actions.read.mutate({ id, unread: value })} onInvite={(id, action) => actions.invitation.mutate({ id, action })} onNavigate={onClose} /></Fragment>
-    }) : <div className="notification-state"><span className="notification-state__symbol"><NotificationIcon /></span><strong>{unread || category || organizationFilter ? 'Здесь пока ничего нет' : 'Уведомлений пока нет'}</strong><p>{unread || category || organizationFilter ? 'Попробуйте выбрать другие фильтры.' : 'Новые сообщения о сменах и команде появятся здесь.'}</p>{(unread || category || organizationFilter) && <button onClick={() => { setUnread(false); setCategory(''); setOrganizationFilter(''); reset() }}>Сбросить фильтры</button>}</div>}</AsyncPanel></div>
-    <footer className="notification-panel__footer"><Link to="/app/settings?section=notifications" onClick={close}>Настроить письма</Link>{cursors.length > 1 || history.data?.nextCursor ? <nav aria-label="Страницы уведомлений"><button disabled={cursors.length === 1 || history.isFetching} onClick={() => { setCursors(current => current.slice(0, -1)); list.current?.scrollTo(0, 0) }}>← Назад</button><span>Страница {cursors.length}</span><button disabled={!history.data?.nextCursor || history.isFetching} onClick={() => { if (history.data?.nextCursor) setCursors(current => [...current, history.data!.nextCursor!]); list.current?.scrollTo(0, 0) }}>Далее →</button></nav> : <span>{items.length ? 'Показаны последние уведомления' : 'Уведомления вашей команды'}</span>}</footer>
+    }) : <div className="notification-state"><span className="notification-state__symbol"><NotificationIcon /></span><strong>{unread || category || organizationFilter ? 'Здесь пока ничего нет' : 'Уведомлений пока нет'}</strong><p>{unread || category || organizationFilter ? 'Попробуйте выбрать другие фильтры.' : 'Новые сообщения о сменах и команде появятся здесь.'}</p>{(unread || category || organizationFilter) && <button onClick={() => { setUnread(false); setCategory(''); setOrganizationFilter(''); reset() }}>Сбросить фильтры</button>}</div>}</div></AsyncPanel></div>
+    <footer className="notification-panel__footer"><Link to="/app/settings?section=notifications" onClick={close}>Настроить письма</Link>{cursors.length > 1 || history.data?.nextCursor ? <nav aria-label="Страницы уведомлений"><button disabled={cursors.length === 1 || history.isFetching} onClick={() => { setCursors(current => current.slice(0, -1)); list.current?.scrollTo(0, 0) }}>← Назад</button><span>Страница {cursors.length}</span><button disabled={!history.data?.nextCursor || history.isFetching} onClick={() => { if (history.data?.nextCursor) setCursors(current => [...current, history.data!.nextCursor!]); list.current?.scrollTo(0, 0) }}>Далее →</button></nav> : null}</footer>
   </DocumentDialog>}</AnimatedOverlay>
 }

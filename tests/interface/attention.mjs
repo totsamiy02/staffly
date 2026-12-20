@@ -68,7 +68,7 @@ export async function runAttention({ prisma, env, root, output, temporary, start
           const check = async (name, run) => { await run(); result.checks.push({ theme, viewport: viewport.name, name }); await save(); };
           const screenshot = async name => {
             while (await page.getByRole('button', {name:'Закрыть уведомление',exact:true}).count()) await page.getByRole('button', {name:'Закрыть уведомление',exact:true}).first().click();
-            const file = `${theme}-${viewport.name}-${name}.png`; await page.screenshot({ path: path.join(output, file), fullPage: !['reminders','notifications','task','builder','transfer','transfer-history'].includes(name) }); result.screenshots.push(file);
+            const file = `${theme}-${viewport.name}-${name}.png`; await page.screenshot({ path: path.join(output, file), fullPage: !['reminders','notifications','notification-actions','notification-filters','task','builder','transfer','transfer-history'].includes(name) }); result.screenshots.push(file);
             if (['mine','control'].includes(name)) { const block = `${theme}-${viewport.name}-${name}-block.png`; await page.locator('.attention-panel').evaluate(element => element.scrollIntoView({block:'center'})); await page.locator('.attention-panel').screenshot({path:path.join(output,block)}); result.screenshots.push(block); }
           };
           const home = `${origin}/app/organizations/${org.id}`;
@@ -77,7 +77,25 @@ export async function runAttention({ prisma, env, root, output, temporary, start
           await expect(panel.getByRole('link', { name: 'Открыть задачу' })).toBeVisible();
           const dismiss = page.getByRole('button', { name: 'Закрыть уведомление', exact: true }).first();
           if (await dismiss.count()) await dismiss.click();
+          await page.emulateMedia({ reducedMotion: 'no-preference' });
           await page.getByRole('button', { name: /Уведомления/ }).first().click();
+          // Compare the same rows at the first and last animation frames.
+          // Long lists should keep their real scroll range throughout opening.
+          const preview = page.locator('.topbar-popover--notifications .topbar-invitations');
+          await expect(preview.locator('.notification-item').first()).toBeVisible();
+          const heights = await preview.evaluate(list => {
+            const animations = list.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSAnimation);
+            for (const animation of animations) {
+              animation.pause();
+              animation.currentTime = 0;
+            }
+            const start = list.scrollHeight;
+            for (const animation of animations) animation.finish();
+            return { start, end: list.scrollHeight, visible: list.clientHeight, animated: animations.length };
+          });
+          assert(heights.animated > 0, 'Expected animated notification rows');
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          assert.equal(heights.start, heights.end, 'Notification animation changed scroll range ' + JSON.stringify(heights));
           await page.getByRole('button', { name: 'Закрыть уведомления', exact: true }).click();
           await check('queue and responsive layout', async () => {
             await expect(panel.getByRole('link', { name: 'Открыть задачу' })).toBeVisible();
@@ -111,8 +129,38 @@ export async function runAttention({ prisma, env, root, output, temporary, start
           await check('own document deep link and notification preferences link', async () => {
             await page.goto(home); await panel.getByRole('link', { name: 'Ознакомиться', exact: true }).click(); await expect(page.getByRole('dialog')).toBeVisible();
             await expect(page.getByRole('heading', { name: 'Правила работы с кассой', exact: true })).toBeVisible();
-            await page.goto(home); await page.getByRole('button', { name: /Уведомления/ }).first().click();
+            await page.goto(origin + '/app'); await page.getByRole('button', { name: /Уведомления/ }).first().click();
             await expect(page.getByRole('link', { name: 'Настроить письма', exact: true })).toBeVisible(); await screenshot('notifications');
+            await page.getByRole('button', { name: 'Все уведомления', exact: true }).click();
+            const history = page.locator('.notification-panel');
+            const trigger = history.getByRole('button', { name: 'Действия с уведомлением' }).first();
+            await trigger.click();
+            const options = history.locator('.notification-context-menu__options');
+            await expect(options).toBeVisible();
+            await options.getByRole('button').first().hover();
+            await expect(options).toBeVisible();
+            const box = await options.boundingBox();
+            assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height);
+            await screenshot('notification-actions');
+            await expect(options).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(options).toHaveCount(0);
+            await expect(history).toBeVisible();
+            const top = (await history.boundingBox()).y;
+            await history.getByRole('button', { name: /Непрочитанные/ }).click();
+            await expect(history.locator('.async-panel')).toHaveAttribute('aria-busy', 'false');
+            assert(Math.abs((await history.boundingBox()).y - top) < 2);
+            await history.getByRole('button', { name: 'Все', exact: true }).click();
+            await history.locator('.staffly-select').first().locator('button').first().click();
+            await page.getByRole('option', { name: 'Согласование графика' }).click();
+            await history.locator('.staffly-select').first().locator('button').first().click();
+            const selected = page.getByRole('option', { selected: true });
+            await expect(selected).toHaveText('Согласование графика');
+            await expect(selected).toBeInViewport({ ratio: 0.95 });
+            assert(await history.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            await screenshot('notification-filters');
+            await page.keyboard.press('Escape');
+            await history.getByRole('button', { name: 'Закрыть уведомления' }).click();
           });
           await check('task execution and review deadlines are separate fields', async () => {
             await page.goto(`${origin}/app/organizations/${org.id}/settings?section=requests`);

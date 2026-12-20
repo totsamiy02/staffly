@@ -634,7 +634,8 @@
 .notifications-history-link { width: 100%; cursor: pointer; }
 
 .notification-item.is-removing, .active-invitation.is-removing { overflow: hidden; animation: notification-item-out 180ms ease both; }
-@keyframes notification-item-in { from { opacity: 0; transform: translateY(3px); } }
+// Translating the last row adds temporary overflow to a list that otherwise fits.
+@keyframes notification-item-in { from { opacity: 0; } }
 @keyframes notification-item-out { to { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; margin: 0; border-width: 0; } }
 .notification-item.is-removing { max-height: 220px; }
 .active-invitation.is-removing { max-height: 120px; }

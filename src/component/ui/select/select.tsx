@@ -64,7 +64,7 @@ export default function Select({
       const gap = 6, inset = 12, below = window.innerHeight - rect.bottom - inset - gap, above = rect.top - inset - gap
       const upward = below < 240 && above > below
       const height = Math.max(80, Math.min(320, upward ? above : below))
-      const width = Math.min(rect.width, window.innerWidth - inset * 2)
+      const width = Math.min(Math.max(220, rect.width), window.innerWidth - inset * 2)
       setPopupStyle({ position: 'fixed', width, maxHeight: height, left: Math.max(inset, Math.min(rect.left, window.innerWidth - width - inset)), ...(upward ? { bottom: window.innerHeight - rect.top + gap, top: 'auto' } : { top: rect.bottom + gap, bottom: 'auto' }), visibility: 'visible' })
     }
     position()
@@ -130,7 +130,7 @@ export default function Select({
       {searchable && <input type="search" role="combobox" aria-label={searchLabel} aria-expanded="true" aria-controls={listId} aria-activedescendant={available.some(option => option.index === active) ? `${listId}-${active}` : undefined} placeholder={searchPlaceholder} value={search} onChange={event => { setSearch(event.target.value); const terms = event.target.value.trim().toLocaleLowerCase().split(/\s+/); setActive(options.findIndex(option => !option.disabled && terms.every(term => option.search.toLocaleLowerCase().includes(term)))) }} onKeyDown={event => navigate(event, true)} />}
       <div id={listId} role="listbox" aria-label={accessibleLabel}>
         {!matches.length && <p className="staffly-select__empty">Ничего не найдено</p>}
-        {matches.map(({ index, ...option }) => <div role="option" id={`${listId}-${index}`} data-index={index} key={`${option.value}-${index}`} aria-selected={index === selected} aria-disabled={option.disabled} className={index === active ? 'is-active' : ''} onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={event => { if ((event.target as HTMLElement).closest('.media-avatar') && canOpen(option.value)) { event.stopPropagation(); openPerson(option.value) } else choose(index) }}>{option.label}{index === selected && <span aria-hidden="true">✓</span>}</div>)}
+        {matches.map(({ index, ...option }) => <div role="option" id={`${listId}-${index}`} data-index={index} key={`${option.value}-${index}`} aria-selected={index === selected} aria-disabled={option.disabled} className={index === active ? 'is-active' : ''} onPointerMove={event => { if (event.pointerType === 'mouse') setActive(index) }} onMouseDown={event => event.preventDefault()} onClick={event => { if ((event.target as HTMLElement).closest('.media-avatar') && canOpen(option.value)) { event.stopPropagation(); openPerson(option.value) } else choose(index) }}>{option.label}</div>)}
       </div>
     </div>, document.body)}
   </div>

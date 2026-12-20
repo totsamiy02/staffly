@@ -32,7 +32,12 @@ input[type=time]::-webkit-calendar-picker-indicator { display: none; }
 .staffly-select__options, .staffly-calendar { position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; width: 100%; min-width: min(280px, 100%); max-height: min(300px, 40dvh); overflow-y: auto; border: 1px solid var(--theme-border,#d8d8dd); border-radius: 12px; padding: 5px; background: var(--theme-surface,#fff); box-shadow: 0 12px 32px #00000020; animation: control-open .15s ease-out; }
 .staffly-select__options [role=option] { display: flex; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 7px; font-size: 13px; cursor: pointer; overflow-wrap: anywhere;
   &.is-active { background: var(--theme-surface-muted,#f2f2f2); }
-  &[aria-selected=true] { font-weight: 700; color: var(--theme-text-strong,#111); }
+  &[aria-selected=true] {
+    background: var(--theme-accent-bg,#eee9f6);
+    color: var(--theme-accent,#67428a);
+    font-weight: 650;
+    &.is-active { box-shadow: inset 0 0 0 1px var(--theme-accent-border,#d7c9ea); }
+  }
   &[aria-disabled=true] { color: var(--theme-muted,#90949b); cursor: not-allowed; }
 }
 .staffly-calendar { width: 280px; max-width: calc(100vw - 48px); max-height: none; padding: 12px; }
@@ -48,6 +53,9 @@ input[type=time]::-webkit-calendar-picker-indicator { display: none; }
 .role-badge { display: inline-flex; align-items: center; width: fit-content; padding: 4px 8px; border: 1px solid var(--theme-border,#d9dce1); border-radius: 6px; background: var(--theme-surface-muted,#f3f4f6); color: var(--theme-text,#505764); font-size: 11px; font-weight: 600; white-space: nowrap; line-height: 1.4; }
 .role-badge--owner { border-color: var(--theme-warning-border,#d8cdbb); background: var(--theme-warning-bg,#f6f1e8); color: var(--theme-warning,#765d33); }
 .role-badge--admin { border-color: var(--theme-border,#cfc9de); background: var(--theme-surface-muted,#f0edf6); color: var(--theme-accent,#62517e); }
+@media (prefers-reduced-motion: no-preference) {
+  .document-actions-menu[open] > div { animation: control-open .16s ease-out; }
+}
 @keyframes control-open { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .staffly-select__options, .staffly-calendar { animation: none; } }
 .staffly-select__options > input[type=search] { position: sticky; top: 0; width: 100%; min-height: 42px; border: 1px solid var(--theme-border,#d4d4d4); border-radius: 8px; padding: 8px 10px; background: var(--theme-surface,#fff); font: inherit; font-size: 13px; }
