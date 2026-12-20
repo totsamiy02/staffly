@@ -22,7 +22,7 @@ export async function runPersonnel({ prisma, env, root, output, options, tempora
   const api=await startApi(),{devApiProxy}=await import('../../scripts/dev-api-proxy.ts')
   const server=await createServer({configFile:false,root,cacheDir:path.join(temporary,'vite-cache'),plugins:[react(),devApiProxy(Number(new URL(api).port))],server:{host:'127.0.0.1',port,strictPort:true,watch:{ignored:['**/artifacts/**','**/storage/**','**/docs/**','**/src/server/**','**/src/generated/**']}},logLevel:'error'})
   await server.listen()
-  const result={status:'running',theme,checks:[],errors:[],screenshots:[]}
+  const result={status:'running',theme,profileTimings:[],checks:[],errors:[],screenshots:[]}
   const save=()=>writeFile(path.join(output,'personnel.json'),JSON.stringify(result,null,2))
   const passwordHash=await hash('Personnel-acceptance-test-2026!')
   const browser=await chromium.launch({executablePath:process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined,headless:true})
@@ -249,8 +249,23 @@ export async function runPersonnel({ prisma, env, root, output, options, tempora
           }
           await op.setViewportSize(originalSize)
           await op.screenshot({ path: path.join(output, viewport + '-' + theme + '-partial-calendar.png') })
+          const started = performance.now()
           await card.locator('.day-schedule-card__person .member-profile-link:has(strong)').click()
           await expect(op.locator('.member-profile-dialog .member-profile-heading')).toBeVisible()
+          const timing = { viewport, openMs: Math.round(performance.now() - started), tabs: [] }
+          const dialog = op.locator('.member-profile-dialog')
+          const timeTab = dialog.getByRole('button', { name: 'Рабочее время', exact: true })
+          if (await timeTab.isVisible()) {
+            for (const name of ['Рабочее время', 'Обзор']) {
+              const tab = dialog.getByRole('button', { name, exact: true })
+              const before = performance.now()
+              await tab.click()
+              await expect(tab).toHaveAttribute('aria-pressed', 'true')
+              await op.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+              timing.tabs.push({ name, activeMs: Math.round(performance.now() - before) })
+            }
+          }
+          result.profileTimings.push(timing)
           await op.keyboard.press('Escape')
           await expect(op.locator('.member-profile-dialog')).toHaveCount(0)
           await expect(card).toBeVisible()

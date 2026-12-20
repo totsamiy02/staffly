@@ -97,14 +97,14 @@ export default function BatchShiftEditor({ month, onMonth, dates, onDates, commo
         {mode === 'weekdays' && <div className="batch-editor__weekdays" role="group" aria-label="Дни недели смен">
           {weekdays.map((label, index) => <button key={label} type="button" aria-pressed={days.includes(index)} onClick={() => toggleWeekday(index)}>{label}</button>)}
         </div>}
-        <button type="button" className="batch-editor__button" onClick={selectPeriod}>{mode === 'weekdays' ? 'Выбрать дни недели' : 'Выбрать диапазон'}</button>
+        <button type="button" className="app-secondary app-compact" onClick={selectPeriod}>{mode === 'weekdays' ? 'Выбрать дни недели' : 'Выбрать диапазон'}</button>
         <small>Заменяет текущий выбор. Отдельные даты можно изменить в календаре.</small>
       </div>}
       {selectionError && <p className="form-inline-error" role="alert">{selectionError}</p>}
       <PlanningMonthCalendar month={month} onMonth={onMonth} selected={dates} label="Даты новых смен" onDay={toggleDate} />
       <div className="batch-editor__selection" aria-live="polite">
         <span>Выбрано дат: <strong>{dates.length}</strong></span>
-        <button type="button" className="batch-editor__button" disabled={!dates.length} onClick={() => replaceDates([])}>Очистить выбор</button>
+        <button type="button" className="app-secondary app-compact" disabled={!dates.length} onClick={() => replaceDates([])}>Очистить выбор</button>
       </div>
     </section>
     <section className="batch-editor__shifts" aria-label="Выбранные смены">
@@ -125,7 +125,7 @@ export default function BatchShiftEditor({ month, onMonth, dates, onDates, commo
                 <span>{times.startTime || '—'}–{times.endTime || '—'}{times.overnight && <small> +1 день</small>}</span>
                 {overrides[day] && <small className="batch-shift__badge">Изменено</small>}
               </div>
-              <button type="button" className="batch-editor__button"
+              <button type="button" className="app-secondary app-compact"
                 aria-label={`${open ? 'Свернуть' : 'Изменить'} смену ${displayDate(day)}`}
                 aria-expanded={open} aria-controls={`${id}-${day}-fields`}
                 onClick={() => setExpanded(open ? undefined : day)}>
@@ -143,7 +143,7 @@ export default function BatchShiftEditor({ month, onMonth, dates, onDates, commo
                 <input type="checkbox" checked={times.overnight} onChange={event => change({ overnight: event.target.checked })} />
                 <span>На следующий день</span>
               </label>
-              {overrides[day] && <button type="button" className="batch-editor__button" onClick={() => onOverride(day, null)}>
+              {overrides[day] && <button type="button" className="app-secondary app-compact" onClick={() => onOverride(day, null)}>
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m7 4-4 4 4 4M3 8h9a4 4 0 0 1 0 8H9" /></svg>
                 Вернуть общее время
               </button>}

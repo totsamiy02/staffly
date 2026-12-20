@@ -34,8 +34,6 @@ jobs:
       - run: npm run build
       - run: node node_modules/typescript/bin/tsc -p tsconfig.test.json --pretty false
       - name: Validate migration history
-        env:
-          MIGRATION_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: npm run ci:migrations
 
   server:

@@ -5,6 +5,7 @@ import path from 'node:path'
 const technical = /Failed to fetch|Load failed|NetworkError|PrismaClient|Unexpected token|nginx:|private-internal-value/
 
 export async function checkNetworkFailures({ browser, page, context, origin, base, location, fixture, prisma, check, expect, result, output, name, viewport }) {
+  const initialChecks = result.checks.length
   const apiBase = base.replace(/^\/app/, '')
   const screenshot = async (target, suffix) => {
     const file = `${name}-${viewport}-${suffix}.png`
@@ -54,7 +55,10 @@ export async function checkNetworkFailures({ browser, page, context, origin, bas
         await safeUi(auth)
       }
       await expect(auth.getByRole('alert')).toContainText(errorId)
-      await auth.getByRole('button', { name: 'Скопировать код для поддержки' }).focus()
+      // The same action can also appear in a transient toast.
+      const copyCode = auth.getByRole('alert').getByRole('button', { name: 'Скопировать код для поддержки' })
+      await copyCode.focus()
+      await expect(copyCode).toBeFocused()
       await screenshot(auth, 'auth-server-error')
       mode = 'validation'
       await auth.getByRole('button', { name: 'Войти', exact: true }).click()
@@ -214,5 +218,10 @@ export async function checkNetworkFailures({ browser, page, context, origin, bas
       await page.keyboard.press('Escape')
     } finally { await page.unroute('**/api/auth/logout') }
   })
-  await page.goto(origin + base + '/events' + location)
+  // An unselected suite must not reload the app between planning and export.
+  // Wait for auth on a real reset before the next test can navigate away.
+  if (result.checks.length > initialChecks) {
+    await page.goto(origin + base + '/events' + location)
+    await expect(page.getByRole('button', { name: 'Открыть профиль', exact: true })).toBeVisible({ timeout: 20000 })
+  }
 }

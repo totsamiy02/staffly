@@ -1,6 +1,6 @@
+import ScheduleSkeleton from '../shared/schedule-skeleton.tsx'
 import { ActionIcon } from './planning-icon.tsx'
 import { DemandOverview, DemandTeam, PeakWindow } from './demand-overview.tsx'
-import Skeleton from '../../../../component/ui/skeleton.tsx'
 import AsyncPanel from '../../../../component/ui/async-panel.tsx'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -26,13 +26,15 @@ import './team-planning.scss'
 const weekdays=['Пн','Вт','Ср','Чт','Пт','Сб','Вс']
 type Plan = DemandInterval[] | null
 export default function DemandPage({organization}:{organization:OrganizationSummary}) {
-  const settings=useTeamSettings(organization.id),allowed=canAccess(organization,'coverage.view'),query=useDemand(organization.id,allowed)
+  const allowed=canAccess(organization,'coverage.view')
+  const settings=useTeamSettings(organization.id,allowed),query=useDemand(organization.id,allowed)
+  const planning=useSchedulePlanning(organization.id,undefined,allowed && settings.data?.coverageEnabled!==false)
   return <section className="team-planning demand-page"><ScheduleSectionHeader organization={organization} title="Потребность в сотрудниках" description={`Количество сотрудников по должностям и времени · ${organization.location?.name}`}/>
-    <AsyncPanel pending={allowed && (query.isLoading || settings.isLoading)} minHeight={400}>{!allowed?<p className="planning-empty">Нет доступа к потребности.</p>:query.isLoading||settings.isLoading?<Skeleton label="Загружаем потребность…" className="planning-empty" />:query.isError||settings.isError?<p className="form-inline-error" role="alert">Не удалось загрузить потребность. <button onClick={()=>{void query.refetch();void settings.refetch()}}>Повторить</button></p>:!settings.data?.coverageEnabled?<div className="planning-card"><p>Потребность выключена для этой точки.</p>{canAccess(organization,'schedule.settings')&&<Link className="app-secondary" to={`/app/organizations/${organization.id}/settings?section=schedule&location=${organization.locationId}`}>Включить в настройках</Link>}</div>:<DemandEditor key={organization.locationId} organization={organization} data={query.data!}/>}</AsyncPanel>
+    <AsyncPanel label="Загружаем потребность…" pendingContent={<ScheduleSkeleton view="demand" />} pending={allowed && (query.isLoading || settings.isLoading)} minHeight={400}>{!allowed?<p className="planning-empty">Нет доступа к потребности.</p>:query.isLoading||settings.isLoading?null:query.isError||settings.isError?<p className="form-inline-error" role="alert">Не удалось загрузить потребность. <button onClick={()=>{void query.refetch();void settings.refetch()}}>Повторить</button></p>:!settings.data?.coverageEnabled?<div className="planning-card"><p>Потребность выключена для этой точки.</p>{canAccess(organization,'schedule.settings')&&<Link className="app-secondary" to={`/app/organizations/${organization.id}/settings?section=schedule&location=${organization.locationId}`}>Включить в настройках</Link>}</div>:<DemandEditor key={organization.locationId} organization={organization} data={query.data!} planning={planning}/>}</AsyncPanel>
   </section>
 }
-function DemandEditor({organization,data}:{organization:OrganizationSummary;data:DemandData}) {
-  const {apiRequest}=useAuth(),client=useQueryClient(),toast=useToast(),planning=useSchedulePlanning(organization.id)
+function DemandEditor({organization,data,planning}:{organization:OrganizationSummary;data:DemandData;planning:ReturnType<typeof useSchedulePlanning>}) {
+  const {apiRequest}=useAuth(),client=useQueryClient(),toast=useToast()
   const today=zonedDateAndTime(new Date().toISOString(),organization.timezone).date
   const [month,setMonth]=useState(today.slice(0,7)),[dates,setDates]=useState<string[]>([today]),[focus,setFocus]=useState(today)
   const [edits,setEdits]=useState<Record<string,Plan>>({}),[cycle,setCycle]=useState<string[]|null>(null)
@@ -49,6 +51,8 @@ function DemandEditor({organization,data}:{organization:OrganizationSummary;data
   const historical=data.versions.find(version=>version.id===versionId)??data.versions.at(-1)
   const mixed=dates.some(date=>JSON.stringify(readPlan(date))!==JSON.stringify(plan))
   const changed=Object.keys(edits).length
+  // Saving an untouched template day as an exception would pin it to the old plan.
+  const editedDates=dates.filter(date=>Object.hasOwn(edits,date))
   const invalid=dates.some(date=>readPlan(date)?.some(row=>!row.positionId||row.needed<1||row.needed>500))
   const safety = useFormSafety({
     scope: `demand:${organization.id}:${organization.locationId}`,
@@ -87,7 +91,8 @@ function DemandEditor({organization,data}:{organization:OrganizationSummary;data
     setBusy(true);setError('')
     try {
       const repeat=review==='stop'?{effectiveFrom:effective,days:Array(7).fill(null)}:cycle&&review==='save'?{effectiveFrom:effective,days:buildDemandCycle(data,cycle[0],today,edits).days}:undefined
-      const savedDates=review==='stop'?[]:dates.filter(date=>date>=today).map(date=>({date,intervals:review==='reset'||repeat?null:readPlan(date)}))
+      const targets=review==='save'&&!repeat?editedDates:dates
+      const savedDates=review==='stop'?[]:targets.filter(date=>date>=today).map(date=>({date,intervals:review==='reset'||repeat?null:readPlan(date)}))
       const appliedDates = new Set(repeat && cycle ? cycle : savedDates.map(day => day.date))
       await apiRequest(`/organizations/${organization.id}/schedule/demand/dates`,{method:'PUT',body:{dates:savedDates,...repeat?{repeat}:{}}})
       await invalidateOrganizationWork(client,organization.id)
@@ -101,7 +106,7 @@ function DemandEditor({organization,data}:{organization:OrganizationSummary;data
   return <>
     <div className="demand-workspace demand-workspace--unified">
       <div className="planning-card demand-calendar-card">
-        <PlanningMonthCalendar tools={
+        <PlanningMonthCalendar currentMonth={today.slice(0,7)} tools={
           <div className="week-toggle">
             {manage&&<label className="planning-checkbox"><input type="checkbox" checked={!!cycle} disabled={busy} onChange={e=>enableCycle(e.target.checked)}/><span>Повторять эту неделю</span></label>}
           <button type="button" className="plan-icon" title="Сбросить выбор" aria-label="Сбросить выбор" disabled={busy||!dates.length}
@@ -127,8 +132,8 @@ function DemandEditor({organization,data}:{organization:OrganizationSummary;data
           {repeating&&!cycle&&<div className="date-selection">
             <div><strong>Действует повторение недели</strong><small>С {displayDate(currentVersion!.effectiveFrom)}</small></div>
             {manage&&<>
-              <button className="week-action" title="Изменить шаблон недели" aria-label="Изменить шаблон недели" disabled={busy} onClick={()=>enableCycle(true)}><ActionIcon name="edit"/>Изменить</button>
-              <button className="week-action" title={'Остановить с '+displayDate(effective)} aria-label={'Остановить с '+displayDate(effective)} disabled={busy} onClick={()=>setReview('stop')}><ActionIcon name="stop"/>Остановить</button>
+              <button className="app-secondary app-compact" title="Изменить шаблон недели" aria-label="Изменить шаблон недели" disabled={busy} onClick={()=>enableCycle(true)}><ActionIcon name="edit"/>Изменить</button>
+              <button className="app-secondary app-compact" title={'Остановить с '+displayDate(effective)} aria-label={'Остановить с '+displayDate(effective)} disabled={busy} onClick={()=>setReview('stop')}><ActionIcon name="stop"/>Остановить</button>
             </>}
           </div>}
         </div>
@@ -152,7 +157,7 @@ function DemandEditor({organization,data}:{organization:OrganizationSummary;data
         </fieldset>
         {planning.isError&&<p className="form-inline-error">Не удалось загрузить должности. <button onClick={()=>void planning.refetch()}>Повторить</button></p>}
         {error&&<p className="form-inline-error" role="alert">{error}</p>}
-        {review?<div className="demand-save-review" role="status"><strong>{review==='stop'?'Остановить повторение':review==='reset'?'Убрать отдельные планы дат':cycle?'Сохранить и повторять неделю':`Сохранить ${dates.length} дат`}</strong><p>{review==='stop'?`С ${displayDate(effective)} недельный план будет не задан. Отдельные планы дат сохранятся.`:review==='reset'?'На выбранных датах снова будет действовать повторение. Если его нет, потребность будет не задана.':cycle?`План каждого дня недели будет повторяться с ${displayDate(effective)}. Отдельные планы выбранной недели станут частью повторения. Другие отдельные даты сохранятся.`:`${dates.length>4?'Выбрано дат: '+dates.length:dates.map(displayDate).join('; ')}. Остальные даты не изменятся.`}</p>{(cycle||review==='stop')&&nextVersion&&<p>С {displayDate(nextVersion.effectiveFrom)} уже запланирована следующая редакция. Она сохранится.</p>}<footer><button className="app-secondary" disabled={busy} onClick={()=>setReview(null)}>Назад</button><button className="app-primary" disabled={busy} onClick={()=>void save()}>{busy?'Сохраняем…':'Подтвердить'}</button></footer></div>:manage&&<footer className="plan-actions">{dates.length>1&&<button className="plan-icon" disabled={busy||plan===null||(!cycle&&dates.some(date=>date<today))||intervals.some(row=>!row.positionId)} onClick={()=>{setEdits(current=>({...current,...Object.fromEntries(dates.map(date=>[date,structuredClone(plan)]))}));setReview(null)}} aria-label="Применить план этого дня ко всем выбранным датам" title="Применить план этого дня ко всем выбранным датам"><ActionIcon name="copy"/></button>}{!cycle&&dates.some(date=>data.exceptions.some(value=>value.date===date))&&<button className="plan-icon" disabled={busy||dates.some(date=>date<today)} onClick={()=>setReview('reset')} aria-label="Убрать отдельный план дат" title="Убрать отдельный план дат"><ActionIcon name="reset"/></button>}<button className="app-primary" disabled={busy||!dates.length||invalid||!cycle&&dates.some(date=>date<today)} onClick={()=>setReview('save')} aria-label={cycle?'Сохранить и повторять неделю':'Сохранить выбранные даты'}><ActionIcon name="save"/>{cycle?'Сохранить неделю':'Сохранить'}</button></footer>}
+        {review?<div className="demand-save-review" role="status"><strong>{review==='stop'?'Остановить повторение':review==='reset'?'Убрать отдельные планы дат':cycle?'Сохранить и повторять неделю':`Сохранить изменения · ${editedDates.length}`}</strong><p>{review==='stop'?`С ${displayDate(effective)} недельный план будет не задан. Отдельные планы дат сохранятся.`:review==='reset'?'На выбранных датах снова будет действовать повторение. Если его нет, потребность будет не задана.':cycle?`План каждого дня недели будет повторяться с ${displayDate(effective)}. Отдельные планы выбранной недели станут частью повторения. Другие отдельные даты сохранятся.`:`${editedDates.length>4?'Изменено дат: '+editedDates.length:editedDates.map(displayDate).join('; ')}. Остальные даты не изменятся.`}</p>{(cycle||review==='stop')&&nextVersion&&<p>С {displayDate(nextVersion.effectiveFrom)} уже запланирована следующая редакция. Она сохранится.</p>}<footer><button className="app-secondary" disabled={busy} onClick={()=>setReview(null)}>Назад</button><button className="app-primary" disabled={busy} onClick={()=>void save()}>{busy?'Сохраняем…':'Подтвердить'}</button></footer></div>:manage&&<footer className="plan-actions">{dates.length>1&&<button className="plan-icon" disabled={busy||plan===null||(!cycle&&dates.some(date=>date<today))||intervals.some(row=>!row.positionId)} onClick={()=>{setEdits(current=>({...current,...Object.fromEntries(dates.map(date=>[date,structuredClone(plan)]))}));setReview(null)}} aria-label="Применить план этого дня ко всем выбранным датам" title="Применить план этого дня ко всем выбранным датам"><ActionIcon name="copy"/></button>}{!cycle&&dates.some(date=>data.exceptions.some(value=>value.date===date))&&<button className="plan-icon" disabled={busy||dates.some(date=>date<today)} onClick={()=>setReview('reset')} aria-label="Убрать отдельный план дат" title="Убрать отдельный план дат"><ActionIcon name="reset"/></button>}<button className="app-primary" disabled={busy||!dates.length||invalid||(!cycle&&!editedDates.length)||(!cycle&&editedDates.some(date=>date<today))} onClick={()=>setReview('save')} aria-label={cycle?'Сохранить и повторять неделю':'Сохранить выбранные даты'}><ActionIcon name="save"/>{cycle?'Сохранить неделю':'Сохранить'}</button></footer>}
         {!!dates.length&&canAccess(organization, 'schedule.view') && <DemandTeam key={focus} organizationId={organization.id} date={focus} off={plan!==null&&!plan.length}/>}
       </div>}
     </div>

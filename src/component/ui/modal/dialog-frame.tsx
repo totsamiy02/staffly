@@ -12,6 +12,7 @@ type Props = {
   description?: string
   busy?: boolean
   viewer?: boolean
+  unstyled?: boolean
   className?: string
   eyebrow?: string
   headerContent?: ReactNode
@@ -21,7 +22,7 @@ type Props = {
 
 export default function DialogFrame({
   title, onClose, children, footer, scrollBody = false, description,
-  busy = false, viewer = false, className = '', eyebrow = 'Документы',
+  busy = false, viewer = false, unstyled = false, className = '', eyebrow = 'Документы',
   headerContent, onEscape, formRef,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null)
@@ -35,7 +36,7 @@ export default function DialogFrame({
     role="dialog"
     aria-modal="true"
     aria-label={title}
-    className={`${viewer ? 'document-viewer' : 'request-modal document-dialog'}${scrollBody ? ' document-dialog--scroll' : ''} ${footer ? 'document-dialog--footer ' : ''}${className}`}
+    className={unstyled ? className : `${viewer ? 'document-viewer' : 'request-modal document-dialog'}${scrollBody ? ' document-dialog--scroll' : ''} ${footer ? 'document-dialog--footer ' : ''}${className}`}
     onKeyDown={event => {
       if (event.defaultPrevented) return
       if (event.key === 'Escape' && onEscape) {

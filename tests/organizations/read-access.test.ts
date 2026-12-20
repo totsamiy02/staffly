@@ -127,7 +127,15 @@ it('paginates 6000 archived requests and notifications in SQL with bounded query
     await updateAllNotifications(users.viewer,'unused@example.test',{organizationId:org})
     assert.equal(await prisma.accountNotification.count({where:{organizationId:org,readAt:{not:null}}}),3000)
     assert.equal((await listNotificationHistory(users.viewer,'unused@example.test',{organizationId:org,limit:15})).unreadCount,0)
-  } finally {await prisma.accountNotification.deleteMany({where:{requestId:{in:ids}}});await prisma.organizationRequest.deleteMany({where:{id:{in:ids}}})}
+  } finally {
+    // Bound FK checks per statement even on a busy runner. Keep the normal
+    // statement timeout and the full archive size for the measured queries.
+    for (let offset = 0; offset < ids.length; offset += 250) {
+      const batch = ids.slice(offset, offset + 250)
+      await prisma.accountNotification.deleteMany({ where: { requestId: { in: batch } } })
+      await prisma.organizationRequest.deleteMany({ where: { id: { in: batch } } })
+    }
+  }
 })
 
 it('protects avatar bytes on both old/new URLs, revokes role, departure, deletion and session access; keeps current logos public',async()=>{

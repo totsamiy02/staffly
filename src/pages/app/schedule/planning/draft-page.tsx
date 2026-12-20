@@ -1,3 +1,4 @@
+import ScheduleSkeleton from '../shared/schedule-skeleton.tsx'
 import { ActionIcon } from './planning-icon.tsx'
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { availabilityWarningFrom, type AvailabilityWarning } from '../../../../shared/availability.ts'
@@ -10,7 +11,7 @@ import MemberAvatar from '../../../../component/ui/member-avatar.tsx'
 import DraftCalendarView from './draft-calendar-view.tsx'
 import ScheduleTabs from '../shared/schedule-tabs.tsx'
 import ScheduleSectionHeader from '../shared/schedule-section-header.tsx'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
@@ -28,6 +29,7 @@ import Select from '../../../../component/ui/select/select.tsx'
 import SegmentedNav from '../../../../component/ui/segmented-nav/segmented-nav.tsx'
 import { useToast } from '../../../../component/ui/toast/toast-context.ts'
 import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx'
+import ConfirmationDialog from '../../../../component/ui/modal/confirmation-dialog.tsx'
 import DocumentDialog from '../../../../component/ui/modal/document-dialog.tsx'
 import ShiftFormModal from '../shared/shift-form-modal.tsx'
 import CoveragePanel from './coverage-panel.tsx'
@@ -64,18 +66,30 @@ function DraftWorkspace({organization,id}:{organization:OrganizationSummary;id:s
   const validation=useDraftValidation(organization.id,id,!!d?.canManage&&active)
   const base=`/app/organizations/${organization.id}/schedule`
   async function mutate(path:string,body:unknown,success:string) {setBusy(true);setError('');try{await apiRequest(`/organizations/${organization.id}/schedule/drafts/${id}/${path}`,{method:'POST',body});await invalidateOrganizationWork(client,organization.id);toast(success,'success');return true}catch(e){setError(e instanceof Error?e.message:'Не удалось выполнить действие.');return false}finally{setBusy(false)}}
-  if(query.isLoading)return <Skeleton label="Загружаем предварительный график…" className="planning-empty" />
+  const manager=!!d?.canManage&&viewMode==='team'
+  const {proposals,shifts} = useMemo(() => {
+    if (!d) return {proposals:[],shifts:[]}
+    const proposals=manager ? d.proposals : d.proposals.filter(p=>p.proposed.memberId===d.viewerMemberId||p.source?.memberId===d.viewerMemberId)
+    const shifts=[
+      ...d.shifts.filter(s=>manager||s.memberId===d.viewerMemberId),
+      ...proposals.filter(p=>p.kind==='CANCEL').map(p=>({...p.proposed,status:'CANCELLED' as const})),
+    ].sort((a,b)=>a.scheduledStartAt.localeCompare(b.scheduledStartAt))
+    return {proposals,shifts}
+  },[d,manager])
+  if(query.isLoading)return <ScheduleSkeleton view="draft" />
   if(query.isError||!d)return <section className="team-planning"><Link className="app-back" to={`${base}/drafts?location=${organization.locationId}`}>← К графикам</Link><h1>График недоступен</h1><p role="alert">{query.error?.message??'Не удалось загрузить график.'}</p><button className="app-secondary" onClick={()=>void query.refetch()}>Повторить</button></section>
-  const manager=d.canManage&&viewMode==='team',canEdit=manager&&canAccess(organization,'drafts.edit')&&active,canDiscuss=manager&&canAccess(organization,'drafts.discuss')&&active,canApply=manager&&canAccess(organization,'drafts.apply')&&d.status==='CLOSED'
+  const canEdit=manager&&canAccess(organization,'drafts.edit')&&active,canDiscuss=manager&&canAccess(organization,'drafts.discuss')&&active,canApply=manager&&canAccess(organization,'drafts.apply')&&d.status==='CLOSED'
   const gapDays=d.coverage.filter(day=>day.shortageIntervals>0)
   const chosenDate=date||(d.shifts.find(s=>s.memberId===d.viewerMemberId)?zonedDateAndTime(d.shifts.find(s=>s.memberId===d.viewerMemberId)!.scheduledStartAt,d.timezone).date:d.fromDate)
 
   const own=d.recipients.find(r=>r.memberId===d.viewerMemberId),outdated=own?.response&&own.requiredRevision!==own.respondedRevision
-  const proposals=manager?d.proposals:d.proposals.filter(p=>p.proposed.memberId===d.viewerMemberId||p.source?.memberId===d.viewerMemberId),shifts=[...d.shifts.filter(s=>manager||s.memberId===d.viewerMemberId),...proposals.filter(p=>p.kind==='CANCEL').map(p=>({...p.proposed,status:'CANCELLED' as const}))].sort((a,b)=>a.scheduledStartAt.localeCompare(b.scheduledStartAt))
   const availableMembers=members.data?.members??[]
   const canRespond=d.status==='OPEN'&&!!own&&!manager
   return <section className="team-planning draft-workspace"><header className="planning-page-heading"><div><div className="draft-title-line"><h1>{d.title}</h1><span className={`draft-status draft-status--${d.status.toLowerCase()}`}>{draftStatusLabels[d.status]}</span></div><p>{organization.location?.name} · {displayDate(d.fromDate)} — {displayDate(d.toDate)}{!manager?' · Мои предлагаемые смены':''}</p></div><div className="planning-header-actions">{d.deadline&&<span className="draft-deadline">◷ До {displayDate(zonedDateAndTime(d.deadline,d.timezone).date)}, {formatTime(d.deadline,d.timezone)}<small>{d.timezone}</small></span>}</div></header><ScheduleTabs organization={organization}/>
-    {d.canManage&&own&&<div className="draft-view-mode" aria-label="Режим работы"><button aria-pressed={viewMode==='team'} onClick={()=>setViewMode('team')}>Управление графиком команды</button>{own&&<button aria-pressed={viewMode==='own'} onClick={()=>{setViewMode('own');setTab('calendar')}}>Ознакомиться со своими сменами</button>}</div>}
+    {d.canManage&&own&&<SegmentedNav className="draft-view-mode" label="Режим работы">
+      <button aria-pressed={viewMode==='team'} aria-label="Управление графиком команды" onClick={()=>setViewMode('team')}>Команда</button>
+      <button aria-pressed={viewMode==='own'} aria-label="Ознакомиться со своими сменами" onClick={()=>{setViewMode('own');setTab('calendar')}}>Мои смены</button>
+    </SegmentedNav>}
 {outdated&&<p className="planning-notice">График изменён, требуется повторное ознакомление. Ваш предыдущий ответ сохранён для прошлой редакции.</p>}
     {!manager&&own&&<p className="planning-footnote">Ваш ответ: {outdated?'требуется повторное ознакомление':own.response==='NO_OBJECTIONS'?'ознакомился, замечаний нет':own.response==='OBJECTIONS'?'есть замечание':'пока не отправлен'}{own.respondedAt?` · ${displayDate(zonedDateAndTime(own.respondedAt,d.timezone).date)}, ${formatTime(own.respondedAt,d.timezone)}`:''}</p>}
     {error&&<p className="form-inline-error" role="alert">{error}</p>}
@@ -134,6 +148,14 @@ function DraftActionDialog({action,draft:d,organization,validation,validationLoa
     catch(e){const warning=availabilityWarningFrom(e);if(warning){setAvailabilityServerWarning(warning);setAgreement(null)}const token=openingHoursConfirmationFrom(e);if(token){setOpeningWarning(token);setOutsideAccepted(false)}setError(e instanceof Error?e.message:'Не удалось сохранить.')}
     finally{setBusy(false)}
   }
+  if(action==='CLOSE') return <AnimatedOverlay variant="modal" dismissible={!busy} onClose={onClose}>{close=>
+    <ConfirmationDialog eyebrow="Планирование команды" title="Завершить обсуждение"
+      description="Сотрудники больше не смогут отправлять ответы. Смены пока останутся предварительными. Следующий шаг — «Внести в рабочее расписание»."
+      cancelLabel="Назад" confirmLabel="Завершить обсуждение" tone="primary" busy={busy} disabled={!confirm}
+      error={error} onClose={close} onConfirm={()=>void save(close)}>
+      <label className="planning-checkbox"><input type="checkbox" checked={confirm} disabled={busy} onChange={e=>setConfirm(e.target.checked)}/>Завершить обсуждение сейчас</label>
+    </ConfirmationDialog>}
+  </AnimatedOverlay>
   return <AnimatedOverlay variant="modal" dismissible={!busy} onClose={onClose}>{close=><DocumentDialog className="planning-dialog planning-review-dialog" eyebrow="Планирование команды" title={titles[action]??'График'} busy={busy} onClose={close}><form className="team-planning planning-dialog-form" onSubmit={e=>{e.preventDefault();void save(close)}}><p><strong>{d.title}</strong> · {organization.location?.name}</p><p>{displayDate(d.fromDate)} — {displayDate(d.toDate)}</p>{action==='DETAILS'?<><label><span>Название</span><input value={title} minLength={2} maxLength={160} required onChange={e=>setTitle(e.target.value)}/></label><label><span>Описание</span><textarea value={description} maxLength={2000} rows={3} onChange={e=>setDescription(e.target.value)}/></label><p className="planning-footnote">Правка названия и описания сохраняет ответы сотрудников.</p></>:<>
     {(action==='PUBLISH'||action==='EXTEND')&&<><div className="planning-fields"><label><span>Сотрудники могут ответить до · {d.timezone}</span><DatePicker required value={date} onChange={e=>setDate(e.target.value)}/></label><label><span>Время окончания</span><TimeInput required value={time} onChange={e=>setTime(e.target.value)}/></label></div><p className="planning-footnote">Сотрудники получат уведомление со ссылкой на обсуждение. Истечение срока закроет ответы; график применяет руководитель отдельно.</p></>}
     {review&&<><div className="draft-review-counts"><span><strong>{d.counts.create}</strong>Новых смен</span><span><strong>{d.counts.update}</strong>Изменено</span><span><strong>{d.counts.cancel}</strong>Отмен</span><span><strong>{d.counts.affected}</strong>Сотрудников</span></div><div className="draft-review-changes">{d.proposals.filter(p=>p.kind!=='KEEP').map(p=><div key={p.id}><span className={`draft-status draft-shift--${p.kind.toLowerCase()}`}>{changeLabels[p.kind]}</span><strong>{p.proposed.memberName}</strong><span>{displayDate(zonedDateAndTime(p.proposed.scheduledStartAt,d.timezone).date)} · {shiftTimeRange(p.proposed.scheduledStartAt,p.proposed.scheduledEndAt,d.timezone)}</span>{p.kind==='UPDATE'&&p.source&&<small>Было: {p.source.memberName} · {shiftTimeRange(p.source.scheduledStartAt,p.source.scheduledEndAt,d.timezone)} · {p.source.positionName??'Без должности'} → {p.proposed.positionName??'Без должности'}</small>}</div>)}</div><ValidationView validation={validation} loading={validationLoading} error={validationError}/></>}
@@ -142,9 +164,9 @@ function DraftActionDialog({action,draft:d,organization,validation,validationLoa
       onAgree={() => setAgreement({ token: availabilityWarning.availabilityConfirmation, reason: '' })}
       onReason={reason => setAgreement({ token: availabilityWarning.availabilityConfirmation, reason })} />}
     {openingWarning&&<OpeningHoursWarning checked={outsideAccepted} onChange={setOutsideAccepted}/>}
-    {action==='CLOSE'&&<><p className="planning-notice">Сотрудники больше не смогут отправлять ответы. Смены пока останутся предварительными. Следующий шаг — «Внести в рабочее расписание».</p><label className="planning-checkbox"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/><span>Завершить обсуждение сейчас</span></label></>}{action==='CANCEL'&&<p className="planning-notice">Действующие смены сохранятся. Объявленное обсуждение закроется, участники получат уведомление об отмене.</p>}
+    {action==='CANCEL'&&<p className="planning-notice">Действующие смены сохранятся. Объявленное обсуждение закроется, участники получат уведомление об отмене.</p>}
     {needsExplanation&&<><label><span>Пояснение руководителя для истории</span><textarea value={explanation} onChange={e=>setExplanation(e.target.value)} required minLength={3} maxLength={2000} rows={3}/></label><label className="planning-checkbox"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/><span>{action==='APPLY'?'Подтверждаю применение с открытыми замечаниями':'Подтверждаю отмену предварительного графика'}</span></label></>}
-    </>}{error&&<p className="form-inline-error" role="alert">{error}</p>}<footer><button type="button" className="app-secondary" disabled={busy} onClick={close}>Назад</button><button className={action==='CANCEL'?'app-danger':'app-primary'} disabled={busy||action==='APPLY'&&!!availabilityWarning&&(!agreed||(agreement?.reason.trim().length??0)<3)||!!openingWarning&&!outsideAccepted||action==='CLOSE'&&!confirm||needsExplanation&&(!confirm||explanation.trim().length<3)||review&&(validationLoading||!!validationError||!validation||validation.errors.length>0)||action==='APPLY'&&!!validation?.warnings.some(w=>w.code==='WORKLOAD_WARNING')&&!workload}>{busy?'Выполняем…':action==='APPLY'?'Внести в рабочее расписание':action==='CLOSE'?'Завершить обсуждение':action==='PUBLISH'?'Отправить на согласование':action==='CANCEL'?'Отменить график':'Сохранить'}</button></footer></form></DocumentDialog>}</AnimatedOverlay>
+    </>}{error&&<p className="form-inline-error" role="alert">{error}</p>}<footer><button type="button" className="app-secondary" disabled={busy} onClick={close}>Назад</button><button className={action==='CANCEL'?'app-danger':'app-primary'} disabled={busy||action==='APPLY'&&!!availabilityWarning&&(!agreed||(agreement?.reason.trim().length??0)<3)||!!openingWarning&&!outsideAccepted||needsExplanation&&(!confirm||explanation.trim().length<3)||review&&(validationLoading||!!validationError||!validation||validation.errors.length>0)||action==='APPLY'&&!!validation?.warnings.some(w=>w.code==='WORKLOAD_WARNING')&&!workload}>{busy?'Выполняем…':action==='APPLY'?'Внести в рабочее расписание':action==='PUBLISH'?'Отправить на согласование':action==='CANCEL'?'Отменить график':'Сохранить'}</button></footer></form></DocumentDialog>}</AnimatedOverlay>
 }
 function DraftCommentDialog({draft:d,initialProposal,busy,error,onClose,onSave}:{draft:DraftDetail;initialProposal?:string;busy:boolean;error?:string;onClose:()=>void;onSave:(body:unknown)=>Promise<void>}) {
   const [text,setText]=useState(''),[scope,setScope]=useState(initialProposal?'shift':'period'),[proposalId,setProposal]=useState(initialProposal??''),[date,setDate]=useState(d.fromDate)

@@ -63,6 +63,12 @@
 }
 .app-primary { background: var(--theme-solid,#111); color: var(--theme-on-solid,#fff); }
 .app-primary:hover { background: var(--theme-solid,#303030); }
+.app-secondary.app-compact {
+  min-height:38px; padding:8px 13px; border-radius:9px; font-size:12px; font-weight:650;
+  background:var(--theme-raised,#f2f2f4);
+  >svg {width:16px;height:16px;flex:none;}
+  &:hover { background:var(--theme-surface-muted,#eee); }
+}
 .app-primary--small { min-height: 36px; padding-inline: 14px; font-size: 12px; }
 .app-secondary { border-color: var(--theme-border,#d8d8d8); background: var(--theme-surface,#fff); color: var(--theme-text-strong,#222); }
 .app-secondary:hover { border-color: var(--theme-border-strong,#aaa); }

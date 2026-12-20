@@ -55,6 +55,38 @@ async function fixture() {
 }
 after(() => prisma.$disconnect());
 describe('monthly timesheet reconciliation and direct closure', () => {
+  it('reconciles all 31 calendar days and keeps the original exported month after correction', async () => {
+    const f = await fixture();
+    const scope = {organizationId:f.org.id,memberId:f.member.id};
+    await prisma.employeeAbsence.create({data:{...scope,type:'VACATION',
+      startDate:new Date('2025-10-06'),endDate:new Date('2025-10-08')}});
+    const dates = Array.from({length:31},(_,i)=>new Date(Date.UTC(2025,9,i+1,6)));
+    // Eight weekend days, three vacation days and one already worked shift on Oct 2.
+    const working = dates.filter(d=>![0,6].includes(d.getUTCDay()) && ![2,6,7,8].includes(d.getUTCDate()));
+    assert.equal(working.length,19);
+    await prisma.workShift.createMany({data:working.map(start=>({
+      ...scope,locationId:f.org.locationId,createdByMemberId:f.member.id,
+      scheduledStartAt:start,scheduledEndAt:new Date(+start+8*3600000),breakMinutes:30
+    }))});
+    await assert.rejects(f.close());
+    await f.act('CONFIRM');
+    await f.close();
+    const exportVersion = async (version:number) => {
+      const record = await f.scope(()=>readTimesheetVersion(f.user.id,f.org.id,month,version));
+      assert.equal(record.snapshot.members[0].vacationDays,3);
+      const book = new ExcelJS.Workbook();
+      await book.xlsx.load(new Uint8Array(await timesheetWorkbook(record.snapshot,record)).buffer);
+      return book.getWorksheet('Сводка')!.getCell('F2').value;
+    };
+    assert.equal(await exportVersion(1),160.5);
+    await f.act('REOPEN','Уточнение выхода 2 октября');
+    await f.scope(()=>saveTimeCorrection(f.user.id,f.org.id,f.shift.id,{
+      mode:'NO_SHOW',comment:'Сотрудник не вышел',expectedUpdatedAt:f.shift.updatedAt.toISOString()
+    }));
+    await f.close();
+    assert.equal(await exportVersion(2),152);
+    assert.equal(await exportVersion(1),160.5);
+  });
   it('closes and freezes personnel identity, actual hours, breaks and absences in a real workbook', async () => {
     const f = await fixture();
     await prisma.employeeAbsence.create({

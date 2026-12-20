@@ -1,3 +1,4 @@
+import ScheduleSkeleton from '../shared/schedule-skeleton.tsx'
 import HelpTip from '../../../../component/ui/help-tip/help-tip.tsx'
 import MonthPicker from '../../../../component/ui/month-picker/month-picker.tsx';
 import Skeleton from '../../../../component/ui/skeleton.tsx'
@@ -133,7 +134,7 @@ export default function TimesheetPage({ organization }: {
           {reportsPermitted && <TimesheetReports key={month} organization={organization} month={month} compact />}
         </div>
       </div>
-      {query.isPending ? <Skeleton label="Загружаем табель…" /> : query.isError ? <>
+      {query.isPending ? <ScheduleSkeleton view="sheet" /> : query.isError ? <>
           <RequestErrorState error={query.error} onRetry={() => void query.refetch()} />
 
         </> : data && <>

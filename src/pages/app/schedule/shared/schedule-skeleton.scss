@@ -1,0 +1,13 @@
+.schedule-placeholder {
+  min-width: 0;
+  .staffly-skeleton-shape { display: block; height: 44px; border-radius: 9px; background-color: var(--staffly-skeleton-base); }
+  &__bars, &__rows, &__month { display: grid; align-content: start; gap: 14px; min-width: 0; }
+  &__bars { margin-bottom: 16px; > span:first-child { width: min(390px, 85%); } }
+  &__rows > span { height: 60px; }
+  &__month > div {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    > span { height: clamp(48px, 6vw, 78px); }
+  }
+}

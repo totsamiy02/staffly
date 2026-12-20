@@ -61,6 +61,9 @@ export async function checkOperations({page,nav,check,expect,org,user,pin,contex
   })
   await check('support finds a real error by code and copies safe diagnostics when clipboard access is denied',async()=>{
     await nav('Поддержка');await page.getByRole('searchbox',{name:'Поиск диагностики',exact:true}).fill(operationsErrorId);await page.getByRole('button',{name:'Найти',exact:true}).click();await expect(page.locator('[data-admin-record]')).toHaveCount(1)
+    const metrics = page.locator('.admin-stats .admin-stat > strong')
+    await expect(metrics).toHaveText(['1','1','1','0'])
+    await expect(page.locator('.admin-main')).not.toContainText('private-operations-ui-marker')
     const filters = page.getByRole('button',{name:'Ещё фильтры',exact:true})
     await filters.click()
     await expect(page.getByRole('combobox',{name:'Ответственный',exact:true})).toBeVisible()

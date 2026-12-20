@@ -191,7 +191,7 @@ export async function runShiftBatch({ prisma, env, root, temporary, output, opti
                 await expect(dialog.getByRole('button', { name: 'Создать 15 смен', exact: true })).toBeInViewport()
                 const scrolls = await dialog.evaluate(root => [...root.querySelectorAll('div,section,article,form,fieldset')].filter(node => ['auto', 'scroll'].includes(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight + 1).map(node => node.className))
                 assert.deepEqual(scrolls, ['shift-form__body'])
-                assert.equal(await row.locator('.batch-editor__button').first().evaluate(node => getComputedStyle(node).textDecorationLine), 'none')
+                assert.equal(await row.locator('.app-compact').first().evaluate(node => getComputedStyle(node).textDecorationLine), 'none')
                 const scrollbar = await dialog.locator('.shift-form__body').evaluate(node => ({
                   webkit: CSS.supports('selector(::-webkit-scrollbar)'),
                   width: getComputedStyle(node).scrollbarWidth,

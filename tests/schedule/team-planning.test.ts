@@ -224,6 +224,33 @@ describe('optional demand and draft schedule lifecycle',{concurrency:false},()=>
     await prisma.organizationMember.update({where:{id:people.employee.memberId},data:{leftAt:new Date()}})
     try{await assert.rejects(detail(d.id,'employee'),code('ORGANIZATION_NOT_FOUND'));await assert.rejects(act(d.id,'APPLY'),code('DRAFT_CONFLICTS'))}finally{await prisma.organizationMember.update({where:{id:people.employee.memberId},data:{leftAt:null}})}
   })
+  it('serializes competing managers and lets the losing editor retry on the fresh revision', async () => {
+    const draft = await makeDraft(false,'2038-08-16')
+    const writers = [owner(),people.editor.id]
+    const write = (index:number,revision:number) => at(()=>team.changeDraftProposals(
+      writers[index],org,draft.id,schema.draftProposalBody.parse({
+        revision,kind:'CREATE',shifts:[input(addDays(draft.fromDate,index))]
+      })
+    ))
+    const before = await detail(draft.id)
+    const results = await Promise.allSettled(writers.map((_,index)=>write(index,before.revision)))
+    const loser = results.findIndex(result=>result.status==='rejected')
+    assert.equal(results.filter(result=>result.status==='fulfilled').length,1)
+    const rejected = results[loser]
+    assert(rejected.status==='rejected')
+    assert.equal(rejected.reason.code,'DRAFT_CHANGED',String(rejected.reason))
+    assert.equal(rejected.reason.status,409)
+    const current = await detail(draft.id)
+    assert.equal(current.proposals.length,1)
+    assert.equal(current.revision,before.revision+1)
+    await write(loser,current.revision)
+    const saved = await detail(draft.id)
+    assert.equal(saved.proposals.length,2)
+    assert.equal(saved.revision,before.revision+2)
+    assert.equal(await prisma.workShift.count({where:{organizationId:org,scheduledStartAt:{
+      gte:new Date('2038-08-16'),lt:new Date('2038-08-19')
+    }}}),0)
+  })
   it('requires explicit explanation for open objections, applies once concurrently and preserves immutable history',async()=>{
     const d=await makeDraft(false,'2038-07-10');await propose(d.id,[input(d.fromDate)]);await publish(d.id)
     let view=await detail(d.id)

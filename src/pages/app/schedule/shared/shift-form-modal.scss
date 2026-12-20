@@ -166,27 +166,7 @@
 
   .batch-editor__period { display: grid; gap: 12px; small { color: var(--theme-muted, #64616c); font-size: 11px; line-height: 1.5; } }
   .batch-editor__selection { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 12px; }
-  .batch-editor__button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 6px 10px;
-    border: 1px solid var(--theme-border, #dedee4);
-    border-radius: 7px;
-    background: var(--theme-surface, #fff);
-    color: var(--theme-text-strong, #171719);
-    font: inherit;
-    font-size: 11px;
-    font-weight: 550;
-    line-height: 1.4;
-    text-decoration: none;
-    cursor: pointer;
-    svg { width: 14px; height: 14px; flex: 0 0 14px; }
-    &:hover { background: var(--theme-raised, #eeedf1); border-color: var(--theme-border-strong, #c2c0c9); }
-    &:disabled { opacity: .5; cursor: default; }
-  }
+
 
   .batch-editor .planning-month__grid {
     gap: 5px;
@@ -214,7 +194,7 @@
   .batch-shift__date { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; min-width: 0; strong { font-size: 12px; } > span { font-size: 11px; color: var(--theme-muted, #64616c); } }
   .batch-shift__time { display: grid; gap: 4px; justify-items: start; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; small { font-size: 10px; color: var(--theme-muted, #64616c); } }
   .batch-shift__badge { padding: 1px 6px; border-radius: 4px; background: var(--theme-accent-bg, #eee8f5); }
-  .batch-shift__fields { display: grid; gap: 12px; margin: 0 10px; padding: 12px 0; border-top: 1px solid var(--theme-border, #e3e2e8); > .batch-editor__button { justify-self: start; } }
+  .batch-shift__fields { display: grid; gap: 12px; margin: 0 10px; padding: 12px 0; border-top: 1px solid var(--theme-border, #e3e2e8); > .app-compact { justify-self: start; } }
 }
 
 @media (max-width: 850px) {

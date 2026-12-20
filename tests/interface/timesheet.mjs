@@ -1,3 +1,4 @@
+import { checkScheduleLayout } from './schedule-layout.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import path from 'node:path'
@@ -103,6 +104,7 @@ export async function runTimesheet({ prisma, env, root, output, options, tempora
           await monthPanel.getByRole('button',{name:/октябрь 2025/i}).click()
           await expect(monthPanel).toBeHidden()
           await fit();await shot('open')
+          if (viewport==='desktop') await checkScheduleLayout(page,'open')
           const directory = page.locator('.sheet-directory')
           const roster = directory.locator('.sheet-roster')
           const openRoster = async () => {
@@ -134,6 +136,16 @@ export async function runTimesheet({ prisma, env, root, output, options, tempora
           await expect(remove).toBeDisabled()
           await page.locator('.sheet-detail textarea').fill('Ошибочное назначение')
           await shot('cancel-shift')
+          const added = await prisma.workShift.findFirstOrThrow({where:{
+            locationId:org.locationId,memberId:member.id,id:{notIn:shifts.map(shift=>shift.id)},status:'SCHEDULED'
+          }})
+          const staleCancel = await page.request.post(`${origin}/api/organizations/${org.id}/shifts/${added.id}/cancel?locationId=${org.locationId}`,{
+            headers:{Authorization:authorization,Origin:origin},
+            data:{reason:'Ошибочное назначение',expectedUpdatedAt:new Date(+added.updatedAt-1000).toISOString()}
+          })
+          assert.equal(staleCancel.status(),409)
+          assert.equal((await staleCancel.json()).code,'SHIFT_CHANGED')
+          assert.equal((await prisma.workShift.findUniqueOrThrow({where:{id:added.id}})).status,'SCHEDULED')
           await remove.click()
           await expect(freeDay).toHaveAttribute('data-kind','free')
           await expect(page.locator('.sheet-days [data-kind=warning]')).toHaveCount(1)
@@ -215,6 +227,7 @@ export async function runTimesheet({ prisma, env, root, output, options, tempora
           await expect(page.getByText('Проверяющий',{exact:true})).toHaveCount(0)
           await page.getByRole('button',{name:'Выгрузка',exact:true}).click()
           await shot('ready')
+          if (viewport==='desktop') await checkScheduleLayout(page,'ready')
           // Change the facts after the user pressed the fixation button. The
           // server must reject the old preview even though its period revision
           // has not changed, and show the refreshed facts before another click.
@@ -299,6 +312,7 @@ export async function runTimesheet({ prisma, env, root, output, options, tempora
           await fit()
           await expect(page.locator('.period-archive')).not.toContainText('Версия табеля зафиксирована')
           await shot('archive')
+          if (viewport==='desktop') await checkScheduleLayout(page,'archive')
           const oldDownload = page.waitForEvent('download')
           await page.locator('.timesheet-version-list').getByRole('button',{name:'Скачать Excel',exact:true}).click()
           const old = await oldDownload

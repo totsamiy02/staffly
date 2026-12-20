@@ -144,18 +144,28 @@ async function apiProcess(extra: Record<string, string>) {
   let log = ''
   child.stdout.on('data', data => { log += data }); child.stderr.on('data', data => { log += data })
   const url = `http://127.0.0.1:${port}`
-  let ready = false
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(url + '/health/live')).ok) { ready = true; break } } catch { /* Wait for this test process. */ }
-    await new Promise(resolve => setTimeout(resolve, 50))
-  }
-  assert(ready, log)
-  return { url, log: () => log, stop: async () => {
+  const stop = async () => {
     if (child.exitCode !== null || child.signalCode !== null) return
     const done = once(child, 'exit'); child.kill('SIGTERM')
     const timer = setTimeout(() => child.kill('SIGKILL'), 6000)
     try { await done } finally { clearTimeout(timer) }
-  } }
+  }
+  // Startup can fail before the caller receives the handle used in its finally block.
+  try {
+    const deadline = Date.now() + 30_000
+    while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
+      try {
+        const response = await fetch(url + '/health/live', { signal: AbortSignal.timeout(1000) })
+        await response.body?.cancel()
+        if (response.ok) return { url, log: () => log, stop }
+      } catch { /* The process may still be starting. */ }
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    assert.fail('Test API failed to become ready. ' + log)
+  } catch (error) {
+    await stop()
+    throw error
+  }
 }
 
 it('rejects malformed/compressed/oversized bodies, ignores spoofed IPs and protects metrics', async () => {

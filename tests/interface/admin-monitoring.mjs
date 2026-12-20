@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createServer as netServer } from 'node:net'
+import { createServer as httpServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -14,11 +14,23 @@ import { resolveAdminSuite } from './admin-suites.mjs'
 // There is no test code endpoint, auth bypass, working .env or external SMTP.
 export async function runAdminInterface({prisma,env,root,temporary,output,options}){
  const suite=resolveAdminSuite(options)
- const socket=netServer();await new Promise(resolve=>socket.listen(0,'127.0.0.1',resolve));const port=socket.address().port;await new Promise(resolve=>socket.close(resolve))
+ // Keep both sockets bound. Probing then releasing a port let Express
+ // claim the same port before Vite started on Linux.
+ const api=httpServer()
+ const firefoxHome=path.join(temporary,'admin-firefox')
+ let vite, closeDatabase
+ try {
+ await new Promise((resolve,reject)=>{api.once('error',reject);api.listen(0,'127.0.0.1',resolve)})
+ const apiPort=api.address().port
+ const {devApiProxy}=await import('../../scripts/dev-api-proxy.ts')
+ vite=await createServer({configFile:false,root,cacheDir:path.join(temporary,'vite-cache'),plugins:[react(),devApiProxy(apiPort)],server:{host:'127.0.0.1',port:0,strictPort:true,watch:{ignored:['**/artifacts/**','**/storage/**','**/docs/**','**/src/server/**','**/src/generated/**']}},logLevel:'error'})
+ await vite.listen()
+ const port=vite.httpServer.address().port
  const origin=`http://127.0.0.1:${port}`;env.APP_ORIGIN=origin;process.env.APP_ORIGIN=origin
  const [{default:express},{default:cookieParser},{default:authRouter,requireAuth},{createAdminRouter},{default:profileRouter},{ApiError},{ZodError},{passwordHash},{databasePool},{createBusinessOrganization},{collectMonitoringSample,recordFeature,recordOrganizationPresence},{closeAdminDatabase}]=await Promise.all([
   import('express'),import('cookie-parser'),import('../../src/server/auth.ts'),import('../../src/server/admin/routes.ts'),import('../../src/server/profile/routes.ts'),import('../../src/server/api-error.ts'),import('zod'),import('../../src/server/auth/passwords.ts'),import('../../src/server/db.ts'),import('../support/business-organization.ts'),import('../../src/server/admin/collection.ts'),import('../../src/server/admin/database.ts'),
  ])
+ closeDatabase=closeAdminDatabase
  const codes=new Map(),password='StafflyAdminUi-93!',pin='628491',hash=await passwordHash(password)
  const {default:organizationRouter}=await import('../../src/server/organizations/routes.ts')
  const {default:storageRouter}=await import('../../src/server/storage/routes.ts')
@@ -56,17 +68,13 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
  app.use('/api', organizationRouter)
  app.use('/api', storageRouter)
  app.use((error,_q,response,_next)=>{response.locals.supportError=error;response.status(error instanceof ApiError?error.status:error instanceof ZodError?400:500).json({code:error instanceof ApiError?error.code:'INTERNAL_ERROR',message:error instanceof ApiError?error.message:'Не удалось выполнить действие.'})})
- const api=app.listen(0,'127.0.0.1');await new Promise(resolve=>api.once('listening',resolve));const apiPort=api.address().port
- const {devApiProxy}=await import('../../scripts/dev-api-proxy.ts')
- const vite=await createServer({configFile:false,root,cacheDir:path.join(temporary,'vite-cache'),plugins:[react(),devApiProxy(apiPort)],server:{host:'127.0.0.1',port,strictPort:true,watch:{ignored:['**/artifacts/**','**/storage/**','**/docs/**','**/src/server/**','**/src/generated/**']}},logLevel:'error'})
- await vite.listen()
+ api.on('request',app)
  process.env.PLAYWRIGHT_BROWSERS_PATH??=path.join(root,'artifacts/browser-binaries')
  const {chromium,firefox,webkit,expect}=await import('playwright/test')
- const firefoxHome=path.join(temporary,'admin-firefox');await mkdir(firefoxHome,{recursive:true})
+ await mkdir(firefoxHome,{recursive:true})
  const launch={chrome:()=>chromium.launch({headless:true,executablePath:process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined}),firefox:async()=>{const home=path.join(firefoxHome,randomUUID());await mkdir(home,{recursive:true});return firefox.launch({headless:true,env:{...process.env,CFFIXED_USER_HOME:home}})},webkit:()=>webkit.launch({headless:true})}
  const result={suite,checks:[],errors:[],browserDiagnostics:[],screenshots:[]}
  const recordBrowserError=(error,details)=>{const native=error.message.includes('/api/support/client-errors')&&error.message.includes('due to access control checks');(native?result.browserDiagnostics:result.errors).push({...details,message:error.message,stack:error.stack})}
- try{
   for(const name of(options.browsers??'chrome').split(',')){
     for(const viewport of(options.viewports??'desktop,mobile').split(',')){
    const browser=await launch[name]()
@@ -233,7 +241,7 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
        await expect(page.locator('.admin-overview [role="alert"]')).toHaveCount(0)
        await noOverflow();await shot('overview')
       })
-      if(suite==='overview'||suite==='monitoring'){const {checkOverview}=await import('./admin-overview.mjs');await checkOverview({page,check,expect,noOverflow,output,tag});if(suite==='overview')continue}
+      if(suite==='overview'||suite==='monitoring'){const {checkOverview}=await import('./admin-overview.mjs');await checkOverview({page,check,expect,noOverflow,output,tag,prisma});if(suite==='overview')continue}
       if(suite==='console'){const {checkConsole}=await import('./admin-console.mjs');await checkConsole({page,check,expect,output,tag,noOverflow,databasePool,operationsErrorId});continue}
       if(suite==='media'){const {checkAdminMedia}=await import('./admin-media.mjs');await checkAdminMedia({page,nav,check,expect,prisma,hash,output,tag,noOverflow});continue}
       if(suite==='charts'||suite==='monitoring'){const {checkChartUi}=await import('./admin-chart-ui.mjs');await checkChartUi({page,nav,check,expect,noOverflow,output,tag,user});if(suite==='charts')continue}
@@ -329,7 +337,7 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
   }
   assert.equal(result.errors.length,0,JSON.stringify(result.errors));return result
  }finally{
-  await vite.close();await new Promise(resolve=>{api.close(resolve);api.closeAllConnections()});await closeAdminDatabase()
+  await vite?.close();await new Promise(resolve=>{api.close(resolve);api.closeAllConnections()});await closeDatabase?.()
   // macOS adds deny-delete ACLs to Firefox's synthetic Library directory.
   // Remove only ACLs inside this run's private temporary browser home.
   if(process.platform==='darwin')await new Promise(resolve=>{const child=spawn('/bin/chmod',['-R','-P','-N',firefoxHome],{stdio:'ignore'});child.once('error',resolve);child.once('exit',resolve)})

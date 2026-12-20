@@ -7,7 +7,7 @@ import type { Prisma, ScheduleDraft, DraftShift } from '../../../generated/prism
 import type { WorkShift as PublicShift } from '../../../app/schedule/types.ts'
 import type { DemandWeek, DraftProposal, DraftValidation } from '../../../app/schedule/planning/team-planning-types.ts'
 import { prisma } from '../../db.ts'
-import { ApiError } from '../../api-error.ts'
+import { ApiError, isTransactionConflict } from '../../api-error.ts'
 import { getMembership } from '../../organizations/access/permissions.ts'
 import { hasPermission, requirePermission } from '../../organizations/access/access.ts'
 import { mediaUrl } from '../../storage/image-service.ts'
@@ -85,9 +85,22 @@ export async function saveDemand(userId: string, organizationId: string, input: 
 }
 async function coverageFor(tx: DB, actor: Actor, from: string, to: string, shifts?: PublicShift[]) {
   if (!actor.organization.coverageEnabled || !hasPermission(actor, 'coverage.view')) return []
-  const data = await demandData(tx, actor.organizationId, actor.locationId)
-  const positions = await tx.organizationPosition.findMany({ where: { organizationId: actor.organizationId }, select: { id: true, name: true } })
-  const assigned = shifts ?? await tx.workShift.findMany({ where: { organizationId: actor.organizationId, locationId: actor.locationId, status: 'SCHEDULED', scheduledStartAt: { lt: startOfZonedDate(to, actor.organization.timezone) }, scheduledEndAt: { gt: startOfZonedDate(from, actor.organization.timezone) } } })
+  const [data, positions, assigned] = await Promise.all([
+    demandData(tx, actor.organizationId, actor.locationId),
+    tx.organizationPosition.findMany({
+      where: { organizationId: actor.organizationId },
+      select: { id: true, name: true },
+    }),
+    shifts ?? tx.workShift.findMany({
+      where: {
+        organizationId: actor.organizationId,
+        locationId: actor.locationId,
+        status: 'SCHEDULED',
+        scheduledStartAt: { lt: startOfZonedDate(to, actor.organization.timezone) },
+        scheduledEndAt: { gt: startOfZonedDate(from, actor.organization.timezone) },
+      },
+    }),
+  ])
   return calculateCoverage(from, to, actor.organization.timezone, data.versions, data.exceptions, assigned, positions)
 }
 export async function getCoverage(userId: string, organizationId: string, from: string, to: string) {
@@ -223,7 +236,7 @@ async function withDraft<T>(userId: string, organizationId: string, id: string, 
     await accessible(tx,actor,d)
     return fn(tx,actor,d)
   }, { isolationLevel:'Serializable', timeout:30000 }).catch(error => {
-    if (error?.code === 'P2034') throw new ApiError(409,'DRAFT_CHANGED','График или рабочий календарь изменился. Обновите страницу и повторите действие.')
+    if (isTransactionConflict(error)) throw new ApiError(409,'DRAFT_CHANGED','График или рабочий календарь изменился. Обновите страницу и повторите действие.')
     throw error
   })
 }

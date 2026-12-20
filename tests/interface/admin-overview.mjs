@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 
-export async function checkOverview({ page, check, expect, noOverflow, output, tag }) {
+export async function checkOverview({ page, check, expect, noOverflow, output, tag, prisma }) {
   const overview = page.locator('.admin-overview')
   const originalSize = page.viewportSize()
   // Wait for boot-time auth rotation before replacing a document. WebKit reports
@@ -26,6 +26,29 @@ export async function checkOverview({ page, check, expect, noOverflow, output, t
     }
     await expect(overview.locator('.admin-overview-timeline li').first()).toBeVisible()
     assert.equal(await overview.locator('.admin-overview-stat').first().evaluate(node => getComputedStyle(node).fontFamily.includes('Inter')), true)
+  })
+
+  await check('overview: visible KPI values agree with the isolated database', async () => {
+    const now = new Date()
+    const today = new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(now))
+    const start = new Date(today)
+    start.setUTCDate(start.getUTCDate()-29)
+    const [organizations,users,activity,sessions] = await Promise.all([
+      prisma.organization.findMany({where:{deletedAt:null},select:{id:true,createdAt:true}}),
+      prisma.user.findMany({where:{deletedAt:null},select:{createdAt:true}}),
+      prisma.platformActivityDay.findMany({where:{day:{gte:start,lte:today}},select:{organizationId:true}}),
+      prisma.authSession.findMany({where:{revokedAt:null,absoluteExpiresAt:{gt:now},idleExpiresAt:{gt:now},
+        user:{deletedAt:null,emailVerifiedAt:{not:null}},lastActiveAt:{gt:new Date(+now-90000)}},select:{userId:true}}),
+    ])
+    const active = new Set(activity.map(item=>item.organizationId))
+    const expected = [organizations.length,users.length,new Set(sessions.map(s=>s.userId)).size,
+      organizations.filter(item=>active.has(item.id)).length]
+    const stats = overview.locator('.admin-overview-stat')
+    await expect(stats.locator('strong')).toHaveText(expected.map(n=>n.toLocaleString('ru-RU')))
+    for (const [index,records] of [organizations,users].entries()) {
+      const recent = records.filter(record=>+record.createdAt > +now-30*86400000).length
+      await expect(stats.nth(index).locator('p')).toHaveText('+'+recent.toLocaleString('ru-RU')+' за 30 дней')
+    }
   })
 
   await check('overview: responsive composition at desktop, tablet and phone widths', async () => {

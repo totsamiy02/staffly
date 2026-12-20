@@ -1,3 +1,4 @@
+import DatePicker from '../../../component/ui/date-picker/date-picker.tsx'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -178,13 +179,13 @@ export default function MemberBulkDialog({ organizationId, target, onClose, onSa
             <input type="search" placeholder="Поиск сотрудника" value={search} onChange={event => setSearch(event.target.value)} />
           </label>
           {target.kind === 'DOCUMENT' && snapshot.roles.length > 0 ? <label>
-            <span className="member-bulk-sr">Добавить по роли</span>
+            <span className="bulk-filter-label">Добавить по роли</span>
             <Select value="" disabled={busy || !!result} onChange={event => selectMembers(visible.filter(member => member.roleIds.includes(event.target.value)))}>
               <option value="">Добавить по роли</option>
               {snapshot.roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
             </Select>
           </label> : snapshot.locations.length > 1 && <label>
-            <span className="member-bulk-sr">Точка сотрудника</span>
+            <span className="bulk-filter-label">Точка сотрудника</span>
             <Select value={point} onChange={event => setPoint(event.target.value)}>
               <option value="">Все доступные точки</option>
               {snapshot.locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
@@ -232,10 +233,10 @@ export default function MemberBulkDialog({ organizationId, target, onClose, onSa
         {target.kind === 'DOCUMENT' && !result && <div className="member-bulk-document-fields">
           <label>
             <span>Срок для новых получателей</span>
-            <input type="date" value={deadline} disabled={busy || !added.length} onChange={event => { changed(); setDeadline(event.target.value) }} />
+            <DatePicker value={deadline} disabled={busy || !added.length} onChange={event => { changed(); setDeadline(event.target.value) }} />
           </label>
           {!showComment
-            ? <button type="button" disabled={busy} onClick={() => setShowComment(true)}>Добавить комментарий</button>
+            ? <button className="app-secondary app-compact" type="button" disabled={busy} onClick={() => setShowComment(true)}>Добавить комментарий</button>
             : <label className="member-bulk-comment">
               <span>Комментарий для новых получателей</span>
               <textarea rows={2} maxLength={1000} value={comment} disabled={busy} onChange={event => { changed(); setComment(event.target.value) }} />

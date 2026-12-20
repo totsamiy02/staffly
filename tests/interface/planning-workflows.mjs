@@ -1,3 +1,4 @@
+import { checkScheduleLayout } from './schedule-layout.mjs'
 import { clickWorkspaceLink } from './workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import path from 'node:path'
@@ -149,17 +150,29 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
     await page.locator('.weekly-options').scrollIntoViewIfNeeded()
     const tools = page.locator('.week-toggle')
     await expect(tools).not.toContainText('Выбрано')
-    const toolbar = await tools.evaluate(node=>[node.parentElement.querySelector('strong'),...node.children].map(el=>{
+    const toolbar = await tools.evaluate(node=>[node.parentElement.querySelector('.staffly-month__trigger'),...node.children].map(el=>{
       const rect=el.getBoundingClientRect()
       return rect.top+rect.height/2
     }))
     const centers = viewport==='desktop'?toolbar:toolbar.slice(1)
     assert(Math.max(...centers)-Math.min(...centers)<3,'Calendar controls must share a row')
     await record('week-controls')
+    if (viewport==='desktop' && name==='chrome') await checkScheduleLayout(page,'week-controls')
     await page.getByRole('button', { name: /^История повторений/ }).click()
     const history = page.getByRole('dialog', exact('История повторений'))
     await expect(history).toContainText('Оператор упаковки · 09:00–18:00 · нужно 1')
     await button(history, 'Вернуться к текущему плану').click()
+    // Editing another selected date must not freeze today's weekly schedule.
+    const extraDay = addDays(today,1)
+    const grid = page.getByRole('region',exact('Даты потребности'))
+    const extraButton = button(grid,displayDate(extraDay))
+    if (!await extraButton.count()) await button(grid,'Следующий месяц').click()
+    await extraButton.click()
+    await button(editor,'Выходной · сотрудники не нужны').click()
+    await confirmDemand(save)
+    assert.equal(await currentDemand(),null,'Unedited day must keep following the weekly template')
+    assert.deepEqual((await prisma.demandException.findFirstOrThrow({where:{locationId:mainPoint.id,date:new Date(extraDay)}})).intervals,[])
+    await page.reload()
     await confirmDemand(page.getByRole('button', { name: /^Остановить с/ }))
     const [, stopped] = await versions()
     assert.deepEqual(stopped.days, Array(7).fill(null))
@@ -225,6 +238,7 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
     await expect(forecast.locator('.forecast-gap')).toHaveCount(3)
     await forecast.scrollIntoViewIfNeeded()
     await record('forecast')
+    if (viewport==='desktop' && name==='chrome') await checkScheduleLayout(page,'forecast')
     await gaps.uncheck()
     const nextGap = forecast.getByRole('button',{name:/Следующий день с нехваткой/})
     await nextGap.click()

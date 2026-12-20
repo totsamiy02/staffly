@@ -283,7 +283,7 @@ async function cleanup() {
   await prisma?.$disconnect()
   await admin?.end()
   if (clusterStarted) await command(path.join(bin, 'pg_ctl'), ['-D', data, '-m', 'fast', '-w', 'stop'])
-  await rm(temporary, { recursive: true, force: true })
+  await rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 })
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { cleanup().finally(() => process.exit(1)) })
 try {
@@ -401,4 +401,9 @@ try {
   await mkdir(output, { recursive: true })
   await writeFile(path.join(output, 'failed-run.log'), `${error.stack}\n${apiLog.slice(-20000)}`)
   throw error
-} finally { await cleanup() }
+} finally {
+  await cleanup().catch(cleanupError => {
+    if (results.status !== 'failed') throw cleanupError
+    console.error('Additional cleanup failure', cleanupError)
+  })
+}

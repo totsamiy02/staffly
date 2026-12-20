@@ -34,7 +34,9 @@ export default function ScheduleTabs({ organization, showTools = true }: { organ
 }
 
 function ScheduleTools({ organization }: { organization: OrganizationSummary }) {
-  const drafts = useDrafts(organization.id), settings = useTeamSettings(organization.id), subscription = useSubscription(), navigate = useNavigate()
+  // The two discovery reads only matter when permissions alone do not expose this tab.
+  const discover = !canAccess(organization, 'drafts.view')
+  const drafts = useDrafts(organization.id, discover), settings = useTeamSettings(organization.id, discover), subscription = useSubscription(), navigate = useNavigate()
   const base = `/app/organizations/${organization.id}/schedule`
   const { pathname, search } = useLocation()
   const params = new URLSearchParams()
