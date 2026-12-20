@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import type { OrganizationSummary } from '../../../../app/organizations/types.ts'
 import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx'
-import TimesheetDisclosure from './timesheet-disclosure.tsx'
+
 
 const ReportDialog = lazy(() => import('../reports/report-dialog.tsx'))
 
@@ -16,22 +16,22 @@ export default function TimesheetReports({ organization, month, compact = false 
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const content = (
-    <div className="timesheet-report-entry">
-      <div>
+    <div className={compact ? 'timesheet-excel' : 'timesheet-report-entry'}>
+      {!compact && <div>
         <h3>Отчёт по текущим данным</h3>
         <p>Выберите период, сотрудников и столбцы, проверьте предпросмотр и скачайте Excel. Отчёт обновляется вместе с расписанием.</p>
         {!compact && <small>Фиксация неизменяемой версии месяца доступна на тарифе «Бизнес».</small>}
-      </div>
+      </div>}
       <button type="button" className={compact ? 'app-secondary' : 'app-primary'} onClick={() => {
         if (subscription.available('reports')) setOpen(true)
         else subscription.request({ feature: 'reports' })
-      }}>Открыть предпросмотр</button>
+      }}>{compact ? 'Настроить Excel' : 'Открыть предпросмотр'}</button>
     </div>
   )
 
   return (
     <>
-      {compact ? <TimesheetDisclosure title="Настраиваемые отчёты">{content}</TimesheetDisclosure> : content}
+      {content}
       {open && subscription.available('reports') && (
         <AnimatedOverlay variant="modal" dismissible={!busy} onClose={() => setOpen(false)}>
           {close => (

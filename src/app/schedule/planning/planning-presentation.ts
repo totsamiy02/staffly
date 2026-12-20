@@ -21,3 +21,34 @@ export function buildDemandCycle(data: DemandData, anchor: string, today: string
 export function coverageLabel(day: CoverageDay) {
   return day.shortageIntervals ? 'Нужны сотрудники' : day.surplusIntervals ? 'Работают сверх потребности' : day.source === 'unconfigured' ? 'Потребность не задана' : day.noDemand ? 'День без потребности' : 'Все рабочие места закрыты'
 }
+
+// Treat ranges as half-open. Adjacent shifts never count twice at handover.
+export function demandSegments(intervals: DemandInterval[]) {
+  const minute = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+  const rows = intervals.map(row => ({
+    ...row, start: minute(row.startTime), end: minute(row.endTime) + 1440 * row.endDayOffset,
+  })).filter(row => row.start < row.end && row.needed > 0)
+  const boundaries = [...new Set(rows.flatMap(row => [row.start, row.end]))].sort((a, b) => a - b)
+  return boundaries.slice(1).map((end, index) => {
+    const start = boundaries[index]
+    const positions = rows.filter(row => row.start <= start && row.end >= end)
+    return { start, end, positions, total: positions.reduce((sum, row) => sum + row.needed, 0) }
+  })
+}
+
+export function peakDemand(rows: DemandInterval[]) {
+  const events = new Map<number, number>()
+  for (const row of rows) {
+    const start = Number(row.startTime.replace(':', ''))
+    const end = Number(row.endTime.replace(':', '')) + 2400 * row.endDayOffset
+    if (!(start < end && row.needed > 0)) continue
+    events.set(start, (events.get(start) ?? 0) + row.needed)
+    events.set(end, (events.get(end) ?? 0) - row.needed)
+  }
+  let peak = 0, current = 0
+  for (const [, delta] of [...events].sort(([a], [b]) => a - b)) {
+    current += delta
+    peak = Math.max(peak, current)
+  }
+  return peak
+}

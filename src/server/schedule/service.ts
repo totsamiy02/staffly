@@ -299,7 +299,7 @@ export async function getShift(userId: string, organizationId: string, shiftId: 
   return { ...publicShift(shift), adjustments: shift.adjustments.map((item) => ({ ...item, assignmentChange: ['TRANSFER', 'SWAP'].includes(item.kind) ? item.assignmentChange : null, timeCorrection: item.kind === 'TIME_CORRECTION' ? item.assignmentChange : null, changedByName: displayName(item.changedByMember.user) })), adjustmentPagination: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) } }
 }
 
-export async function cancelShift(userId: string, organizationId: string, shiftId: string, reason: string) {
+export async function cancelShift(userId: string, organizationId: string, shiftId: string, reason: string, expectedUpdatedAt?: string) {
   const actor = await getMembership(userId, organizationId)
   requirePermission(actor, 'schedule.cancel')
   const current = await shiftInOrganization(prisma, organizationId, shiftId)
@@ -309,6 +309,8 @@ export async function cancelShift(userId: string, organizationId: string, shiftI
     await lockShift(tx, shiftId)
     const fresh = await shiftInOrganization(tx, organizationId, shiftId)
     if (fresh.status === 'CANCELLED') throw new ApiError(409, 'SHIFT_CANCELLED', 'Смена уже отменена.')
+    if (expectedUpdatedAt && fresh.updatedAt.toISOString() !== expectedUpdatedAt)
+      throw new ApiError(409, 'SHIFT_CHANGED', 'Смена изменилась. Обновите табель и проверьте её ещё раз.')
     return mutatePlannedShift(tx, actor, { current: fresh, reason })
   }, { isolationLevel: 'Serializable' })
   return publicShift(shift.changed)

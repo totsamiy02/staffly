@@ -88,6 +88,7 @@ export type TimesheetData = {
   } | null;
   snapshot: TimesheetSnapshot;
   snapshotToken: string;
+  archivedMonths: string[];
   versions: Array<{
     version: number;
     closedAt: string;
@@ -107,6 +108,8 @@ export type TimesheetData = {
     close: boolean;
     reopen: boolean;
     export: boolean;
+    create: boolean;
+    cancel: boolean;
     actual: boolean;
   };
 };

@@ -242,8 +242,7 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
             })
             await check('export resumes the same job, reaches ready and downloads', async () => {
               await page.goto(origin + base + '/schedule/timesheet' + location)
-              await page.getByRole('button', { name: 'Настраиваемые отчёты', exact: true }).click()
-              await page.getByRole('button', { name: 'Открыть предпросмотр', exact: true }).click()
+              await page.getByRole('button', { name: 'Настроить Excel', exact: true }).click()
               const report = page.getByRole('dialog', { name: 'Выгрузка Excel', exact: true })
               await expect(report.getByRole('button', { name: 'Подготовить .xlsx', exact: true })).toBeEnabled({ timeout: 20000 })
               const before = await prisma.reportExport.count()
@@ -252,7 +251,7 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
               const job = await prisma.reportExport.findFirstOrThrow({ orderBy: { createdAt: 'desc' } })
               await report.getByRole('button', { name: 'Закрыть', exact: true }).first().click()
               await expect(report).toBeHidden()
-              await page.getByRole('button', { name: 'Открыть предпросмотр', exact: true }).click()
+              await page.getByRole('button', { name: 'Настроить Excel', exact: true }).click()
               await expect(report.getByLabel('Состояние операции')).toContainText(job.id)
               assert.equal(await prisma.reportExport.count(), before + 1)
               for (let attempt = 0; attempt < 4; attempt++) {

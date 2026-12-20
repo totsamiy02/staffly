@@ -33,7 +33,7 @@ export const shiftBody = z.object({
   description,
 })
 
-export const cancelShiftBody = z.object({ reason: z.string().trim().min(3).max(500) })
+export const cancelShiftBody = z.object({ expectedUpdatedAt: z.iso.datetime().optional(), reason: z.string().trim().min(3).max(500) })
 export const actualShiftBody = z.object({
   startDate: date,
   startTime: time,

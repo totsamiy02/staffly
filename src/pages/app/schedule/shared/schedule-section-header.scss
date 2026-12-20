@@ -31,38 +31,8 @@
 
   > .schedule-module-tabs { margin: 0; }
 }
-.schedule-navigation__tools {
-  display: flex;
+.schedule-navigation > .schedule-module-tabs {
   flex-wrap: wrap;
-  gap: 6px;
-
-  > button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-height: 36px;
-    padding: 8px 11px;
-    width: auto;
-    border: 1px solid var(--theme-border, #e1dce7);
-    border-radius: 8px;
-    background: var(--theme-surface, #fff);
-    color: var(--theme-text, #56515c);
-    font: inherit;
-    font-size: 11px;
-    cursor: pointer;
-
-    &:hover { background: var(--theme-accent-bg, #f4eff8); border-color: var(--theme-accent-border, #cdbbdd); }
-    &:focus-visible { outline: 2px solid var(--theme-focus, #a18ab6); outline-offset: 2px; }
-  }
-}
-.schedule-navigation__tools > button[aria-current="page"] {
-  background: var(--theme-accent-bg,#efe8f7);
-  border-color: var(--theme-accent-border,#d6c6e7);
-  color: var(--theme-accent,#654580);
-  font-weight: 650;
-}
-.team-planning .schedule-section-actions {
-  display: flex;
-  > a { display: inline-flex; align-items: center; text-decoration: none; }
+  max-width: 100%;
+  > button, > a { flex: 1 1 auto; }
 }

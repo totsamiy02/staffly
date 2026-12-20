@@ -34,7 +34,6 @@ import { addDays, calendarRange, displayDate, formatDuration, formatMonth, month
 import { useSchedule, useShiftDetails } from '../../../../app/schedule/queries.ts'
 import type { WorkShift } from '../../../../app/schedule/types.ts'
 import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx'
-import { ScheduleTools } from '../shared/schedule-tabs.tsx'
 import ScheduleSectionHeader from '../shared/schedule-section-header.tsx'
 import DaySchedulePanel from './day-schedule-panel.tsx'
 import ModuleIcon from '../../../../component/ui/module-icon.tsx'
@@ -244,7 +243,7 @@ export default function SchedulePage({ organization, historyMode = false }: { or
       <AbsencePanel organization={organization} focusId={searchParams.get('absence')} onClose={() => setSearchParams(current => { const next = new URLSearchParams(current); next.delete('absences'); next.delete('absence'); return next }, { replace: true })} />
     </Suspense>}
     {returnToRequest && <Link className="app-back" to={returnToRequest}>Вернуться к заявке</Link>}
-    <ScheduleSectionHeader organization={organization} showTools={historyMode}
+    <ScheduleSectionHeader organization={organization}
       title={historyMode ? 'История смен' : 'Расписание'}
       description={historyMode ? 'Отменённые смены и история изменений.' : 'Планирование смен и контроль рабочего времени'}>
       {!historyMode && canAccess(organization, 'schedule.create') && <div className="schedule-header-actions">
@@ -263,7 +262,6 @@ export default function SchedulePage({ organization, historyMode = false }: { or
           <strong>Инструменты</strong>
           <button className="app-secondary schedule-offers-button" onClick={() => openOffer()}>Предложения смен{!!offers.data && offers.data.counts.mine + offers.data.counts.available + offers.data.counts.approval > 0 && <span className="offer-count">{offers.data.counts.mine + offers.data.counts.available + offers.data.counts.approval}</span>}</button>
           <button className="app-secondary" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('absences', '1'); return next })}>Отсутствия</button>
-          <ScheduleTools organization={organization} />
         </div>
         {(canAccess(organization, 'availability.view') || canAccess(organization, 'availability.own')) && <button className="schedule-availability-shortcut" onClick={() => {
           if (!subscription.available('availability')) { subscription.request({ feature: 'availability' }); return }

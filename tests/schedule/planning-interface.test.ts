@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { lockBodyScroll } from '../../src/component/ui/body-scroll-lock.ts'
 import { enqueueMessage } from '../../src/component/ui/toast/message-queue.ts'
-import { buildDemandCycle, demandOnDate, monthDates, weekDates, coverageLabel } from '../../src/app/schedule/planning/planning-presentation.ts'
+import { demandSegments, peakDemand, buildDemandCycle, demandOnDate, monthDates, weekDates, coverageLabel } from '../../src/app/schedule/planning/planning-presentation.ts'
 import type { DemandData, CoverageDay } from '../../src/app/schedule/planning/team-planning-types.ts'
 
 test('overlapping dialogs release body scrolling in either unmount order',()=>{
@@ -53,4 +53,17 @@ test('a weekly cycle keeps all seven source days, past plans and one explicit da
   cycle.days[0]![0].needed=99
   assert.equal(data.exceptions[0].intervals[0].needed,3)
   assert.equal(buildDemandCycle(data,'2026-11-04','2026-10-14').effectiveFrom,'2026-11-02')
+})
+
+test('counts simultaneous positions at handover, including a shift crossing midnight',()=>{
+  const rows=[
+    {positionId:'a',startTime:'08:00',endTime:'16:00',endDayOffset:0,needed:2},
+    {positionId:'b',startTime:'10:00',endTime:'18:00',endDayOffset:0,needed:1},
+    {positionId:'c',startTime:'16:00',endTime:'02:00',endDayOffset:1,needed:2},
+  ]
+  assert.equal(peakDemand(rows),3)
+  assert.deepEqual(demandSegments(rows).map(s=>[s.start,s.end,s.total]),[
+    [480,600,2],[600,960,3],[960,1080,3],[1080,1560,2],
+  ])
+  assert.equal(peakDemand([]),0)
 })

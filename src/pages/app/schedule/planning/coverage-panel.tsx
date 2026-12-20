@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import HelpTip from '../../../../component/ui/help-tip/help-tip.tsx'
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { formatTime, zonedDateAndTime } from '../../../../app/schedule/date-utils.ts'
 import { coverageLabel } from '../../../../app/schedule/planning/planning-presentation.ts'
@@ -10,16 +12,38 @@ export function CoverageIndicator({day}:{day?:CoverageDay}) {
   return <span className={`demand-dot ${day.shortageIntervals?'is-short':day.surplusIntervals?'is-extra':'is-covered'}`} title={`${label}${details?`. ${details}`:''}. Нажмите дату для подробностей.`} aria-label={label}/>
 }
 export default function CoveragePanel({day,timezone,loading,error}:{day?:CoverageDay;timezone:string;loading?:boolean;error?:string}) {
-  const required=day?.segments.filter(s=>s.needed>0)??[],extra=day?.segments.filter(s=>s.needed===0&&s.assigned>0)??[]
-  const positions=[...new Set(required.map(s=>s.positionId))]
-  const range=(s:CoverageDay['segments'][number])=>`${formatTime(s.startAt,timezone)}–${formatTime(s.endAt,timezone)}${zonedDateAndTime(s.endAt,timezone).date!==day?.date?' следующего дня':''}`
-  return <section className="coverage-panel" aria-label="Потребность выбранного дня"><header><strong>Прогноз покрытия</strong>{day&&<small>{day.source==='template'?'Повторяющийся шаблон':day.source==='exception'?'Потребность на эту дату':'На дату потребность не задана'}</small>}</header>
-    {loading?<Skeleton label="Загружаем потребность…" className="planning-empty" />:error?<p className="form-inline-error" role="alert">{error}</p>:!day?<p className="planning-empty">Нет данных.</p>:<>
-      {day.source==='unconfigured'&&<p className="planning-footnote">Потребность на этот день не настроена.{required.length?' Ниже показано продолжение предыдущей ночи.':' Назначенные смены не считаются лишними.'}</p>}
-      {day.noDemand&&!required.length&&<p className="planning-footnote">На этот день сотрудники по плану не требуются.</p>}
-      {positions.map(positionId=><article className="coverage-position" key={positionId}><strong>{required.find(s=>s.positionId===positionId)?.positionName}</strong><div className="coverage-position__legend"><span>Время</span><span>По прогнозу / нужно</span></div>{required.filter(s=>s.positionId===positionId).map((s,index)=><div className={`coverage-slot ${s.shortage?'is-short':s.surplus?'is-extra':'is-covered'}`} key={index}><span>{range(s)}</span><strong>{s.assigned} из {s.needed}</strong><small>{s.shortage?`Нужны ещё: ${s.shortage}`:s.surplus?`На ${s.surplus} больше, чем нужно`:'Хватает сотрудников'}</small></div>)}</article>)}
-      {extra.length>0&&<details className="coverage-additional"><summary>Работа вне заданной потребности</summary><p>Эти часы не закрывают нехватку в другое время. Можно оставить их, если такая работа нужна.</p>{extra.map((s,index)=><div key={index}><strong>{s.positionName}</strong><span>{range(s)} · по прогнозу: {s.assigned}, требуется: 0</span></div>)}</details>}
+  const [shortOnly,setShortOnly] = useState(false)
+  const rows = day?.segments.filter(row => row.needed || row.assigned) ?? []
+  const gaps = rows.filter(row => row.shortage)
+  const filtered = shortOnly && gaps.length > 0
+  const positions = new Map<string,typeof rows>()
+  for(const row of filtered?gaps:rows) {
+    const group=positions.get(row.positionId)
+    if(group) group.push(row)
+    else positions.set(row.positionId,[row])
+  }
+  const clock = (at:string) => formatTime(at,timezone)+(zonedDateAndTime(at,timezone).date!==day?.date?' +1':'')
+  return <section className="forecast" aria-label="Потребность выбранного дня">
+    <header>
+      <strong>Прогноз покрытия</strong>
+      <HelpTip label="Как рассчитывается покрытие">Сравниваем число сотрудников в сменах с потребностью каждой должности в это время. Перерывы без точного времени не вычитаются. +1 означает следующий день.</HelpTip>
+      {!!gaps.length&&<label className="planning-checkbox"><input type="checkbox" checked={filtered} onChange={event=>setShortOnly(event.target.checked)}/>Только нехватка · {gaps.length}</label>}
+    </header>
+    {loading?<Skeleton label="Загружаем потребность…" className="planning-empty" />:error?<p className="form-inline-error" role="alert">{error}</p>:!day?<p>Нет данных</p>:<>
+      <small>{day.source==='unconfigured'?'Потребность не задана':day.noDemand?'Выходной':day.source==='template'?'По шаблону недели':'Индивидуальный план дня'}</small>
+      {!!rows.length&&<div className="forecast-scroll" tabIndex={0} role="region" aria-label="Покрытие по должностям">
+        {[...positions].map(([id,slots])=><section className="forecast-role" key={id}>
+          <h4>{slots[0].positionName}</h4>
+          {slots.map(row=><div className="forecast-slot" key={row.startAt}>
+            <span>{clock(row.startAt)}–{clock(row.endAt)}</span>
+            <div className="forecast-fill">
+              <span>{row.assigned} из {row.needed}</span>
+              {!!row.needed&&<progress aria-label="Назначено сотрудников" max={row.needed} value={Math.min(row.assigned,row.needed)}/>}
+            </div>
+            <span className={row.shortage?'forecast-gap':''}>{row.shortage?'Не хватает '+row.shortage:!row.needed?'Вне плана':row.surplus?'Сверх плана +'+row.surplus:'Хватает'}</span>
+          </div>)}
+        </section>)}
+      </div>}
     </>}
-    <details className="coverage-explanation"><summary>Как считается</summary><p>Сравниваем потребность с интервалом смены: подтверждённые отметки или предварительная оценка по имеющимся отметкам и расписанию. Это прогноз, а не подтверждение присутствия. Перерыв хранится только длительностью, поэтому из покрытия не вычитается.</p></details>
   </section>
 }

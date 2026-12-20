@@ -16,10 +16,11 @@ import { stableJson } from '../../../shared/stable-json.ts';
 export const monthSchema = z.string().regex(/^(20\d{2}|21\d{2})-(0[1-9]|1[0-2])$/);
 export const actionBody = z.object({
   action: z.enum(['CLOSE', 'REOPEN', 'CONFIRM']),
+  memberId: z.uuid().optional(),
   revision: z.number().int().nonnegative(),
   snapshotToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   reason: z.string().trim().min(3).max(1000).optional(),
-}).refine(input => input.action !== 'CLOSE' || !!input.snapshotToken, {
+}).refine(input => (input.action !== 'CLOSE' && !input.memberId) || !!input.snapshotToken, {
   message: 'Обновите данные перед фиксацией табеля.',
   path: ['snapshotToken'],
 });
@@ -60,6 +61,10 @@ export async function readTimesheet(userId: string, organizationId: string, mont
       orderBy: { version: 'desc' },
       select: { version: true, closedAt: true, closedByMemberId: true }
     }) : [];
+    const archivedMonths = await db.timesheetPeriod.findMany({
+      where: { organizationId, locationId: location.id, version: { gt: 0 } },
+      select: { month: true }, orderBy: { month: 'desc' },
+    });
     const latest = period?.version ? await db.timesheetVersion.findUnique({ where: { periodId_version: { periodId: period.id, version: period.version } } }) : null;
     const saved = latest?.snapshot as unknown as TimesheetSnapshot | undefined;
     const active = subscription.features.includes('timesheets') && !subscription.readOnly;
@@ -74,12 +79,15 @@ export async function readTimesheet(userId: string, organizationId: string, mont
       snapshot: period?.status === 'CLOSED' && saved ? saved : current,
       snapshotToken: snapshotToken(current),
       versions,
+      archivedMonths: archivedMonths.map(item => item.month),
       events: period ? await db.timesheetEvent.findMany({ where: { periodId: period.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (eventPage - 1) * 50, take: 50 }) : [],
       changedSinceClose: !!saved && !isDeepStrictEqual(content(saved), content(current)),
       capabilities: {
         close: active && hasPermission(actor, 'reports.export', location.id),
         reopen: active && hasPermission(actor, 'reports.export', location.id),
         export: hasPermission(actor, 'reports.export', location.id),
+        create: active && hasPermission(actor, 'schedule.create', location.id),
+        cancel: active && hasPermission(actor, 'schedule.cancel', location.id),
         actual: active && hasPermission(actor, 'schedule.actual', location.id),
       },
     };
@@ -118,12 +126,26 @@ export async function actOnTimesheet(userId: string, organizationId: string, mon
         throw new ApiError(400, 'REASON_REQUIRED', 'Укажите причину исправления ранее закрытого табеля.');
       await db.$queryRaw`SELECT set_config('staffly.actor_user_id',${userId},true),set_config('staffly.correction_reason',${reason},true)`;
       const { start, end } = monthBounds(month, period.timezone);
+      // A member confirmation must apply to exactly the facts reviewed on screen.
+      if (input.memberId || input.snapshotToken) {
+        const snapshot = await buildTimesheet(db, organizationId, location.id, month, period.timezone);
+        if (snapshotToken(snapshot) !== input.snapshotToken)
+          throw new ApiError(409, 'TIMESHEET_DATA_CHANGED', 'Данные изменились после сверки. Проверьте обновлённый табель.');
+        if (input.memberId) {
+          const member = snapshot.members.find(item => item.id === input.memberId);
+          if (!member) throw new ApiError(404, 'MEMBER_NOT_FOUND', 'Сотрудника нет в табеле этой точки.');
+          const pending = snapshot.shifts.filter(s => s.memberId === member.id && s.attendance === 'UNCONFIRMED');
+          if (!pending.length || pending.some(s => s.actualStart || s.actualEnd || new Date(s.scheduledEnd) > new Date()))
+            throw new ApiError(409, 'TIMESHEET_NOT_READY', 'Уточните неполные отметки и дождитесь завершения смен.');
+        }
+      }
       const shifts = await db.workShift.findMany({
         where: {
           organizationId,
           locationId: location.id,
           status: 'SCHEDULED',
           cancelledAt: null,
+          ...(input.memberId ? { memberId: input.memberId } : {}),
           attendance: 'UNCONFIRMED',
           scheduledStartAt: { gte: start, lt: end },
           scheduledEndAt: { lte: new Date() }
@@ -197,6 +219,7 @@ export async function actOnTimesheet(userId: string, organizationId: string, mon
         actorMemberId: actor.id,
         actorName: [actor.personnelLastName, actor.personnelFirstName, actor.personnelMiddleName].filter(Boolean).join(' ') || [author.lastName, author.firstName, author.middleName].filter(Boolean).join(' ') || 'Сотрудник',
         kind: input.action,
+        ...(input.memberId && input.action === 'CONFIRM' ? { changes: { after: { member_id: input.memberId } } } : {}),
         reason
       }
     });

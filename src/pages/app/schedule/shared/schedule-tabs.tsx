@@ -29,10 +29,11 @@ export default function ScheduleTabs({ organization, showTools = true }: { organ
     {(canViewTimesheet || canPreviewReport) && (timesheetAvailable
       ? <NavLink to={timesheetHref}>Табель</NavLink>
       : <button type="button" disabled={subscription.pending} onClick={() => subscription.request({ feature: canPreviewReport ? 'reports' : 'timesheets' })}>Табель<LockBadge plan={canPreviewReport ? 'TEAM' : 'BUSINESS'} /></button>)}
-  </SegmentedNav>{showTools && <ScheduleTools organization={organization} />}</div>
+    {showTools && <ScheduleTools organization={organization} />}
+  </SegmentedNav></div>
 }
 
-export function ScheduleTools({ organization }: { organization: OrganizationSummary }) {
+function ScheduleTools({ organization }: { organization: OrganizationSummary }) {
   const drafts = useDrafts(organization.id), settings = useTeamSettings(organization.id), subscription = useSubscription(), navigate = useNavigate()
   const base = `/app/organizations/${organization.id}/schedule`
   const { pathname, search } = useLocation()
@@ -40,10 +41,11 @@ export function ScheduleTools({ organization }: { organization: OrganizationSumm
   if (organization.locationId) params.set('location', organization.locationId)
   const month = new URLSearchParams(search).get('month')
   if (month) params.set('month', month)
+  const draftActive = pathname === `${base}/drafts` || pathname.startsWith(`${base}/drafts/`)
   const planning = subscription.available('planning')
   if (!((settings.data?.discussionEnabled || drafts.data?.drafts.length) || canAccess(organization, 'drafts.view') || canAccess(organization, 'coverage.view'))) return null
-  return <div className="schedule-navigation__tools" aria-label="Инструменты расписания">
-    {((settings.data?.discussionEnabled || !!drafts.data?.drafts.length) || canAccess(organization,'drafts.view')) && <button type="button" aria-current={pathname === `${base}/drafts` ? 'page' : undefined} disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/drafts?${params}`) : subscription.request({ feature: 'planning' })}>Согласование графика{!planning && <LockBadge plan="BUSINESS" />}</button>}
-    {canAccess(organization,'coverage.view') && <button type="button" aria-current={pathname === `${base}/demand` ? 'page' : undefined} disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/demand?${params}`) : subscription.request({ feature: 'planning' })}>Потребность{!planning && <LockBadge plan="BUSINESS" />}</button>}
-  </div>
+  return <>
+    {((settings.data?.discussionEnabled || !!drafts.data?.drafts.length) || canAccess(organization,'drafts.view')) && <button type="button" aria-pressed={draftActive} className={draftActive ? 'active' : undefined} aria-current={draftActive ? 'page' : undefined} disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/drafts?${params}`) : subscription.request({ feature: 'planning' })}>Согласование графика{!planning && <LockBadge plan="BUSINESS" />}</button>}
+    {canAccess(organization,'coverage.view') && <button type="button" aria-pressed={pathname === `${base}/demand`} className={pathname === `${base}/demand` ? 'active' : undefined} aria-current={pathname === `${base}/demand` ? 'page' : undefined} disabled={subscription.pending} onClick={() => planning ? navigate(`${base}/demand?${params}`) : subscription.request({ feature: 'planning' })}>Потребность{!planning && <LockBadge plan="BUSINESS" />}</button>}
+  </>
 }

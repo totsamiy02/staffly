@@ -115,6 +115,28 @@ describe('monthly timesheet reconciliation and direct closure', () => {
     await prisma.workShift.update({ where: { id: f.shift.id }, data: { assignmentReadAt: new Date() } });
     assert.equal((await f.read()).changedSinceClose, false);
   });
+  it('confirms only the selected employee and rejects a stale or foreign selection', async () => {
+    const f = await fixture();
+    const user = await prisma.user.create({ data: { email: randomUUID()+'@example.test', passwordHash:'synthetic' } });
+    const colleague = await prisma.organizationMember.create({ data: { organizationId:f.org.id, userId:user.id, joinedAt:new Date('2020-01-01') } });
+    await prisma.locationMember.create({ data: { organizationId:f.org.id, memberId:colleague.id, locationId:f.org.locationId, joinedAt:new Date('2020-01-01') } });
+    const other = await prisma.workShift.create({ data: {
+      organizationId:f.org.id, locationId:f.org.locationId, memberId:colleague.id, createdByMemberId:f.member.id,
+      scheduledStartAt:f.shift.scheduledStartAt, scheduledEndAt:f.shift.scheduledEndAt
+    } });
+    const stale = await f.read();
+    await prisma.workShift.update({ where:{id:f.shift.id}, data: {attendance:'UNCONFIRMED', actualStartAt:null,actualEndAt:null,actualBreakMinutes:null} });
+    const confirm = (memberId:string,snapshotToken:string) => f.scope(() => actOnTimesheet(f.user.id,f.org.id,month,{
+      action:'CONFIRM', revision:0, memberId, snapshotToken
+    }));
+    await assert.rejects(confirm(f.member.id,stale.snapshotToken), /Данные изменились/);
+    const fresh = await f.read();
+    await assert.rejects(confirm(randomUUID(),fresh.snapshotToken), /Сотрудника нет/);
+    await confirm(f.member.id,fresh.snapshotToken);
+    assert.equal((await prisma.workShift.findUniqueOrThrow({where:{id:other.id}})).attendance,'UNCONFIRMED');
+    assert.equal((await prisma.workShift.findUniqueOrThrow({where:{id:f.shift.id}})).attendance,'WORKED');
+    await assert.rejects(confirm(f.member.id,fresh.snapshotToken), /изменился/);
+  });
   it('requires confirmed actual attendance, finished shifts and a completed calendar month', async () => {
     const f = await fixture();
     await prisma.workShift.update({

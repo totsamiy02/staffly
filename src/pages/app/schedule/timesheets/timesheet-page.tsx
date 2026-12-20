@@ -1,7 +1,10 @@
+import HelpTip from '../../../../component/ui/help-tip/help-tip.tsx'
 import MonthPicker from '../../../../component/ui/month-picker/month-picker.tsx';
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { WorkTimeRulesButton } from '../time/work-time-totals.tsx';
-import { workTimeStateNames } from '../../../../shared/work-time.ts';
+import MemberReview from './member-review.tsx'
+import SegmentedNav from '../../../../component/ui/segmented-nav/segmented-nav.tsx'
+import Select from '../../../../component/ui/select/select.tsx'
 import TimesheetDisclosure, { TimesheetFileIcon } from './timesheet-disclosure.tsx';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
@@ -11,10 +14,10 @@ import { canAccess } from '../../../../app/access/catalog.ts';
 import { useTimesheet } from '../../../../app/schedule/timesheets/queries.ts';
 import { absenceNames, attendanceNames } from '../../../../app/schedule/timesheets/types.ts';
 import { useSubscription } from '../../../../app/subscriptions/context.ts';
-import { monthKeyInZone, moveMonth, formatDuration, confirmedDuration } from '../../../../app/schedule/date-utils.ts';
+import { monthKeyInZone, formatDuration, confirmedDuration } from '../../../../app/schedule/date-utils.ts';
 import { invalidateOrganizationWork } from '../../../../app/live-query.ts';
 import { useFormSafety } from '../../../../app/forms/use-form-safety.ts';
-import { useTimeCorrection } from '../../../../app/schedule/time/time-correction-context.tsx';
+
 import type { OrganizationSummary } from '../../../../app/organizations/types.ts';
 import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx';
 import DocumentDialog from '../../../../component/ui/modal/document-dialog.tsx';
@@ -30,28 +33,31 @@ export default function TimesheetPage({ organization }: {
   organization: OrganizationSummary;
 }) {
   const [params, setParams] = useSearchParams();
+  const currentMonth = monthKeyInZone(new Date(), organization.location?.timezone ?? organization.timezone);
   const selectedMonth = params.get('month');
-  const month = selectedMonth && /^(20\d{2}|21\d{2})-(0[1-9]|1[0-2])$/.test(selectedMonth) ? selectedMonth : moveMonth(monthKeyInZone(new Date(), organization.timezone), -1);
+  const month = selectedMonth && /^(20\d{2}|21\d{2})-(0[1-9]|1[0-2])$/.test(selectedMonth) ? selectedMonth : currentMonth;
   const subscription = useSubscription();
   const available = subscription.available('timesheets');
   const permitted = canAccess(organization, 'timesheets.view');
   const [historyPage, setHistoryPage] = useState(1);
   const query = useTimesheet(organization.id, month, permitted && available && !subscription.pending && !subscription.error, historyPage);
   const { apiRequest, downloadFile } = useAuth(), client = useQueryClient();
-  const correction = useTimeCorrection();
+  const [tab,setTab] = useState('Сверка');
+  const [confirmation,setConfirmation] = useState<{id:string; next:()=>void; token:string} | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [reasonAction, setReasonAction] = useState<Action | null>(null);
   const [operation, setOperation] = useState<OperationState | null>(null);
   const data = query.data, period = data?.period, status = period?.status ?? 'OPEN';
+  const pendingMembers = data?.snapshot.members.filter(m => m.unconfirmedShifts).length ?? 0;
   const base = `/organizations/${organization.id}/schedule/timesheets/${month}`;
-  async function act(action: Action, reason?: string) {
+  async function act(action: Action, reason?: string, memberId?: string, token?: string) {
     setBusy(true);
     setError(null);
     try {
       const result = await apiRequest<{ version: number }>(base + '/action', {
         method: 'POST',
-        body: { action, revision: period?.revision ?? 0, snapshotToken: data?.snapshotToken, reason },
+        body: { action, revision: period?.revision ?? 0, snapshotToken: token ?? data?.snapshotToken, reason, memberId },
       });
       setHistoryPage(1);
       await invalidateOrganizationWork(client, organization.id);
@@ -65,7 +71,8 @@ export default function TimesheetPage({ organization }: {
       const target = action === 'CLOSE' ? 'CLOSED' : 'OPEN';
       if (refreshed.data?.period?.revision === (period?.revision ?? 0) + 1
         && refreshed.data.period.status === target
-        && refreshed.data.events.some(event => event.kind === action && event.actorMemberId === organization.viewerMemberId)) {
+        && refreshed.data.events.some(event => event.kind === action && event.actorMemberId === organization.viewerMemberId &&
+          (!memberId || (event.changes as {after?:{member_id?:string}} | null)?.after?.member_id===memberId))) {
         setError(null);
         return { version: refreshed.data.period.version };
       }
@@ -87,12 +94,14 @@ export default function TimesheetPage({ organization }: {
   }
   async function fixAndDownload() {
     const result = await act('CLOSE');
-    if (result) await download(result.version);
+    if (result) { setTab('История'); await download(result.version); }
   }
   function changeMonth(value: string) {
     setHistoryPage(1);
     setError(null);
     setOperation(null);
+    setReasonAction(null);
+    setConfirmation(null);
     setParams(current => { const next = new URLSearchParams(current); next.set('month', value); return next; });
   }
   if (subscription.pending) return <Skeleton label="Проверяем доступ…" variant="page" className="route-loading" />;
@@ -113,37 +122,49 @@ export default function TimesheetPage({ organization }: {
     {!permitted ? <div className="app-state">Для просмотра табеля требуется разрешение.</div> : <>
       <div className="timesheet-toolbar">
         <div className="timesheet-month">
-          <MonthPicker label="Месяц табеля" value={month} currentMonth={monthKeyInZone(new Date(), organization.timezone)}
+          <MonthPicker label="Месяц табеля" value={month} currentMonth={currentMonth}
             min="2000-01" max="2199-12" disabled={busy} onChange={changeMonth} />
         </div>
-        <span>
+        <HelpTip label="Точка и часовой пояс табеля">
           {data?.snapshot.location ?? organization.location?.name} · {data?.snapshot.timezone ?? organization.timezone}
-        </span>
-        <WorkTimeRulesButton />
+        </HelpTip>
+        <div className="sheet-tools">
+          <WorkTimeRulesButton />
+          {reportsPermitted && <TimesheetReports key={month} organization={organization} month={month} compact />}
+        </div>
       </div>
       {query.isPending ? <Skeleton label="Загружаем табель…" /> : query.isError ? <>
           <RequestErrorState error={query.error} onRetry={() => void query.refetch()} />
 
         </> : data && <>
-          <section className="timesheet-status" aria-label="Состояние табеля">
+          <div className="sheet-heading">
+            <SegmentedNav label="Разделы табеля">
+              {['Сверка','История','Выгрузка'].map(name=><button type="button" key={name}
+                disabled={busy} className={tab===name?'active':''} aria-pressed={tab===name} onClick={()=>setTab(name)}>{name}</button>)}
+            </SegmentedNav>
+            {tab==='Сверка' && status==='OPEN' && pendingMembers > 0 &&
+              <span>Осталось сверить сотрудников · {pendingMembers}</span>}
+          </div>
+          {(tab==='Выгрузка'||status==='CLOSED'||(tab==='Сверка'&&!!period?.version))&&<>
+          <section className="timesheet-status" data-compact={tab==='История'} aria-label="Состояние табеля">
             <div>
-              <span className={`timesheet-badge timesheet-badge--${status.toLowerCase()}`}>
+              {tab!=='История'&&<span className={`timesheet-badge timesheet-badge--${status.toLowerCase()}`}>
                 {statuses[status]}
-              </span>
+              </span>}
               <h2>
                 {status === 'CLOSED' ? `Зафиксирована версия ${period!.version}` : period?.version ? 'Исправление ранее закрытого периода' : 'Сверка перед выгрузкой'}
               </h2>
-              <p>
+              {tab!=='История'&&<p>
                 {status === 'CLOSED'
                   ? 'Excel содержит сохранённые часы и отсутствия. Для изменений откройте период повторно.'
                   : 'Проверьте часы и отсутствия. Фиксация сохранит версию и закроет период для изменений.'}
-              </p>
+              </p>}
               {status === 'CLOSED' && (data.snapshot.closure || data.snapshot.approval) && <p>
                 Зафиксировал: {data.snapshot.closure?.name ?? data.snapshot.approval?.reviewerName}
               </p>}
             </div>
             <div className="timesheet-actions">
-              {status === 'OPEN' && data.capabilities.close && <button
+              {status === 'OPEN' && (tab==='Выгрузка' || data.snapshot.members.length>0) && data.capabilities.close && <button
                 type="button"
                 className="app-primary"
                 disabled={busy || operation?.phase === 'downloading' || !!data.snapshot.issues.length}
@@ -159,11 +180,13 @@ export default function TimesheetPage({ organization }: {
             </div>
           </section>
 
+          </>}
           {data.changedSinceClose && <p className="timesheet-notice" role="status">После закрытия данные изменились. Сохранённая версия не изменена; требуется проверка и новая версия табеля.</p>}
           {error != null && <p role="alert" className="form-inline-error">
             <RequestErrorMessage error={error} />
           </p>}
           <OperationStatus state={operation} />
+          {tab==='Выгрузка'&&<>
           <div className="timesheet-metrics">
             <article>
               <span>Сотрудников</span>
@@ -190,111 +213,38 @@ export default function TimesheetPage({ organization }: {
               </strong>
             </article>
           </div>
-          {status !== 'CLOSED' && <section className="timesheet-checks">
-            <header>
-              <h2>Проверка периода <small>
-                {data.snapshot.issues.length ? `Замечаний: ${data.snapshot.issues.length}` : 'Готов к фиксации'}
-              </small>
-              </h2>
-              {status === 'OPEN' && data.capabilities.export && data.capabilities.actual && data.snapshot.shifts.some(shift => shift.attendance === 'UNCONFIRMED') && <button type="button" className="app-secondary" disabled={busy} onClick={() => period?.version ? setReasonAction('CONFIRM') : void act('CONFIRM')}>Подтвердить по плану</button>}
-            </header>
-            {data.snapshot.issues.length ? <ul>
-              {data.snapshot.issues.slice(0, 30).map((issue, index) => <li key={`${issue.code}:${index}`}>
-                <span>
-                  {issue.message}
-                </span>
-                {issue.shiftId && status === 'OPEN' && data.capabilities.actual && <button type="button" className="app-secondary" onClick={() => correction?.open(issue.shiftId!, organization.locationId!)}>Исправить время</button>}{issue.requestId && <Link className="app-secondary timesheet-request-link" to={`/app/organizations/${organization.id}/requests?tab=incoming&request=${issue.requestId}`}>Открыть заявку</Link>}
-              </li>)}
-            </ul> : <p>Все смены подтверждены, влияющих нерешённых заявок нет.</p>}
-          </section>}
-          <section className="timesheet-content">
-            <h2>Учёт по сотрудникам</h2>
-            {data.snapshot.members.length ? <div className="timesheet-table-scroll" tabIndex={0} aria-label="Табель сотрудников">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Сотрудник</th>
-                    <th>План</th>
-                    <th>Факт</th>
-                    <th>Без подтверждения</th>
-                    <th>Неявки</th>
-                    <th>Отпуск, дн.</th>
-                    <th>Болезнь, дн.</th>
-                    <th>Прочие, дн.</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.snapshot.members.map(member => <tr key={member.id}>
-                    <th scope="row">
-                      <strong>
-                        {member.name}
-                      </strong>
-                      <small>
-                        {member.number ? `№ ${member.number}` : 'Без табельного номера'}{member.former ? ' · Бывший' : ''}
-                      </small>
-                      {member.positions && <small>
-                        {member.positions}
-                      </small>}
-                    </th>
-                    <td>
-                      {formatDuration(member.plannedMinutes)}
-                    </td>
-                    <td>
-                      {member.confirmedShifts === 0 ? '—' : formatDuration(member.actualMinutes)}
-                    </td>
-                    <td>{member.unconfirmedShifts ?? 0}</td>
-                    <td>
-                      {member.noShows}
-                    </td>
-                    <td>
-                      {member.vacationDays}
-                    </td>
-                    <td>
-                      {member.sickDays}
-                    </td>
-                    <td>
-                      {member.otherAbsenceDays}
-                    </td>
-                  </tr>)}
-                </tbody>
-              </table>
-            </div> : <p className="timesheet-empty">За этот месяц нет сотрудников и данных для выбранной точки.</p>}<p className="timesheet-footnote">Перерывы включены в длительность. Отпуск указан без праздничных дней. Отсутствия не вычитаются из часов автоматически.</p>
-          </section>
-          <TimesheetDisclosure title="Смены" count={data.snapshot.shifts.length}>
-            <ul>
-              {data.snapshot.shifts.map(shift => <li key={shift.id}>
-                <div>
-                  <strong>
-                    {shift.name}
-                  </strong>
-                  <small>
-                    {shift.date.split('-').reverse().join('.')} · {shift.accounting ? workTimeStateNames[shift.accounting.state] : attendanceNames[shift.attendance]} · факт {shift.accounting?.confirmedMinutes === null ? '—' : formatDuration(shift.actualMinutes)}
-                  </small>
-                </div>
-                {status === 'OPEN' && data.capabilities.actual && <button type="button" className="app-secondary" onClick={() => correction?.open(shift.id, organization.locationId!)}>Исправить время</button>}
-              </li>)}
-            </ul>
-          </TimesheetDisclosure>
-          <TimesheetDisclosure title="Отсутствия" count={data.snapshot.absences.length}>
-            <ul>
-              {data.snapshot.absences.map(item => <li key={item.id}>
-                <div>
-                  <strong>
-                    {item.name} · {absenceNames[item.type] ?? 'Отсутствие'}
-                  </strong>
-                  <small>
-                    {item.overlapStart} — {item.overlapEnd} · {item.days} календарных дн.</small>
-                </div>
-              </li>)}
-            </ul>
-          </TimesheetDisclosure>
+          </>}
+          {status!=='CLOSED'&&tab!=='История'&&(data.snapshot.issues.length>0 || data.snapshot.shifts.length>0)&&<div className="sheet-checks">
+            {!data.snapshot.issues.length ? <strong>Готов к фиксации</strong> :
+              <strong>Замечаний: {data.snapshot.issues.length}</strong>}
+            {data.snapshot.issues.filter(issue=>!issue.shiftId && !issue.requestId).map((issue,i)=><span key={i}>{issue.message}</span>)}
+            {data.snapshot.issues.some(issue=>issue.requestId)&&<div className="sheet-note">
+              На закрытие влияют нерешённые заявки. <Link to={`/app/organizations/${organization.id}/requests?tab=incoming&location=${organization.locationId}`}>Открыть входящие</Link>
+            </div>}
+            {tab==='Выгрузка'&&data.snapshot.issues.length>0&&<button className="app-secondary" onClick={()=>setTab('Сверка')}>Вернуться к сверке</button>}
+          </div>}
+          {tab==='Сверка'&&<MemberReview onReady={()=>setTab('Выгрузка')} key={organization.id+':'+organization.locationId+':'+month} data={data} busy={busy} organization={organization}
+            onConfirm={(id,next)=>{
+              if(period?.version){setConfirmation({id,next,token:data.snapshotToken});setReasonAction('CONFIRM')}
+              else void act('CONFIRM',undefined,id).then(result=>{if(result)next()})
+            }}/>}
+          {tab==='История'&&<div className="period-archive">
+          <div className="archive-heading">
+            <h2>Закрытые версии</h2>
+            <HelpTip label="Об архиве Excel">Каждая версия хранит данные на момент закрытия. Оперативные отчёты в архив не входят.</HelpTip>
+            <div className="timesheet-month">
+              <Select value={month} aria-label="Месяц архива" onChange={event=>changeMonth(event.target.value)}>
+                {[...new Set([month,...data.archivedMonths])].map(value=><option key={value} value={value}>{new Date(value+'-01T12:00Z').toLocaleDateString('ru',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}
+              </Select>
+            </div>
+          </div>
+          {!data.versions.length&&<p className="timesheet-empty">За этот месяц нет закрытых версий.</p>}
           {!!data.versions.length && <section className="timesheet-versions" aria-label="Закрытые версии">
-            <header><h2>Закрытые версии</h2><span>{data.versions.length}</span></header>
             <div className="timesheet-version-list">
               {data.versions.map(version => <article className="timesheet-version" key={version.version}>
                 <span className="timesheet-file-icon"><TimesheetFileIcon /></span>
                 <div className="timesheet-version__identity">
-                  <div><strong>Табель · версия {version.version}</strong><span className="timesheet-version__state">{version.version === period?.version ? status === 'CLOSED' ? 'Текущая' : 'На исправлении' : 'Предыдущая'}</span></div>
+                  <div><strong>Версия {version.version}</strong><span className="timesheet-version__state">{version.version === period?.version ? status === 'CLOSED' ? 'Текущая' : 'На исправлении' : 'Предыдущая'}</span></div>
                   <small>{new Date(version.closedAt).toLocaleString('ru-RU', { timeZone: data.snapshot.timezone, dateStyle: 'medium', timeStyle: 'short' })} · Excel</small>
                 </div>
                 {data.capabilities.export && (status !== 'CLOSED' || version.version !== period?.version) && <button type="button" className="app-secondary" disabled={operation?.phase === 'downloading'} onClick={() => void download(version.version)}>
@@ -310,7 +260,8 @@ export default function TimesheetPage({ organization }: {
               <article>
                 <header><strong>{eventNames[event.kind] ?? event.kind}</strong><time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString('ru-RU', { timeZone: data.snapshot.timezone, dateStyle: 'medium', timeStyle: 'short' })}</time></header>
                 <span className="timesheet-event__actor">{event.actorName}</span>
-                <p>{event.reason}</p>
+                {event.reason && !(event.kind==='CLOSE' && event.reason==='Версия табеля зафиксирована')
+                  && !(event.kind==='CONFIRM' && event.reason==='Подтверждено по плану') && <p>{event.reason}</p>}
                 {event.changes != null && <TimesheetDisclosure title="Посмотреть изменения" compact><ChangeDetails changes={event.changes} timezone={data.snapshot.timezone} /></TimesheetDisclosure>}
               </article>
             </li>)}</ol> : <p className="timesheet-empty">Действий с периодом пока нет.</p>}
@@ -320,10 +271,16 @@ export default function TimesheetPage({ organization }: {
               <button type="button" className="app-secondary" disabled={busy || historyPage >= data.historyPagination.pages} onClick={() => setHistoryPage(page => page + 1)}>Более ранние события</button>
             </nav>}
           </section>
-          {reasonAction && <ReasonDialog key={`${month}:${reasonAction}`} action={reasonAction} busy={busy} error={error} onClose={() => { setReasonAction(null); setError(null); }} onSubmit={async reason => Boolean(await act(reasonAction, reason))} />}
+          </div>}
+          {reasonAction && <ReasonDialog key={`${month}:${reasonAction}`} action={reasonAction} busy={busy} error={error} onClose={() => { setReasonAction(null); setConfirmation(null); setError(null); }} onSubmit={async reason => {
+            const result=await act(reasonAction,reason,confirmation?.id,confirmation?.token)
+            if(result && reasonAction==='CONFIRM')confirmation?.next()
+            if(result && reasonAction==='REOPEN')setTab('Сверка')
+            return Boolean(result)
+          }} />}
         </>}
     </>}
-    {reportsPermitted && <TimesheetReports organization={organization} month={month} compact />}
+
   </section>;
 }
 function ReasonDialog({ action, busy, error, onClose, onSubmit }: {

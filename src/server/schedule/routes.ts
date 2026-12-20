@@ -163,8 +163,8 @@ router.patch('/organizations/:organizationId/shifts/:shiftId', mutationLimiter, 
 
 router.post('/organizations/:organizationId/shifts/:shiftId/cancel', mutationLimiter, async (request, response) => {
   const { organizationId, shiftId } = parse(shiftParams, request.params)
-  const { reason } = parse(cancelShiftBody, request.body)
-  response.json({ shift: await cancelShift(auth(request).userId, organizationId, shiftId, reason) })
+  const { reason, expectedUpdatedAt } = parse(cancelShiftBody, request.body)
+  response.json({ shift: await cancelShift(auth(request).userId, organizationId, shiftId, reason, expectedUpdatedAt) })
 })
 
 router.post('/organizations/:organizationId/shifts/:shiftId/actual', mutationLimiter, async (request, response) => {

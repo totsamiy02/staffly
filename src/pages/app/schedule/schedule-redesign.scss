@@ -266,7 +266,5 @@
   padding-bottom: 12px;
   border-bottom: 1px solid var(--theme-border, #dedce2);
   > strong { padding: 2px 3px; color: var(--theme-muted, #62616a); font-size: 12px; }
-  .schedule-navigation__tools { display: grid; gap: 5px; }
   button { justify-content: flex-start; min-height: 38px; text-align: left; }
-  .schedule-navigation__tools button { padding: 8px 11px; }
 }
