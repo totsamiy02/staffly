@@ -196,9 +196,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!presenceUserId || !liveEnabled) return
     return startLiveStream({
-      open: signal => requestWithSession(token => fetch(`/api/live${liveOrganizationId ? `?organizationId=${liveOrganizationId}` : ''}`, {
-        signal, credentials: 'same-origin', cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {},
-      }), () => tokenRef.current, refresh),
+      open: async signal => {
+        const response = await requestWithSession(token => fetch(`/api/live${liveOrganizationId ? `?organizationId=${liveOrganizationId}` : ''}`, {
+          signal, credentials: 'same-origin', cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }), () => tokenRef.current, refresh)
+        // A tab connecting after removal misses the access reset. Recheck the
+        // workspace itself without refreshing every private resource on retries.
+        if (!signal.aborted && liveOrganizationId && response.status === 404) {
+          void queryClient.invalidateQueries({
+            queryKey: ['organization', liveOrganizationId],
+            predicate: query => query.state.status === 'success',
+          })
+        }
+        return response
+      },
       onReady: () => {
         setLiveConnected(true)
         void refreshLiveQueries(queryClient)

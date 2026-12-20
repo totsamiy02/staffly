@@ -189,6 +189,18 @@ export async function checkLifecycleBoundaries({ browser, page, origin, base, lo
       })
       await prisma.document.update({ where: { id: docId }, data: { visibility: 'ORGANIZATION', audienceMemberIds: [] } })
       await employee.goto(documentUrl)
+      // One tab is already subscribed. The other opens its stream after removal
+      // and cannot receive the earlier access reset.
+      await background.addInitScript(url => {
+        if (location.href !== url) return
+        const send = window.fetch.bind(window)
+        const gate = Promise.withResolvers()
+        window.resumeStream = gate.resolve
+        window.fetch = async (input, options) => {
+          if (String(input).startsWith('/api/live?')) await gate.promise
+          return send(input, options)
+        }
+      }, documentUrl)
       await background.goto(documentUrl)
       for (const target of [employee, background]) {
         await expect(target.locator('.document-viewer h2')).toHaveText(privateTitle)
@@ -202,6 +214,10 @@ export async function checkLifecycleBoundaries({ browser, page, origin, base, lo
         choices: [{ shiftId: future.id, action: 'cancel' }],
         keepCurrent: true, acknowledgeDrafts: true, acknowledgeWorkload: true,
       }))
+      const deniedStream = background.waitForResponse(response =>
+        new URL(response.url()).pathname === '/api/live' && response.status() === 404)
+      await background.evaluate(() => window.resumeStream())
+      await deniedStream
       const history = await prisma.workShift.findUniqueOrThrow({ where: { id: past.id } })
       assert.equal(history.status, past.status)
       assert.equal(history.memberId, person.id)
@@ -209,7 +225,7 @@ export async function checkLifecycleBoundaries({ browser, page, origin, base, lo
       assert.deepEqual(history.actualEndAt, pastEnd)
       assert.equal((await prisma.workShift.findUniqueOrThrow({ where: { id: future.id } })).status, 'CANCELLED')
       for (const target of [employee, background]) {
-        await expect(target.locator('.workspace-load-error')).toBeVisible({ timeout: 20000 })
+        await expect(target.locator('.workspace-load-error h1')).toHaveText('Нет доступа или организация удалена', { timeout: 20000 })
         await expect(target.locator('.document-viewer')).toHaveCount(0)
       }
       assert.equal((await employee.request.get(`${origin}${api}/documents/${docId}?locationId=${fixture.org.locationId}`, { headers: { Authorization: authorization } })).status(), 404)
