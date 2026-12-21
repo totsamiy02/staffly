@@ -47,6 +47,7 @@ export async function runAvailability({ prisma, env, root, temporary, output, op
     const [width, height] = sizes[viewport]
     const context = await browser.newContext({ viewport: { width, height }, locale: 'ru-RU', reducedMotion: 'reduce' })
     await context.addInitScript(value => {
+      if (location.href === 'about:blank') return
       localStorage.setItem('staffly.theme', value)
       localStorage.setItem('staffly-cookie-consent', 'necessary')
     }, theme)
@@ -335,16 +336,20 @@ export async function runAvailability({ prisma, env, root, temporary, output, op
           })
           if (viewport === 'desktop') {
             await check('locked plan does not fetch availability or reopen a tariff popup on focus', async () => {
+              // Unmount the paid workspace before changing the plan. Its reopened
+              // dialog may still be starting requests when the route becomes visible.
+              await page.goto('about:blank')
               await prisma.organizationSubscription.update({ where: { organizationId: org.id }, data: { plan: 'FREE', periodStart: null, periodEnd: null, trialEndsAt: null } })
-              let reads = 0
-              page.on('request', request => { if (request.url().includes('/api/') && /\/availability(?:-members|\/)/.test(request.url())) reads++ })
+              const reads = []
+              page.on('request', request => { if (request.url().includes('/api/') && /\/availability(?:-members|\/)/.test(request.url())) reads.push(new URL(request.url()).pathname) })
               await page.goto(availabilityUrl)
               await expect(page.getByRole('dialog', { name: 'Доступность сотрудников', exact: true })).toContainText('Доступно на тарифах')
-              assert.equal(reads, 0)
+              assert.deepEqual(reads, [])
               await page.getByRole('dialog').getByRole('button', { name: 'Отмена', exact: true }).click()
               await page.evaluate(() => window.dispatchEvent(new Event('focus')))
               await expect(page.getByRole('dialog')).toHaveCount(0)
               await shot(page, 'locked-plan')
+              assert.deepEqual(reads, [])
             })
           }
         } catch (error) {
