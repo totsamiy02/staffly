@@ -6,8 +6,10 @@ import pixelmatch from 'pixelmatch'
 // Keep input data and dates fixed for these cases. Other routes still produce
 // diagnostic screenshots, without silently turning them into approved baselines.
 const cases = new Set(['auth', 'register', 'forgot', 'account-profile', 'controls'])
+export const comparisonRoutes = [...cases, 'documents', 'settings-schedule', 'requests-mine']
 export async function visualRegression({ page, root, output, browser, version, preset, name, theme, update }) {
-  if (!cases.has(name) || !['desktop', 'mobile'].includes(preset)) return null
+  const selected = process.env.VISUAL_REFERENCE_DIR ? comparisonRoutes.includes(name) : cases.has(name)
+  if (!selected || !['desktop', 'mobile'].includes(preset)) return null
   const directory = path.join(root, 'tests/interface/baselines', `${process.platform}-${process.arch}`, browser)
   const key = `${theme}-${preset}-${name}`
   const baseline = path.join(directory, key + '.png'), metadata = path.join(directory, key + '.json')

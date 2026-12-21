@@ -10,7 +10,7 @@ import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { interfaceRoutes } from './routes.mjs'
 import { modalScenarios } from './modal-scenarios.mjs'
-import { visualRegression } from './visual-regression.mjs'
+import { comparisonRoutes, visualRegression } from './visual-regression.mjs'
 import { publicScenarios } from './public-scenarios.mjs'
 import { requireMatchingSelection, testSelection } from '../support/test-selection.mjs'
 
@@ -63,15 +63,21 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
   const { default: AxeBuilder } = await import('@axe-core/playwright')
   const { interfaceFixtures } = await import('./fixtures.ts')
   const fixture = await interfaceFixtures()
+  const comparing = Boolean(process.env.VISUAL_REFERENCE_DIR)
+  if (comparing) {
+    // Default location colours depend on the randomly generated location IDs.
+    await prisma.organizationLocation.updateMany({ where: { organizationId: fixture.org.id }, data: { color: 'teal' } })
+    await prisma.organizationLocation.update({ where: { id: fixture.org.locationId }, data: { color: 'cyan' } })
+  }
   const availableRoutes = interfaceRoutes(fixture)
   requireMatchingSelection(selectedRoutes, part => availableRoutes.some(([name]) => name.includes(part)), 'routes')
-  const routes = availableRoutes.filter(([name]) => !selectedRoutes || selectedRoutes.some(part => name.includes(part)))
+  const routes = availableRoutes.filter(([name]) => comparing ? comparisonRoutes.includes(name) : !selectedRoutes || selectedRoutes.some(part => name.includes(part)))
   assert(routes.length && presets.length, 'No interface routes or viewports selected')
   const port = await freePort(), origin = `http://127.0.0.1:${port}`
   env.APP_ORIGIN = origin
   const api = await startApi(), apiPort = Number(new URL(api).port)
   const { devApiProxy } = await import('../../scripts/dev-api-proxy.ts')
-  const server = await createServer({ configFile: false, root, cacheDir: path.join(temporary, 'vite-cache'), plugins: [react(), devApiProxy(apiPort)], server: { host: '127.0.0.1', port, strictPort: true, watch: { ignored: ['**/artifacts/**', '**/storage/**', '**/docs/**', '**/src/server/**', '**/src/generated/**'] } }, logLevel: 'error' })
+  const server = await createServer({ configFile: false, root: process.env.VISUAL_APP_ROOT || root, cacheDir: path.join(temporary, 'vite-cache'), plugins: [react(), devApiProxy(apiPort)], server: { host: '127.0.0.1', port, strictPort: true, watch: { ignored: ['**/artifacts/**', '**/storage/**', '**/docs/**', '**/src/server/**', '**/src/generated/**'] } }, logLevel: 'error' })
   await server.listen()
   await writeFile(path.join(output, 'fixture.json'), JSON.stringify({ origin, organizationId: fixture.org.id, email: fixture.owner.email }), { mode: 0o600 })
   console.log(`Isolated interface server: ${origin}`)
@@ -119,6 +125,13 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
               try {
                 await page.goto(origin + route, { waitUntil: 'domcontentloaded' }); await settle(page)
                 assert.equal(await page.locator('html').getAttribute('data-theme'), theme, 'The requested theme did not initialize')
+                if (comparing) {
+                  const comparison = await visualRegression({ page, root: process.env.VISUAL_REFERENCE_DIR, output, browser: name, version: browser.version(), preset, name: routeName, theme, update: options['update-visual'] === 'true' })
+                  assert(comparison, 'Missing comparison for '+routeName)
+                  results.visual.push(comparison)
+                  await save()
+                  continue
+                }
                 entry.geometry = await pageGeometry(page)
                 if (options.trace === 'true') entry.loading = await collectLoading(page)
                 if (options.responsive === 'true') {
@@ -203,6 +216,7 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
               if (options.quiet !== 'true') console.log(JSON.stringify({ browser: name, preset, route: routeName, violations: entry.violations.map(v => v.id), overflow: entry.geometry?.scrollWidth > width + 2, error: entry.error?.slice(0, 200) }))
               await save()
             }
+            if (comparing) continue
             if (routes.some(([route]) => route === 'documents') && routes.some(([route]) => route === 'settings-locations')) {
               const nameOfCheck = 'workspace-documents-settings-navigation'
               try {
@@ -242,6 +256,7 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
         }
       } finally { await browser.close() }
     }
+    if (comparing) assert.equal(results.visual.length, comparisonRoutes.length * presets.length * selectedBrowsers.length, 'Incomplete screenshot set')
     results.passed = results.errors.length === 0 && results.checks.every(check => check.passed) && results.visual.every(check => check.passed) && results.pages.every(p => !p.error && !p.violations.length && p.geometry.scrollWidth <= p.geometry.viewport.width + 2 && !p.geometry.smallFields.length && !p.geometry.oversizedControlIcons.length && !p.geometry.themeOverlapsForm && !p.focus?.positiveTabIndexes)
     console.log(JSON.stringify({ interface: results.passed ? 'PASS' : 'FAIL', states: results.pages.length, keyboardChecks: results.checks.length, visualComparisons: results.visual.length, errors: results.errors.length }))
     await save()

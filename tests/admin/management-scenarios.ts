@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp,rm,writeFile,readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { Pool } from 'pg'
+import { Pool } from 'pg'
 import { runBackupMaintenance } from '../../src/server/admin/management/backup-runner.ts'
 import { checkDatabaseRestore } from '../../scripts/database-restore-check.ts'
 type Browser={userId:string;email:string;cookies:Map<string,string>;ready:()=>Promise<unknown>;request:(path:string,body?:unknown,extra?:Record<string,string>)=>Promise<Response>}
@@ -118,12 +118,22 @@ export function managementScenarios({account,db,codes,password}:{account:(admin?
   // The operator fixture requests a genuine dump; password/email queueing is tested above.
   await db.query("INSERT INTO staffly_admin.backup_jobs(id,kind,requested_by) VALUES($1,'CREATE',$2)",[jobId,browser.userId])
   try{
+   const snapshot = async (pool: Pool) => (await pool.query(`
+    SELECT (SELECT array_agg(id ORDER BY id) FROM public.users) AS users,
+           (SELECT array_agg(id ORDER BY id) FROM public.organizations) AS organizations,
+           (SELECT array_agg(id ORDER BY id) FROM public.stored_files) AS files,
+           (SELECT installation_id FROM staffly_admin.management_state WHERE id=1) AS installation,
+           (SELECT array_agg(migration_name ORDER BY migration_name) FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS migrations
+   `)).rows[0]
+   const original = await snapshot(db)
    const result=await runBackupMaintenance(options);assert.equal(result.status,'succeeded',JSON.stringify(result));const backup=(await db.query('SELECT * FROM staffly_admin.backups WHERE id=$1',[jobId])).rows[0];assert(backup.verified_at);assert(backup.size_bytes>0)
    const file=path.join(directory,backup.file_key),content=await readFile(file);assert.equal(content.subarray(0,5).toString(),'PGDMP')
    const targetName='restore_'+randomUUID().replaceAll('-',''),targetUrl=new URL(url);targetUrl.pathname='/'+targetName
    await db.query('CREATE DATABASE '+targetName)
    try{
     const restored=await checkDatabaseRestore({targetUrl:targetUrl.toString(),directory,backupId:jobId,sha256:backup.sha256,pgBin:options.pgBin});assert.equal(restored.restored,true);assert(restored.users>0);assert(restored.organizations>0)
+    const copy = new Pool({ connectionString: targetUrl.toString() })
+    try { assert.deepEqual(await snapshot(copy), original) } finally { await copy.end() }
     await assert.rejects(checkDatabaseRestore({targetUrl:targetUrl.toString(),directory,backupId:jobId,sha256:backup.sha256,pgBin:options.pgBin}),/not empty/)
    }finally{await db.query('DROP DATABASE '+targetName)}
    const verify=await browser.request(root+'/backups/'+jobId+'/verify',{confirm:true,sha256:backup.sha256});assert.equal(verify.status,200,await verify.clone().text());assert.equal((await runBackupMaintenance(options)).status,'succeeded')
