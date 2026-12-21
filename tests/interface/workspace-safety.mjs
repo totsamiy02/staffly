@@ -98,6 +98,10 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
           try {
             await page.goto(origin + base + '/events' + location)
             await expect(page.getByRole('button', { name: 'Открыть профиль', exact: true })).toBeVisible({ timeout: 20000 })
+            if (selectsGroup('daily:')) {
+              const { checkDailyUse } = await import('./daily-use.mjs')
+              await checkDailyUse({ browser, contextOptions, page, origin, fixture, prisma, check, expect, result, name, viewport, output, addBrowserSession })
+            }
             if (selectsGroup('endurance:')) {
               const { checkEndurance } = await import('./workspace-endurance.mjs')
               await checkEndurance({ page, origin, fixture, prisma, check, expect, result, name, viewport })
@@ -496,6 +500,10 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
                 await cancel()
               } finally { await page.evaluate(() => { window.__restoreSafetyStorage?.(); delete window.__restoreSafetyStorage }) }
             })
+            if (selectsGroup('release-boundaries:')) {
+              const { checkReleaseBoundaries } = await import('./release-boundaries.mjs')
+              await checkReleaseBoundaries({ browser, page, context, contextOptions, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
+            }
             await check('settings preserve profile edits, protect passwords and clear private state on logout', async () => {
               await page.goto(origin + '/app/settings')
               await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
@@ -527,10 +535,6 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
               const { checkLifecycleBoundaries } = await import('./lifecycle-boundaries.mjs')
               await page.goto(origin + base + location)
               await checkLifecycleBoundaries({ browser, page, origin, base, location, fixture, prisma, check, expect, result, output, name, viewport })
-            }
-            if (selectsGroup('release-boundaries:')) {
-              const { checkReleaseBoundaries } = await import('./release-boundaries.mjs')
-              await checkReleaseBoundaries({ browser, page, context, contextOptions, origin, fixture, points, prisma, check, expect, result, output, name, viewport })
             }
             requireMatchingSelection(selected, entry => completedLabels.some(label => label.includes(entry)), 'checks')
             assert(completedLabels.length > 0, `No workspace checks ran for ${name}/${viewport}`)

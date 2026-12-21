@@ -1,3 +1,4 @@
+import { holdRequests } from './hold-requests.mjs'
 export async function modalScenarios({ page, origin, fixture, capture }) {
   const base = `/app/organizations/${fixture.org.id}`
   await checkScheduleDayLinks({ page, origin, base, fixture, capture })
@@ -103,28 +104,24 @@ async function checkScheduleDayLinks({ page, origin, base, fixture, capture }) {
   const day = `${month}-12`
   const link = `${origin}${schedule}?month=2025-01&day=${day}`
   const scheduleRequest = url => url.pathname === `/api${schedule.slice('/app'.length)}`
-  const responseGate = Promise.withResolvers()
-  const delaySchedule = async route => {
-    await responseGate.promise
-    await route.continue()
-  }
-  await page.route(scheduleRequest, delaySchedule)
+  const resume = await holdRequests(page, scheduleRequest)
+  let released = false
   try {
     await page.goto(link)
     const dialog = page.getByRole('dialog', { name: /Расписание на день:/ })
     await dialog.waitFor()
     const falseEmpty = await dialog.getByText('Свободный день', { exact: true }).isVisible()
-    const pending = await dialog.getByRole('status').filter({ hasText: 'Загружаем расписание' }).isVisible()
-    await capture('schedule-day-loading', page, pending && !falseEmpty ? undefined : 'The day dialog presented a pending schedule as empty.')
-    responseGate.resolve()
+    const pending = await dialog.getByRole('status', { name: /Загружаем расписание/ }).isVisible()
+    await capture('schedule-day-loading', page, pending && !falseEmpty ? undefined : 'The day dialog presented a pending schedule as empty.', { loading: true })
+    released = true
+    await resume()
     await dialog.locator('.day-schedule-card').first().waitFor()
     await capture('schedule-day-loaded', page)
     await dialog.getByRole('button', { name: 'Закрыть расписание дня' }).click()
     await dialog.waitFor({ state: 'hidden' })
     if (new URL(page.url()).searchParams.has('day')) throw new Error('Closing a linked day left the dialog in the URL.')
   } finally {
-    responseGate.resolve()
-    await page.unroute(scheduleRequest, delaySchedule)
+    if (!released) await resume()
   }
 
   const failSchedule = route => route.abort('failed')

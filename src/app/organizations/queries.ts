@@ -56,14 +56,15 @@ export function useNotificationHistory(options: { limit?: number; cursor?: strin
   return useQuery({ ...liveQueryOptions, queryKey: ['notifications', options, options.organizationId ? filterLocationId : undefined], queryFn: () => apiRequest<import('./types.ts').NotificationPage>(`/notifications?${params}`), enabled: Boolean(user) })
 }
 
-export function useNotificationActions(organizationId?: string) {
+export function useNotificationActions(organizationId?: string, category?: string, locationId?: string | null) {
   const [removingId, setRemovingId] = useState<string | null>(null)
-  const { apiRequest } = useAuth()
+  const { apiRequest, locationId: activePoint } = useAuth()
+  const point = locationId === undefined ? activePoint : locationId
   const client = useQueryClient()
   const refresh = () => Promise.all(['notifications', 'invitations', 'organizations'].map(key => client.invalidateQueries({ queryKey: [key] })))
   const read = useMutation({ mutationFn: ({ id, unread = false }: { id: string; unread?: boolean }) => apiRequest(`/notifications/${id}/read`, { method: 'POST', body: { unread, organizationId } }), onSuccess: refresh })
   const invitation = useMutation({ mutationFn: ({ id, action }: { id: string; action: 'accept' | 'reject' }) => apiRequest(`/invitations/${id.replace('invite:', '')}/${action}`, { method: 'POST', body: {} }), onSuccess: refresh })
-  const readAll = useMutation({ mutationFn: () => apiRequest('/notifications/read-all', { method: 'POST', body: { organizationId } }), onSuccess: refresh })
+  const readAll = useMutation({ mutationFn: () => apiRequest('/notifications/read-all', { method: 'POST', body: { organizationId, category, locationId: organizationId ? point ?? undefined : undefined } }), onSuccess: refresh })
   const remove = useMutation({ mutationFn: async (id: string) => { await apiRequest(`/notifications/${id}${organizationId ? `?organizationId=${organizationId}` : ''}`, { method: 'DELETE' }); setRemovingId(id); await new Promise(resolve => window.setTimeout(resolve, 180)) }, onSuccess: refresh })
   return { read, invitation, readAll, remove, removingId, error: invitation.error || read.error || readAll.error || remove.error }
 }

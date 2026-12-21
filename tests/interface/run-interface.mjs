@@ -213,8 +213,9 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                 await ownerPage.screenshot({ path: path.join(output, name + '-' + preset + '-workspace-navigation-failure.png') })
               }
             }
-            const captureState = async (caseName, page, error) => {
-              await page.waitForFunction(() => !document.querySelector('[aria-modal=true] .staffly-skeleton'))
+            const captureState = async (caseName, page, error, { loading = false } = {}) => {
+              if (loading) await page.locator('[aria-modal=true] .staffly-skeleton').first().waitFor()
+              else await page.waitForFunction(() => !document.querySelector('[aria-modal=true] .staffly-skeleton'))
               await page.waitForTimeout(220)
               const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
               const entry = { browser: name, preset, name: caseName, route: 'dialog', error, geometry: await pageGeometry(page), violations: audit.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary, html: n.html })) })) }

@@ -1953,6 +1953,29 @@ describe('locations, teams and point authorization', { concurrency: false }, () 
     await expectCode(() => atPoint(f, f.second.id, () => getRequest(admin.id, f.organizationId, request.id)), 'REQUEST_NOT_FOUND')
     await expectCode(() => atPoint(f, f.first.id, () => updateOrganization(admin.id, f.organizationId, { name: 'Нельзя', description: null, timezone: 'Europe/Moscow', contactEmail: null, phone: null, website: null, address: null })), 'INSUFFICIENT_PERMISSIONS')
   })
+  it('marks only unread notifications in the displayed point and category across all pages', async () => {
+    const f = await locationFixture()
+    const { organizationId } = f
+    const scope = { organizationId, locationId: f.first.id, category: 'ORGANIZATION' }
+    const invite = (locationId: string) => prisma.organizationInvite.create({ data: {
+      organizationId, locationId, invitedByUserId: owner.id, invitedEmail: member.email,
+      type: 'EMAIL', acceptedAt: new Date(), acceptedByUserId: member.id, tokenHash: crypto.randomUUID(), expiresAt: new Date(Date.now() + 86400000),
+    } })
+    const first = await invite(f.first.id)
+    const earlier = await invite(f.first.id)
+    const second = await invite(f.second.id)
+    const other = await prisma.accountNotification.create({ data: {
+      userId: member.id, organizationId, type: 'REQUEST_CREATED', title: 'Заявка', message: 'В другой категории',
+    } })
+    const inbox = () => listNotificationHistory(member.id, member.email, { ...scope, limit: 1, unread: true })
+    assert.ok((await inbox()).nextCursor)
+    assert.equal((await inbox()).unreadCount, 2)
+    await updateAllNotifications(member.id, member.email, scope)
+    assert.equal((await inbox()).unreadCount, 0)
+    for (const id of [first.id, earlier.id]) assert.ok((await prisma.organizationInvite.findUniqueOrThrow({ where: { id } })).readAt)
+    assert.equal((await prisma.organizationInvite.findUniqueOrThrow({ where: { id: second.id } })).readAt, null)
+    assert.equal((await prisma.accountNotification.findUniqueOrThrow({ where: { id: other.id } })).readAt, null)
+  })
   it('separates point and shared documents on lists, direct IDs and byte delivery', async () => {
     const f = await locationFixture()
     const metadata = { displayName: 'Инструкция', folderId: null, visibility: 'ORGANIZATION' as const, targetMemberId: null, shared: false }

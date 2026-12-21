@@ -41,8 +41,9 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 function auth(request: Request) { return (request as AuthenticatedRequest).auth! }
 
 router.get('/organizations', async (request, response) => response.json({ organizations: await listOrganizations(auth(request).userId) }))
+const notificationFilters = { organizationId: z.string().uuid().optional(), locationId: z.string().uuid().optional(), category: z.enum(['SCHEDULE', 'SHIFT', 'REQUEST', 'ABSENCE', 'ROLE', 'ORGANIZATION', 'DOCUMENT', 'EVENT', 'SUBSCRIPTION']).optional() }
 router.get('/notifications', async (request, response) => {
-  const options = parse(z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.string().max(512).optional(), unread: z.enum(['true', 'false']).optional(), organizationId: z.string().uuid().optional(), locationId: z.string().uuid().optional(), category: z.enum(['SCHEDULE', 'SHIFT', 'REQUEST', 'ABSENCE', 'ROLE', 'ORGANIZATION', 'DOCUMENT', 'EVENT', 'SUBSCRIPTION']).optional() }), request.query)
+  const options = parse(z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.string().max(512).optional(), unread: z.enum(['true', 'false']).optional(), ...notificationFilters }), request.query)
   response.json(await listNotificationHistory(auth(request).userId, auth(request).email, { ...options, unread: options.unread === 'true' }))
 })
 router.post('/notifications/:id/read', async (request, response) => {
@@ -53,7 +54,7 @@ router.post('/notifications/:id/read', async (request, response) => {
 })
 
 router.post('/notifications/read-all', async (request, response) => {
-  const options = parse(z.object({ organizationId: z.string().uuid().optional() }), request.body)
+  const options = parse(z.object(notificationFilters), request.body)
   await updateAllNotifications(auth(request).userId, auth(request).email, options)
   response.status(204).end()
 })

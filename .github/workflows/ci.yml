@@ -71,7 +71,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        suite: [monitoring, management, operations, workflow, polish, review-fixes, service]
+        suite: [monitoring, privacy, management, operations, workflow, polish, review-fixes, service]
         theme: [light, dark]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,7 +211,7 @@ jobs:
       - name: Verify forms, requests, events, planning, tabs, plans and scoped roles
         if: matrix.suite == 'Workspace'
         run: |
-          for checks in 'multitab:' 'forms:' 'request-submit:' 'planning:,shift-offers:' 'event-audience:' 'release-boundaries:'; do
+          for checks in 'daily:' 'multitab:' 'forms:' 'request-submit:' 'planning:,shift-offers:' 'event-audience:' 'release-boundaries:'; do
             node --import tsx tests/performance/load-test.mjs --profile=workspace --checks="$checks" --browsers=chrome --viewports=desktop,mobile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output="artifacts/tests/personnel/workspace-${checks%%:*}"
           done
       - name: Verify network failure recovery

@@ -82,7 +82,7 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
      let activePin=pin,activeCheck=''
      const tag=`${name}-${viewport}`,email=`admin-ui-${randomUUID()}@example.test`,user=await prisma.user.create({data:{email,passwordHash:hash,emailVerifiedAt:new Date(),firstName:'Алексей',lastName:'Власов'}})
      await replaceUserAvatar(user.id,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'))
-     await databasePool.query('INSERT INTO staffly_admin.accounts(user_id) VALUES($1)',[user.id])
+     await databasePool.query('INSERT INTO staffly_admin.accounts(user_id,privacy_operator) VALUES($1,$2)',[user.id,suite==='privacy'])
      const org=await createBusinessOrganization(user.id,{name:`Северная пекарня ${tag}`,description:null,timezone:'Europe/Moscow'})
      if(suite==='monitoring'){await prisma.organization.update({where:{id:org.id},data:{industry:'Синтетическая сфера',description:'Описание профиля для приёмки',contactEmail:'profile@example.test',website:'https://example.test'}});await prisma.organizationLocation.update({where:{id:org.locationId},data:{description:'Инструкция точки для приёмки'}});const {updateMemberPersonnel}=await import('../../src/server/organizations/member-personnel-service.ts'),{personnelBody}=await import('../../src/shared/member-personnel.ts');const member=await prisma.organizationMember.findUniqueOrThrow({where:{organizationId_userId:{organizationId:org.id,userId:user.id}}});await updateMemberPersonnel(user.id,org.id,member.id,personnelBody.parse({mode:'personnel',revision:1,personnelFirstName:'Иван',personnelLastName:'Кадровый',personnelMiddleName:'',personnelNumber:'ADM-01',workEmail:'admin-work@example.test',workPhone:''}))}
      const secondOrg=await createBusinessOrganization(user.id,{name:`Линия кофе ${tag}`,description:null,timezone:'Europe/Moscow'})
@@ -241,6 +241,37 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
        await expect(page.locator('.admin-overview [role="alert"]')).toHaveCount(0)
        await noOverflow();await shot('overview')
       })
+      if (suite === 'privacy') {
+        await check('privacy queue: pagination, account, long text and operator decision', async () => {
+          const marker = randomUUID()
+          const comment = marker + 'я'.repeat(700)
+          await prisma.privacyRequest.createMany({data: Array.from({length: 25}, () => ({
+            userId: user.id, kind: 'ACCESS', submissionKey: randomUUID(),
+          }))})
+          const current = await prisma.privacyRequest.create({data: {
+            userId: user.id, kind: 'RECTIFY', submissionKey: randomUUID(), comment,
+          }})
+          await page.goto(origin + '/admin/management/privacy')
+          const queue = page.locator('.admin-privacy__requests')
+          const row = queue.locator('li').filter({ hasText: marker })
+          await expect(queue.locator('li')).toHaveCount(25)
+          await expect(row).toContainText(user.id)
+          await noOverflow()
+          const button = label => page.locator('.admin-privacy').getByRole('button', {name: label, exact: true})
+          await button('Далее').click()
+          await expect(row).toHaveCount(0)
+          await button('Назад').click()
+          await row.getByRole('button', {name:'Рассмотреть'}).click()
+          await row.getByRole('textbox').fill('Обращение принято в работу')
+          await noOverflow()
+          await row.getByRole('button', {name:/Сохранить/}).click()
+          await expect(row).toContainText('Ответ: Обращение принято в работу')
+          const saved = await prisma.privacyRequest.findUniqueOrThrow({where:{id:current.id}})
+          assert.equal(saved.status,'IN_REVIEW')
+          assert.equal(saved.result,'Обращение принято в работу')
+        })
+        continue
+      }
       if(suite==='overview'||suite==='monitoring'){const {checkOverview}=await import('./admin-overview.mjs');await checkOverview({page,check,expect,noOverflow,output,tag,prisma});if(suite==='overview')continue}
       if(suite==='console'){const {checkConsole}=await import('./admin-console.mjs');await checkConsole({page,check,expect,output,tag,noOverflow,databasePool,operationsErrorId});continue}
       if(suite==='media'){const {checkAdminMedia}=await import('./admin-media.mjs');await checkAdminMedia({page,nav,check,expect,prisma,hash,output,tag,noOverflow});continue}

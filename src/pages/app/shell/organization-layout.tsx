@@ -18,7 +18,8 @@ import { locationAccent } from '../../../app/organizations/format.ts'
 import { useAuth } from '../../../app/auth/auth-context.tsx'
 import LocationSwitcher from '../../../component/ui/location-switcher/location-switcher.tsx'
 import { Navigate, Link, NavLink, Route, Routes, useLocation, useParams, useNavigate, useNavigationType } from 'react-router-dom'
-import { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { lazy, memo, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import type { OrganizationSummary } from '../../../app/organizations/types.ts'
 import type { useOrganization, useLocations } from '../../../app/organizations/queries.ts'
 import AppTopbar from '../topbar/app-topbar.tsx'
 import ModuleErrorBoundary from './module-error-boundary.tsx'
@@ -99,7 +100,6 @@ export default function OrganizationLayout({ query, locations }: {
   const navigate = useNavigate()
   const selectedId = query.data?.organization.locationId
   useEffect(() => { if (user && organizationId) rememberModuleRoute(user.id, organizationId, location.pathname.split('/')[4] ?? '', location.search) }, [user, organizationId, location.pathname, location.search])
-  const sectionParams = new URLSearchParams(location.search)
   useEffect(() => {
     if (selectedId) writeTabValue(`staffly:location:${user?.id}:${organizationId}`, selectedId)
   }, [selectedId, user?.id, organizationId])
@@ -147,9 +147,6 @@ export default function OrganizationLayout({ query, locations }: {
     ...point,
     address: point.kind === 'REMOTE' ? 'Удалённая точка' : [point.city, point.address].filter(Boolean).join(', '),
   }))
-  const locationAddress = organization.location?.kind==='REMOTE'?'Удалённая точка':[organization.location?.city, organization.location?.address].filter(Boolean).join(' · ')
-  const allowed = location.pathname.startsWith(organizationPath+'/schedule/drafts') || !currentSegment || currentSegment==='settings' && (organization.owner || sectionParams.get('section') === 'subscription') || (modulePermissions[currentSegment]??[]).some(p=>canAccess(organization,p))
-  const module = (content: ReactNode) => !allowed ? <section className="workspace-problem"><h1>Раздел недоступен</h1><p>Владелец может изменить вашу роль и доступ к этой точке.</p><Link className="app-secondary" to={organizationPath}>На главную</Link></section> : <ModuleErrorBoundary key={location.pathname + organization.locationId} organizationPath={organizationPath}><Suspense fallback={<Skeleton label="Загрузка раздела…" variant="page" className="route-loading" />}>{content}</Suspense></ModuleErrorBoundary>
   function toggleSidebar() {
     const main = shell.current?.querySelector('main')
     previousLeft.current = main?.getBoundingClientRect().left ?? null
@@ -211,6 +208,23 @@ export default function OrganizationLayout({ query, locations }: {
         <div className="workspace-sidebar__footer">{footerLinks}</div>
       </>}
     </aside>
+    <WorkspaceContent organization={organization} currentSegment={currentSegment} switchingPoint={switchingPoint} />
+  </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</MemberProfileProvider></SubscriptionProvider></LocationColorsContext.Provider>
+}
+
+// Sidebar state should not rerender the active calendar, table or open editor.
+const WorkspaceContent = memo(function WorkspaceContent({ organization, currentSegment, switchingPoint }: {
+  organization: OrganizationSummary
+  currentSegment: string
+  switchingPoint: boolean
+}) {
+  const location = useLocation()
+  const sectionParams = new URLSearchParams(location.search)
+  const organizationPath = `/app/organizations/${organization.id}`
+  const locationAddress = organization.location?.kind==='REMOTE'?'Удалённая точка':[organization.location?.city, organization.location?.address].filter(Boolean).join(' · ')
+  const allowed = location.pathname.startsWith(organizationPath+'/schedule/drafts') || !currentSegment || currentSegment==='settings' && (organization.owner || sectionParams.get('section') === 'subscription') || (modulePermissions[currentSegment]??[]).some(p=>canAccess(organization,p))
+  const module = (content: ReactNode) => !allowed ? <section className="workspace-problem"><h1>Раздел недоступен</h1><p>Владелец может изменить вашу роль и доступ к этой точке.</p><Link className="app-secondary" to={organizationPath}>На главную</Link></section> : <ModuleErrorBoundary key={location.pathname + organization.locationId} organizationPath={organizationPath}><Suspense fallback={<Skeleton label="Загрузка раздела…" variant="page" className="route-loading" />}>{content}</Suspense></ModuleErrorBoundary>
+  return (
     <TimeCorrectionProvider key={organization.id + organization.locationId} organization={organization}><main className="workspace-content" key={currentSegment ? organization.locationId : organization.id}>
       {currentSegment && <div className="workspace-location-banner" {...locationAccent(organization.locationId ?? '', organization.location?.color)}>
         <span className="workspace-location-banner__organization" title={organization.name}>{organization.name}</span>
@@ -240,5 +254,5 @@ export default function OrganizationLayout({ query, locations }: {
       <AvailabilityWorkspace organization={organization} />
     </Suspense>}
     <SelfExitWorkspace organization={organization} /></main></TimeCorrectionProvider>
-  </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</MemberProfileProvider></SubscriptionProvider></LocationColorsContext.Provider>
-}
+  )
+})

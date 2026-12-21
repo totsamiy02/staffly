@@ -30,10 +30,10 @@ export function decodeNotificationCursor(cursor: string | undefined) {
   } catch { throw new ApiError(400, 'INVALID_CURSOR', 'Некорректная страница уведомлений.') }
 }
 
-export async function listNotificationHistory(userId: string, email: string, options: { limit: number; cursor?: string; unread?: boolean; organizationId?: string; locationId?: string; category?: string }) {
-  if (options.organizationId) await getMembership(userId, options.organizationId)
-  await syncSubscriptionNotices(userId, options.organizationId)
-  const cursor = decodeNotificationCursor(options.cursor)
+type NotificationScope = { organizationId?: string; locationId?: string; category?: string }
+
+// One policy and filter for the list, its counter and bulk read (regardless of pagination).
+async function scopedHistory(userId: string, email: string, options: NotificationScope & { unread?: boolean }) {
   const { actors, sql: readable } = await notificationPolicy(userId, options.organizationId)
   // Both sources are existing records; invitations can predate the recipient's registration.
   const historySource = Prisma.sql`
@@ -71,10 +71,19 @@ export async function listNotificationHistory(userId: string, email: string, opt
       LEFT JOIN organization_locations il ON il.id = i.location_id
       WHERE i.notification_hidden_at IS NULL AND ((i.type = 'EMAIL' AND i.invited_email = ${email}) OR (i.type = 'CODE' AND i.accepted_by_user_id = ${userId}::uuid)) ${options.unread ? Prisma.sql`AND i.read_at IS NULL` : Prisma.empty}
     )`
-  const rows = await prisma.$queryRaw<HistoryRow[]>(Prisma.sql`${historySource} SELECT * FROM history
-    WHERE (${options.organizationId ?? null}::uuid IS NULL OR "organizationId" = ${options.organizationId ?? null}::uuid)
+  const filter = Prisma.sql`(${options.organizationId ?? null}::uuid IS NULL OR "organizationId" = ${options.organizationId ?? null}::uuid)
     AND (${options.locationId ?? null}::uuid IS NULL OR "locationId" = ${options.locationId ?? null}::uuid OR ("eventId" IS NULL AND "locationId" IS NULL) OR ("eventId" IS NOT NULL AND cardinality("eventLocationIds") = 0) OR ${options.locationId ?? null}::text = ANY("eventLocationIds") OR "requestSystemCode" = 'STAFFING')
-    AND (${options.category ?? null}::text IS NULL OR type LIKE ${options.category ? options.category + '_%' : null})
+    AND (${options.category ?? null}::text IS NULL OR type LIKE ${options.category ? options.category + '_%' : null})`
+  return { actors, historySource, filter }
+}
+
+export async function listNotificationHistory(userId: string, email: string, options: { limit: number; cursor?: string; unread?: boolean; organizationId?: string; locationId?: string; category?: string }) {
+  if (options.organizationId) await getMembership(userId, options.organizationId)
+  await syncSubscriptionNotices(userId, options.organizationId)
+  const cursor = decodeNotificationCursor(options.cursor)
+  const { actors, historySource, filter } = await scopedHistory(userId, email, options)
+  const rows = await prisma.$queryRaw<HistoryRow[]>(Prisma.sql`${historySource} SELECT * FROM history
+    WHERE ${filter}
     ${cursor ? Prisma.sql`AND ("createdAt", id) < (${cursor.date}, ${cursor.id})` : Prisma.empty}
     ORDER BY "createdAt" DESC, id DESC LIMIT ${options.limit + 1}
   `)
@@ -93,7 +102,7 @@ export async function listNotificationHistory(userId: string, email: string, opt
     count(*) FILTER (WHERE "readAt" IS NULL) AS unread,
     count(*) FILTER (WHERE actionable) AS actionable,
     count(*) FILTER (WHERE "readAt" IS NULL) AS pending
-    FROM history WHERE (${options.organizationId ?? null}::uuid IS NULL OR "organizationId" = ${options.organizationId ?? null}::uuid) AND (${options.locationId ?? null}::uuid IS NULL OR "locationId" = ${options.locationId ?? null}::uuid OR ("eventId" IS NULL AND "locationId" IS NULL) OR ("eventId" IS NOT NULL AND cardinality("eventLocationIds") = 0) OR ${options.locationId ?? null}::text = ANY("eventLocationIds") OR "requestSystemCode" = 'STAFFING')`)
+    FROM history WHERE ${filter}`)
 
   return { notifications, unreadCount: Number(counts.unread), actionableCount: Number(counts.actionable), pendingCount: Number(counts.pending), nextCursor: hasMore && last ? Buffer.from(JSON.stringify({ date: last.createdAt.toISOString(), id: last.id })).toString('base64url') : null }
 }
@@ -108,11 +117,25 @@ export async function readHistoryNotification(userId: string, email: string, id:
   if (!result.count) throw new ApiError(404, 'NOTIFICATION_NOT_FOUND', 'Уведомление не найдено.')
 }
 
-export async function updateAllNotifications(userId: string, email: string, options: { organizationId?: string }, removeId?: string) {
+export async function updateAllNotifications(userId: string, email: string, options: NotificationScope, removeId?: string) {
   if (options.organizationId) await getMembership(userId, options.organizationId)
   const [source, recordId] = removeId?.split(':') ?? []
   const organizationId = options.organizationId
   const now = new Date()
+  if (!removeId && (options.locationId || options.category)) {
+    const { historySource, filter } = await scopedHistory(userId, email, { ...options, unread: true })
+    await prisma.$executeRaw(Prisma.sql`${historySource},
+      selected AS (SELECT source, split_part(id, ':', 2)::uuid AS id FROM history WHERE ${filter}),
+      marked AS (
+        UPDATE account_notifications SET read_at = ${now}
+        WHERE user_id = ${userId}::uuid AND read_at IS NULL AND hidden_at IS NULL
+          AND id IN (SELECT id FROM selected WHERE source = 'event')
+      )
+      UPDATE organization_invites SET read_at = ${now}
+      WHERE read_at IS NULL AND notification_hidden_at IS NULL
+        AND id IN (SELECT id FROM selected WHERE source = 'invite')`)
+    return
+  }
   const readable = await readableNotificationIds(userId, organizationId)
   if (removeId && source === 'event' && !(await prisma.$queryRaw<Array<{id:string}>>(Prisma.sql`SELECT id FROM account_notifications WHERE id = ${recordId}::uuid AND id IN (${readable})`)).length) throw new ApiError(404, 'NOTIFICATION_NOT_FOUND', 'Уведомление не найдено.')
   if (removeId && source === 'event') {

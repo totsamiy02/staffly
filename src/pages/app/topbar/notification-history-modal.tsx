@@ -21,7 +21,7 @@ export default function NotificationHistoryModal({ organizationId, locationId, o
   const list = useRef<HTMLDivElement>(null)
   const history = useNotificationHistory({ organizationId: organizationId ?? (organizationFilter || undefined), locationId, category: category || undefined, unread, cursor: cursors.at(-1) })
   const organizations = useOrganizations()
-  const actions = useNotificationActions(organizationId ?? (organizationFilter || undefined))
+  const actions = useNotificationActions(organizationId ?? (organizationFilter || undefined), category || undefined, locationId)
   const now = useInvitationClock()
   const [lastCount, setLastCount] = useState(0)
   useLayoutEffect(() => {
@@ -33,7 +33,7 @@ export default function NotificationHistoryModal({ organizationId, locationId, o
   const busy = actions.read.isPending || actions.invitation.isPending || actions.remove.isPending || actions.readAll.isPending
   return <AnimatedOverlay variant="modal" className="notification-history-backdrop" onClose={onClose}>{close => <DocumentDialog title="Уведомления" onClose={close} className="notification-panel" headerContent={<header className="notification-panel__header">
     <div className="notification-heading"><h2>Уведомления</h2>{count > 0 && <span className="notification-count">{count}</span>}<button className="notification-close" type="button" aria-label="Закрыть уведомления" onClick={close}>×</button></div>
-    <div className="notification-panel__intro"><p>Все важное по вашим сменам и команде</p>{count > 0 && <button className="notification-read-all" disabled={busy} onClick={() => actions.readAll.mutate()}>Прочитать все</button>}</div>
+    <div className="notification-panel__intro"><p>Все важное по вашим сменам и команде</p>{count > 0 && <button className="notification-read-all" disabled={busy || !history.data} onClick={() => actions.readAll.mutate()}>Прочитать все</button>}</div>
   </header>}>
     <div className="notification-panel__filters">
       <SegmentedNav label="Статус уведомлений" variant="underline"><button aria-pressed={!unread} onClick={() => { setUnread(false); reset() }}>Все</button><button aria-pressed={unread} onClick={() => { setUnread(true); reset() }}>Непрочитанные {count > 0 && <span className="notification-count notification-count--soft">{count}</span>}</button></SegmentedNav>
