@@ -10,6 +10,6 @@
   animation:theme-spread 560ms cubic-bezier(.27,.65,.25,1) both;
 }
 @keyframes theme-spread {
-  from { clip-path:circle(0 at var(--theme-origin)); }
-  to { clip-path:circle(var(--theme-radius) at var(--theme-origin)); }
+  from { clip-path:circle(0 at var(--reveal-origin)); }
+  to { clip-path:circle(var(--reveal-radius) at var(--reveal-origin)); }
 }

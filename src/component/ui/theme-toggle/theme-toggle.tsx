@@ -15,8 +15,8 @@ function switchTheme(button: HTMLButtonElement) {
   const y = rect.top + rect.height / 2
   const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
   const root = document.documentElement
-  root.style.setProperty('--theme-origin', `${x}px ${y}px`)
-  root.style.setProperty('--theme-radius', `${radius}px`)
+  root.style.setProperty('--reveal-origin', `${x}px ${y}px`)
+  root.style.setProperty('--reveal-radius', `${radius}px`)
   root.classList.add('theme-reveal')
   switching = true
   const transition = document.startViewTransition(toggleTheme)
@@ -24,8 +24,8 @@ function switchTheme(button: HTMLButtonElement) {
   void transition.finished.finally(() => {
     switching = false
     root.classList.remove('theme-reveal')
-    root.style.removeProperty('--theme-origin')
-    root.style.removeProperty('--theme-radius')
+    root.style.removeProperty('--reveal-origin')
+    root.style.removeProperty('--reveal-radius')
   })
 }
 
