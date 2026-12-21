@@ -20,7 +20,14 @@ export default class ModuleErrorBoundary extends Component<Props, State> {
     return { failed: true }
   }
 
+  private recovery?: ReturnType<typeof setTimeout>
+  componentWillUnmount() { clearTimeout(this.recovery) }
+  componentDidUpdate() {
+    if (!this.state.failed) clearTimeout(this.recovery)
+  }
   componentDidCatch(error: Error, info: ErrorInfo) {
+    clearTimeout(this.recovery)
+    this.recovery = setTimeout(() => this.setState({ failed: false, errorId: undefined }), 30_000)
     console.error('Workspace module failed:', error, info.componentStack)
     this.setState({errorId:reportClientFailure('CLIENT_RUNTIME_ERROR')})
   }
@@ -31,7 +38,7 @@ export default class ModuleErrorBoundary extends Component<Props, State> {
     return <section className="workspace-problem" role="alert">
       <p className="app-eyebrow">Раздел временно недоступен</p>
       <h1>Не удалось открыть страницу</h1>
-      <p>Остальные разделы организации продолжают работать. Попробуйте открыть этот раздел ещё раз.</p>
+      <p>Повторим загрузку раздела через 30 секунд.</p>
       {this.state.errorId&&<SupportReference value={this.state.errorId}/>}
       <div>
         <button className="app-primary" type="button" onClick={() => this.setState({ failed: false })}>Попробовать снова</button>

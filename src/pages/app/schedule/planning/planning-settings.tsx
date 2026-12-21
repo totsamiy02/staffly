@@ -1,3 +1,6 @@
+import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx'
+import DocumentDialog from '../../../../component/ui/modal/document-dialog.tsx'
+import { ActionIcon } from './planning-icon.tsx'
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { useFormSafety } from '../../../../app/forms/use-form-safety.ts'
 import { useFormSafetyContext } from '../../../../app/forms/form-safety-context.ts'
@@ -17,6 +20,7 @@ import { TimeInput } from '../../../../component/ui/date-picker/date-picker.tsx'
 import { MemberBulkAction } from '../../shared/member-bulk-dialog.tsx'
 import { AccessIcon } from '../../settings/access/access-elements.tsx'
 import { useSearchParams } from 'react-router-dom'
+import '../../../../component/ui/modal/form-dialog.scss'
 import '../schedule.scss'
 
 export default function PlanningSettings({ organization }: { organization: OrganizationSummary }) {
@@ -53,7 +57,8 @@ export default function PlanningSettings({ organization }: { organization: Organ
   const canManage = globalSettings || ['coverage.manage','schedule.settings','schedule.templates','positions.manage','members.positions','offers.settings'].some(key=>organization.owner || organization.permissions?.includes(key))
   useEffect(() => { if (!hoursDirty) setHours(planning.data?.monthlyWorkMinutes ? String(planning.data.monthlyWorkMinutes / 60) : '') }, [planning.data?.monthlyWorkMinutes, hoursDirty])
   const guards = useFormSafetyContext()
-  useFormSafety({ scope: 'planning-settings:' + organization.id + ':' + organization.locationId, value: { name, templateName, positionId, startTime, endTime, overnight, hours }, busy, dirty: tab === 'positions' ? name !== (position?.name ?? '') : tab === 'templates' ? templateName !== (template?.name ?? '') || positionId !== (template?.positionId ?? '') || startTime !== (template?.startTime ?? '09:00') || endTime !== (template?.endTime ?? '18:00') || overnight !== Boolean(template?.endDayOffset) : tab === 'workload' && hoursDirty, onDiscard: () => { setName(position?.name ?? ''); editTemplate(template); setHoursDirty(false) } })
+  const [editing, setEditing] = useState(false)
+  const safety = useFormSafety({ scope: 'planning-settings:' + organization.id + ':' + organization.locationId, value: { name, templateName, positionId, startTime, endTime, overnight, hours }, busy, dirty: tab === 'positions' ? name !== (position?.name ?? '') : tab === 'templates' ? templateName !== (template?.name ?? '') || positionId !== (template?.positionId ?? '') || startTime !== (template?.startTime ?? '09:00') || endTime !== (template?.endTime ?? '18:00') || overnight !== Boolean(template?.endDayOffset) : tab === 'workload' && hoursDirty, onDiscard: () => { setName(position?.name ?? ''); editTemplate(template); setHoursDirty(false) } })
   async function save(path: string, body: unknown, method: 'POST' | 'PATCH' | 'PUT' = 'POST') {
     setBusy(true); setError(''); setMessage(''); setFeedbackScope(path.includes('/positions') ? 'positions' : path.includes('/templates') ? 'templates' : 'workload')
     try { await apiRequest('/organizations/' + organization.id + path, { method, body }); await Promise.all([queryClient.invalidateQueries({ queryKey: ['schedule-planning', organization.id] }), queryClient.invalidateQueries({ queryKey: ['organization-members', organization.id] })]); if (path.includes('/monthly-work')) setHoursDirty(false); setMessage(path.includes('/positions') ? 'Должность сохранена' : path.includes('/templates') ? 'Шаблон сохранён' : 'Месячная норма сохранена'); if (!path.includes('/positions') && !path.includes('/templates')) setHoursDirty(false); return true }
@@ -62,8 +67,19 @@ export default function PlanningSettings({ organization }: { organization: Organ
   }
   function editPosition(value: Position | null) { setPosition(value); setName(value?.name ?? '') }
   function editTemplate(value: ShiftTemplate | null) { setTemplate(value); setTemplateName(value?.name ?? ''); setPositionId(value?.positionId ?? ''); setStartTime(value?.startTime ?? '09:00'); setEndTime(value?.endTime ?? '18:00'); setOvernight(Boolean(value?.endDayOffset)) }
-  function submitPosition(event: FormEvent) { event.preventDefault(); void save('/schedule/positions' + (position ? '/' + position.id : ''), { name, isActive: position?.isActive ?? true }, position ? 'PATCH' : 'POST').then(saved => { if (saved) editPosition(null) }) }
-  function submitTemplate(event: FormEvent) { event.preventDefault(); void save('/schedule/templates' + (template ? '/' + template.id : ''), { name: templateName, positionId: positionId || null, startTime, endTime, endDayOffset: overnight ? 1 : 0, isActive: template?.isActive ?? true }, template ? 'PATCH' : 'POST').then(saved => { if (saved) editTemplate(null) }) }
+  function openEditor(prepare: () => void) {
+    setError('')
+    prepare()
+    setEditing(true)
+  }
+  function closeEditor() {
+    setEditing(false)
+    setError('')
+    editPosition(null)
+    editTemplate(null)
+  }
+  function submitPosition(event: FormEvent) { event.preventDefault(); void save('/schedule/positions' + (position ? '/' + position.id : ''), { name, isActive: position?.isActive ?? true }, position ? 'PATCH' : 'POST').then(saved => { if (saved) closeEditor() }) }
+  function submitTemplate(event: FormEvent) { event.preventDefault(); void save('/schedule/templates' + (template ? '/' + template.id : ''), { name: templateName, positionId: positionId || null, startTime, endTime, endDayOffset: overnight ? 1 : 0, isActive: template?.isActive ?? true }, template ? 'PATCH' : 'POST').then(saved => { if (saved) closeEditor() }) }
   if (planning.isLoading) return <article className="settings-card"><Skeleton label="Загружаем настройки расписания…" variant="text" /></article>
   if (planning.isError) return <article className="settings-card"><p>Не удалось загрузить настройки расписания.</p><button className="app-secondary" onClick={() => void planning.refetch()}>Повторить</button></article>
   const data = planning.data!
@@ -73,24 +89,41 @@ export default function PlanningSettings({ organization }: { organization: Organ
     {tab === 'offers' && canAccess(organization,'offers.settings') && <ShiftOfferSettings organization={organization} />}
     {tab === 'workload' && canAccess(organization,'schedule.settings') && <section><header><h2>Месячная норма часов</h2><p>Порог предупреждения при планировании, для этой точки. Учитываются часы сотрудника во всех точках организации.</p></header>{feedback('workload')}<form onSubmit={event => { event.preventDefault(); void save('/schedule/workload', { monthlyWorkMinutes: hours ? Math.round(Number(hours) * 60) : null }, 'PUT') }}><label><span>Часов на сотрудника в календарный месяц</span><input type="number" min="1" max="744" step="0.5" value={hours} onChange={event => { setHours(event.target.value); setHoursDirty(true) }} placeholder="Норма не задана" /></label><p>В часовом поясе точки. Сумма отработанных и будущих часов; смена относится к месяцу её начала. Превышение требует подтверждения, а не запрещает сохранение.</p><button className="app-primary" disabled={busy}>Сохранить норму</button></form></section>}
     {tab === 'positions' && positionsAllowed && <section>
-      <header><h2>Должности организации</h2><p>Рабочие функции сотрудников. Они не меняют права доступа.</p></header>
-      {feedback('positions')}
+      <header className="planning-list-heading"><h2>Должности организации</h2>
+        {canAccess(organization, 'positions.manage') && <button type="button" className="planning-add" aria-label="Новая должность" title="Новая должность" disabled={busy} onClick={() => openEditor(() => editPosition(null))}><ActionIcon name="add" /></button>}
+      </header>
+      {!editing && feedback('positions')}
       <div className="planning-items planning-position-items">
         {data.positions.map(item => <div key={item.id}>
           <div className="planning-item__identity"><strong>{item.name}</strong><small>{item.isActive ? 'Назначено в этой точке: ' + data.assignments.filter(assignment => assignment.positionId === item.id).length : 'Неактивная должность'}</small></div>
           {assignAllowed && item.isActive && <button type="button" className="app-secondary" disabled={busy} onClick={() => setAssigning(item)}><AccessIcon name="people" />Назначить сотрудникам</button>}
           {canAccess(organization, 'positions.manage') && <>
-            <button type="button" className="app-secondary" disabled={busy} onClick={() => editPosition(item)}>Изменить</button>
+            <button type="button" className="app-secondary" disabled={busy} onClick={() => openEditor(() => editPosition(item))}>Изменить</button>
             <button type="button" className="app-secondary" disabled={busy} onClick={() => void save('/schedule/positions/' + item.id, { name: item.name, isActive: !item.isActive }, 'PATCH')}>{item.isActive ? 'Деактивировать' : 'Восстановить'}</button>
           </>}
         </div>)}
       </div>
-      {canAccess(organization, 'positions.manage') && <form onSubmit={submitPosition}>
-        <label><span>{position ? 'Изменить должность' : 'Новая должность'}</span><input value={name} onChange={event => setName(event.target.value)} minLength={2} maxLength={120} required placeholder="Например, бариста" /></label>
-        <div><button className="app-primary" disabled={busy}>Сохранить</button>{position && <button type="button" className="app-secondary" onClick={() => editPosition(null)}>Отмена</button>}</div>
-      </form>}
+      {canAccess(organization, 'positions.manage') && editing && <AnimatedOverlay variant="modal" dismissible={!busy} beforeClose={safety.confirmClose} onClose={closeEditor}>
+        {close => <DocumentDialog title={position ? 'Изменить должность' : 'Новая должность'} eyebrow="Расписание" className="planning-editor request-form-dialog" busy={busy} onClose={close}>
+          {feedback('positions')}
+          <form onSubmit={submitPosition}>
+        <label><span>Название должности</span><input value={name} onChange={event => setName(event.target.value)} minLength={2} maxLength={120} required placeholder="Например, бариста" /></label>
+        <footer><button type="button" className="app-secondary" disabled={busy} onClick={close}>Отмена</button>
+          <button className="app-primary" disabled={busy}>Сохранить</button></footer>
+        </form>
+        </DocumentDialog>}
+      </AnimatedOverlay>}
     </section>}
     {assigning && <MemberBulkAction organizationId={organization.id} target={{ kind: 'POSITION', targetId: assigning.id }} onClose={() => setAssigning(null)} />}
-    {tab === 'templates' && canAccess(organization,'schedule.templates') && <section><header><h2>Шаблоны смен</h2><p>Готовое время для должности или всей точки. Сохранённые смены не изменятся.</p></header>{feedback('templates')}<div className="planning-items">{data.templates.map(item => <div key={item.id}><div className="planning-item__identity"><strong>{item.name}</strong><small>{data.positions.find(position => position.id === item.positionId)?.name ?? 'Для всей точки'}{!item.isActive ? ' · Неактивен' : ''}</small></div><span className="planning-item__time">{item.startTime}–{item.endTime}{item.endDayOffset ? ' · следующий день' : ''}</span><button className="app-secondary" disabled={busy} onClick={() => editTemplate(item)}>Изменить</button><button className="app-secondary" disabled={busy} onClick={() => void save('/schedule/templates/' + item.id, { ...item, isActive: !item.isActive }, 'PATCH')}>{item.isActive ? 'Деактивировать' : 'Восстановить'}</button></div>)}</div><form onSubmit={submitTemplate}><label><span>Название шаблона</span><input value={templateName} onChange={event => setTemplateName(event.target.value)} required minLength={2} maxLength={120} /></label><label><span>Для должности</span><Select value={positionId} onChange={event => setPositionId(event.target.value)}><option value="">Общий для точки</option>{data.positions.filter(item => item.isActive).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></label><div className="planning-time"><label><span>Начало</span><TimeInput required value={startTime} onChange={event => setStartTime(event.target.value)} /></label><label><span>Окончание</span><TimeInput required value={endTime} onChange={event => setEndTime(event.target.value)} /></label></div><label className="planning-checkbox"><input type="checkbox" checked={overnight} onChange={event => setOvernight(event.target.checked)} /><span>Окончание на следующий день</span></label><div><button className="app-primary" disabled={busy}>Сохранить шаблон</button>{template && <button type="button" className="app-secondary" onClick={() => editTemplate(null)}>Отмена</button>}</div></form></section>}
+    {tab === 'templates' && canAccess(organization,'schedule.templates') && <section><header className="planning-list-heading"><h2>Шаблоны смен</h2>
+        <button type="button" className="planning-add" aria-label="Новый шаблон смены" title="Новый шаблон смены" disabled={busy} onClick={() => openEditor(() => editTemplate(null))}><ActionIcon name="add" /></button>
+      </header>{!editing && feedback('templates')}<div className="planning-items">{data.templates.map(item => <div key={item.id}><div className="planning-item__identity"><strong>{item.name}</strong><small>{data.positions.find(position => position.id === item.positionId)?.name ?? 'Для всей точки'}{!item.isActive ? ' · Неактивен' : ''}</small></div><span className="planning-item__time">{item.startTime}–{item.endTime}{item.endDayOffset ? ' · следующий день' : ''}</span><button className="app-secondary" disabled={busy} onClick={() => openEditor(() => editTemplate(item))}>Изменить</button><button className="app-secondary" disabled={busy} onClick={() => void save('/schedule/templates/' + item.id, { ...item, isActive: !item.isActive }, 'PATCH')}>{item.isActive ? 'Деактивировать' : 'Восстановить'}</button></div>)}</div>{editing && <AnimatedOverlay variant="modal" dismissible={!busy} beforeClose={safety.confirmClose} onClose={closeEditor}>
+        {close => <DocumentDialog title={template ? 'Изменить шаблон' : 'Новый шаблон смены'} eyebrow="Расписание" className="planning-editor request-form-dialog" busy={busy} onClose={close}>
+          {feedback('templates')}
+          <form onSubmit={submitTemplate}><label><span>Название шаблона</span><input value={templateName} onChange={event => setTemplateName(event.target.value)} required minLength={2} maxLength={120} /></label><label><span>Для должности</span><Select value={positionId} onChange={event => setPositionId(event.target.value)}><option value="">Общий для точки</option>{data.positions.filter(item => item.isActive).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></label><div className="planning-time"><label><span>Начало</span><TimeInput required value={startTime} onChange={event => setStartTime(event.target.value)} /></label><label><span>Окончание</span><TimeInput required value={endTime} onChange={event => setEndTime(event.target.value)} /></label></div><label className="planning-checkbox"><input type="checkbox" checked={overnight} onChange={event => setOvernight(event.target.checked)} /><span>Окончание на следующий день</span></label><footer><button type="button" className="app-secondary" disabled={busy} onClick={close}>Отмена</button>
+          <button className="app-primary" disabled={busy}>Сохранить шаблон</button></footer>
+        </form>
+        </DocumentDialog>}
+      </AnimatedOverlay>}</section>}
   </AsyncPanel></article>
 }

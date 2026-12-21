@@ -280,3 +280,15 @@
 .request-modal.statistics-member-dialog { width:min(720px,100%); }
 
 .statistics-member-dialog .work-time-panel {padding-top:0;}
+
+.planning-settings .planning-list-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  h2 { margin:0; overflow-wrap:anywhere; }
+}
+.planning-items > div { flex-wrap:wrap; overflow-wrap:anywhere; }
+.planning-item__identity { min-width:0; }
+.planning-editor .planning-time { margin:0; }
+.planning-editor label { min-width:0; }
+@media (max-width:420px) {
+  .request-modal.document-dialog.planning-editor footer { grid-template-columns:1fr; }
+}

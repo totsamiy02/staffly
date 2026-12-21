@@ -244,3 +244,15 @@
     .has-sidebar > .staffly-skeleton { padding-top: 16px; }
   }
 }
+
+@media (prefers-reduced-motion:no-preference) {
+  :where(.staffly-skeleton,.staffly-page-skeleton,.async-panel__pending,.schedule-placeholder) {
+    animation: staffly-reveal 150ms ease-out 90ms backwards;
+  }
+  .async-panel[aria-busy=false] > .async-panel__content,
+  .workspace-content > :not(.staffly-skeleton,.staffly-page-skeleton,.schedule-placeholder),
+  .app-page > main:not(.workspace-content,.staffly-page-skeleton) {
+    animation: staffly-reveal 160ms ease-out;
+  }
+}
+@keyframes staffly-reveal { from { opacity:0; } to { opacity:1; } }

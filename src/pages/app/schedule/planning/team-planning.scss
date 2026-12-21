@@ -268,6 +268,14 @@
   }
 }
 
+@mixin planning-icon {
+    border:0; background:transparent; color:var(--theme-muted); cursor:pointer; border-radius:8px;
+    &:hover:not(:disabled), &:focus-visible {background:var(--theme-surface-muted,#fafafa); color:var(--theme-text,#444);}
+    &:disabled {opacity:.45;cursor:default;}
+    display:inline-grid; place-items:center; flex:0 0 40px; width:40px; min-width:40px; height:40px; padding:0; margin:0;
+  }
+.planning-list-heading button.planning-add { @include planning-icon; }
+
 .team-planning {
   .draft-command, .draft-command .draft-next-action, .demand-editor-card .plan-actions {
     display:flex; flex-flow:row wrap; align-items:center; gap:8px;
@@ -278,10 +286,7 @@
   .demand-editor-card .plan-actions {justify-content:flex-start; border-top:1px solid var(--theme-border,#dedee4); padding-top:14px;}
   .plan-actions .app-primary {display:inline-flex; gap:7px; align-items:center; margin-left:auto; justify-content:center;}
   button.plan-icon, .draft-command .draft-next-action .plan-icon, .demand-editor-card .plan-actions .plan-icon {
-    border:0; background:transparent; color:var(--theme-muted); cursor:pointer; border-radius:8px;
-    &:hover:not(:disabled), &:focus-visible {background:var(--theme-surface-muted,#fafafa); color:var(--theme-text,#444);}
-    &:disabled {opacity:.45;cursor:default;}
-    display:inline-grid; place-items:center; flex:0 0 40px; width:40px; min-width:40px; height:40px; padding:0; margin:0;
+    @include planning-icon;
   }
   .peak-window {display:inline-grid; font-variant-numeric:tabular-nums; gap:1px; font-size:11px;
     strong {color:var(--theme-text,inherit); font-size:12px;}

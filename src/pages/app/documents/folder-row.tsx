@@ -1,3 +1,4 @@
+import DocumentActionIcon from './document-action-icon.tsx'
 import { FolderContent } from './folder-layout.tsx'
 import type { Folder } from '../../../app/documents/types.ts'
 import DocumentActionsMenu from './document-actions-menu.tsx'
@@ -13,9 +14,9 @@ export default function FolderRow({ folder, onOpen, onEdit, onDelete, onPin, pin
       />
     </button>
     {(!folder.systemKey || onEdit) && <DocumentActionsMenu label={`Действия с папкой ${folder.name}`}>
-      {!folder.systemKey && <button disabled={pinBusy} onClick={onPin}>{folder.pinned ? 'Открепить папку' : 'Закрепить папку'}</button>}
-      {onEdit && <button onClick={onEdit}>{folder.systemKey ? 'Настроить доступ' : 'Название, точка и доступ'}</button>}
-      {!folder.systemKey && onDelete && <button className="document-action-delete" onClick={onDelete}>Удалить папку</button>}
+      {!folder.systemKey && <button disabled={pinBusy} onClick={onPin}><DocumentActionIcon name="pin" />{folder.pinned ? 'Открепить папку' : 'Закрепить папку'}</button>}
+      {onEdit && <button onClick={onEdit}><DocumentActionIcon name="edit" />{folder.systemKey ? 'Настроить доступ' : 'Название, точка и доступ'}</button>}
+      {!folder.systemKey && onDelete && <button className="document-action-delete" onClick={onDelete}><DocumentActionIcon name="remove" />Удалить папку</button>}
     </DocumentActionsMenu>}
   </article>
 }

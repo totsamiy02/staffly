@@ -2,3 +2,14 @@
 .auth-theme-control {position:fixed;top:20px;right:20px;z-index:10;}
 @media(max-width:800px){.theme-toggle{flex-basis:42px;width:42px;height:42px;}}
 @media(prefers-reduced-motion:reduce){.theme-toggle{transition:none;}}
+
+.theme-reveal::view-transition-old(root), .theme-reveal::view-transition-new(root) {
+  animation:none; mix-blend-mode:normal;
+}
+.theme-reveal::view-transition-new(root) {
+  animation:theme-spread 560ms cubic-bezier(.27,.65,.25,1) both;
+}
+@keyframes theme-spread {
+  from { clip-path:circle(0 at var(--theme-origin)); }
+  to { clip-path:circle(var(--theme-radius) at var(--theme-origin)); }
+}

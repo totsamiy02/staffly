@@ -1,3 +1,4 @@
+import DocumentActionIcon from './document-action-icon.tsx'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import RequestErrorMessage, { RequestErrorState } from '../../../component/ui/request-error-message.tsx'
 import ConfirmationDialog from '../../../component/ui/modal/confirmation-dialog.tsx'
@@ -82,11 +83,11 @@ export default function DocumentDrawer({ organizationId, documentId, manager, po
     <div className="document-viewer-heading"><span className="document-viewer-file-icon"><FileIcon /></span><div><h2>{item?.displayName ?? 'Документ'}</h2>{item && <p>{extension.toUpperCase()} · {sizeLabel(item.size)}</p>}</div></div>
     <div className="document-viewer-header__actions">{item && item.canDownload !== false && <button className="app-primary" disabled={fileBusy} onClick={() => void openFile()}>{fileAction === 'download' ? 'Скачиваем…' : 'Скачать'}</button>}
       {manager && item?.canManage && item && (!item.deletedAt || item.canPurge && onPurge) && <DocumentActionsMenu label="Действия с документом">
-        {!item.deletedAt && onEdit && item.canEdit && <><button onClick={() => onEdit(item)}>Переименовать</button><button onClick={() => onEdit(item)}>Переместить</button></>}
-        {!item.deletedAt && onEdit && item.canAccess && <button onClick={() => onEdit(item)}>Изменить доступ</button>}
-        {!item.deletedAt && onRevision && item.canUpload && <button onClick={() => onRevision(item)}>Загрузить новую редакцию</button>}
-        {!item.deletedAt && onDelete && item.canDelete && <button className="document-action-delete" onClick={() => onDelete(item)}>Удалить документ</button>}
-        {onPurge && item.canPurge && <button className="document-action-delete" onClick={() => onPurge(item)}>Удалить файл навсегда</button>}
+        {!item.deletedAt && onEdit && item.canEdit && <><button onClick={() => onEdit(item)}><DocumentActionIcon name="edit" />Переименовать</button><button onClick={() => onEdit(item)}><DocumentActionIcon name="folder" />Переместить</button></>}
+        {!item.deletedAt && onEdit && item.canAccess && <button onClick={() => onEdit(item)}><DocumentActionIcon name="access" />Изменить доступ</button>}
+        {!item.deletedAt && onRevision && item.canUpload && <button onClick={() => onRevision(item)}><DocumentActionIcon name="upload" />Загрузить новую редакцию</button>}
+        {!item.deletedAt && onDelete && item.canDelete && <button className="document-action-delete" onClick={() => onDelete(item)}><DocumentActionIcon name="remove" />Удалить документ</button>}
+        {onPurge && item.canPurge && <button className="document-action-delete" onClick={() => onPurge(item)}><DocumentActionIcon name="remove" />Удалить файл навсегда</button>}
       </DocumentActionsMenu>}
       <button className="document-viewer-close" type="button" aria-label="Закрыть" onClick={onClose}>×</button>
     </div>

@@ -40,13 +40,13 @@ export function VacationBalanceCard({ balance, onHistory }: { balance: VacationB
       <div>
         <h3>Ваш остаток отпуска<HelpTip label="Как считается остаток">Норма — {balance.annualDays} дней за 12 полных месяцев отпускного стажа. Неиспользованные дни сохраняются. Будущие согласованные отпуска резервируются отдельно. Отпуск авансом можно согласовать при отрицательном остатке.</HelpTip>
         </h3>
-        <p>{balance.configured ? `На ${displayDate(balance.asOf)} · ${balance.annualDays} дн. в год` : 'Для автоматического расчёта нужна дата приёма на работу.'}
+        <p>{balance.configured ? `На ${displayDate(balance.asOf)} · ${balance.annualDays} дн. в год` : 'Для расчёта нужна дата приёма на работу.'}
         </p>
       </div>
       {onHistory && <button type="button" className="app-secondary" onClick={onHistory}>История</button>}
     </header>
-    {balance.configured ? <BalanceNumbers balance={balance} /> : <strong className="vacation-balance-unconfigured">Учёт ещё не настроен</strong>}
-    <p className="vacation-balance-caption">На рассмотрении: {balanceDays(balance.pending)} дн. — в резерв пока не входят.</p>
+    {balance.configured ? <BalanceNumbers balance={balance} /> : null}
+    {balance.pending > 0 && <p className="vacation-balance-caption">На рассмотрении: {balanceDays(balance.pending)} дн. без резервирования.</p>}
   </section>
 }
 export default function VacationBalancePreview({ organization, memberId, startDate, endDate, requestId }: {

@@ -37,23 +37,7 @@
   scroll-margin-top: 100px;
   container: offers / inline-size;
   .shift-offer-list.shift-offer-list--rows:empty { display: none; }
-  > .staffly-segmented {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    gap: 4px;
-    .staffly-segmented__indicator { box-shadow: inset 0 0 0 1px var(--theme-border, #ddd); }
-    > button {
-      flex: 0 1 auto;
-      min-height: 34px;
-      gap: 6px;
-      padding: 7px 12px;
-      border-radius: 7px;
-      font-size: 12px;
-      &:hover:not([aria-pressed=true]) { background: var(--theme-raised, #edeef1); }
-    }
-  }
+  > .staffly-segmented { margin:0; max-width:100%; min-width:0; }
   .app-back { margin: 0; justify-self: start; font-size: 13px; padding: 8px 0; }
   .offer-pages {
     display: flex;

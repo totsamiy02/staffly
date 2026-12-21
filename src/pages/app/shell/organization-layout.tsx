@@ -1,3 +1,4 @@
+import { plans } from '../../../app/subscriptions/plans.ts'
 import { isSidebarCollapsed } from '../../../app/workspace/sidebar.ts'
 import RequestsRoute from '../requests/requests-route.tsx'
 import Skeleton from '../../../component/ui/skeleton.tsx'
@@ -113,6 +114,24 @@ export default function OrganizationLayout({ query, locations }: {
   const dialogOpen = useHasOpenDialogs()
   const { setNavigationOpen } = useFloatingMessages()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(isSidebarCollapsed)
+  const shell = useRef<HTMLDivElement>(null)
+  const previousLeft = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const main = shell.current?.querySelector('main')
+    const sidebar = shell.current?.querySelector('aside')
+    const left = previousLeft.current
+    previousLeft.current = null
+    if (!main || !sidebar || left === null || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Commit the grid width once. Only move the painted content during the transition.
+    const delta = left - main.getBoundingClientRect().left
+    if (!delta) return
+    const timing = { id: 'sidebar-slide', duration: 230, easing: 'cubic-bezier(.22,.7,.25,1)' }
+    main.animate([{ transform: 'translateX(' + delta + 'px)' }, { transform: 'none' }], timing)
+    if (!sidebarCollapsed) sidebar.animate([{ clipPath: 'inset(0 ' + -delta + 'px 0 0)' }, { clipPath: 'inset(0)' }], timing)
+    for (const item of sidebar.querySelectorAll('nav, .workspace-organization-card, .location-switcher')) {
+      item.animate([{ opacity: .65 }, { opacity: 1 }], timing)
+    }
+  }, [sidebarCollapsed])
   const [infoOrganizationId, setInfoOrganizationId] = useState<string | null>(null)
   useEffect(() => { setInfoOrganizationId(null) }, [organizationId])
   if (query.isLoading) return <PageSkeleton sidebar label="Загружаем организацию…" />
@@ -132,6 +151,9 @@ export default function OrganizationLayout({ query, locations }: {
   const allowed = location.pathname.startsWith(organizationPath+'/schedule/drafts') || !currentSegment || currentSegment==='settings' && (organization.owner || sectionParams.get('section') === 'subscription') || (modulePermissions[currentSegment]??[]).some(p=>canAccess(organization,p))
   const module = (content: ReactNode) => !allowed ? <section className="workspace-problem"><h1>Раздел недоступен</h1><p>Владелец может изменить вашу роль и доступ к этой точке.</p><Link className="app-secondary" to={organizationPath}>На главную</Link></section> : <ModuleErrorBoundary key={location.pathname + organization.locationId} organizationPath={organizationPath}><Suspense fallback={<Skeleton label="Загрузка раздела…" variant="page" className="route-loading" />}>{content}</Suspense></ModuleErrorBoundary>
   function toggleSidebar() {
+    const main = shell.current?.querySelector('main')
+    previousLeft.current = main?.getBoundingClientRect().left ?? null
+    main?.getAnimations().filter(animation => animation.id === 'sidebar-slide').forEach(animation => animation.cancel())
     setSidebarCollapsed((value) => {
       try { window.localStorage.setItem('staffly:sidebar-collapsed', String(!value)) } catch { /* Keep the current preference in memory. */ }
       return !value
@@ -159,12 +181,12 @@ export default function OrganizationLayout({ query, locations }: {
     navigate({ pathname: location.pathname, search: `?${next}` })
   }
 
-  return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><MemberProfileProvider organization={organization}><div className={mobile ? "app-page app-page--mobile-workspace" : "app-page"}><AppTopbar organization={organization} /><div className={`workspace-shell${!mobile && sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
+  return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><MemberProfileProvider organization={organization}><div className={mobile ? "app-page app-page--mobile-workspace" : "app-page"}><AppTopbar organization={organization} /><div ref={shell} className={`workspace-shell${!mobile && sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
     <aside className="workspace-sidebar" aria-label="Навигация организации">
       <button className="workspace-sidebar__organization workspace-organization-card" type="button" onClick={() => setInfoOrganizationId(organization.id)} aria-label={`Об организации: ${organization.name}`} aria-describedby="workspace-organization-meta" aria-haspopup="dialog" aria-expanded={infoOrganizationId === organization.id}>
         <Avatar url={organization.logoUrl} name={organization.name} className="workspace-sidebar__organization-avatar" eager />
         <strong className="workspace-organization-card__name">{organization.name}</strong>
-        <span className="workspace-organization-card__meta" id="workspace-organization-meta">
+        <span title={organization.subscription ? plans[organization.subscription.effectivePlan].name : undefined} className="workspace-organization-card__meta" id="workspace-organization-meta">
           {organization.subscription && <PlanBadge plan={organization.subscription.effectivePlan} trial={organization.subscription.phase === 'trial'} />}
           <RoleBadge role={organization.organizationRole ?? organization.role} />
         </span>
@@ -183,7 +205,7 @@ export default function OrganizationLayout({ query, locations }: {
         </DocumentActionsMenu>
       </nav> : <>
         <button className="workspace-sidebar__collapse" type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}>
-          <CollapseIcon collapsed={sidebarCollapsed} /><span>{sidebarCollapsed ? '' : 'Свернуть меню'}</span>
+          <CollapseIcon collapsed={sidebarCollapsed} /><span>Свернуть меню</span>
         </button>
         <nav aria-label="Разделы организации">{renderLinks(visibleNavigation)}</nav>
         <div className="workspace-sidebar__footer">{footerLinks}</div>

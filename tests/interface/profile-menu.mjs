@@ -72,8 +72,32 @@ export async function profileMenuScenarios({page,origin,fixture,browser,preset,r
 
       const collapse = sidebar.getByRole('button', { name: 'Свернуть меню', exact: true })
       if (viewport.width > 1100) {
+        const root = page.locator('html')
+        const theme = await root.getAttribute('data-theme')
+        const toggle = page.locator('.theme-toggle:visible').first()
+        await toggle.click()
+        await expect(root).toHaveAttribute('data-theme', theme === 'dark' ? 'light' : 'dark')
+        await expect(root).not.toHaveClass(/theme-reveal/)
+        await toggle.click()
+        await expect(root).toHaveAttribute('data-theme', theme)
+        await expect(root).not.toHaveClass(/theme-reveal/)
+        const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
         await collapse.click()
+        await page.locator('.workspace-content').evaluate(async main => {
+          const width = main.offsetWidth
+          await Promise.all(main.getAnimations().filter(a => a.id === 'sidebar-slide').map(a => a.finished))
+          if (main.offsetWidth !== width) throw new Error('Sidebar animation resized workspace content')
+        })
         await expect(role).toBeHidden()
+        await expect(badge.locator('.plan-icon')).toBeVisible()
+        const avatarBox = await organization.locator('.workspace-sidebar__organization-avatar').boundingBox()
+        const compactBox = await organization.boundingBox()
+        assert(avatarBox && compactBox && compactBox.height <= 84 &&
+          Math.abs(avatarBox.x + avatarBox.width / 2 - compactBox.x - compactBox.width / 2) < 1,
+        'Compact organization card centers the avatar without empty rows')
+        await sidebar.screenshot({path: path.join(output, browser + '-' + preset + '-compact-sidebar.png')})
+        await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
         await sidebar.getByRole('button', { name: 'Развернуть меню', exact: true }).click()
         await expect(role).toBeVisible()
       }

@@ -84,7 +84,7 @@ input[aria-invalid=true]:focus-visible, textarea[aria-invalid=true]:focus-visibl
 :root { --accent-gold: var(--theme-warning,#8a560b); --accent-gold-bg: var(--theme-warning-bg,#fff0cf); --accent-gold-border: var(--theme-warning-border,#e4bd69); --accent-purple: var(--theme-accent,#633bb6); --accent-purple-bg: var(--theme-accent-bg,#eee5ff); --accent-purple-border: var(--theme-accent-border,#c0a5ee); --accent-blue: var(--theme-accent,#265da4); --accent-blue-bg: var(--theme-accent-bg,#e6f0ff); --accent-blue-border: var(--theme-accent-border,#9ebee8); --accent-green: var(--theme-success,#247451); --accent-green-bg: var(--theme-success-bg,#e1f4e9); --accent-green-border: var(--theme-success-border,#97cbae); }
 .role-badge--owner { color: var(--accent-gold); background: var(--accent-gold-bg); border-color: var(--accent-gold-border); }
 .role-badge--admin { color: var(--accent-purple); background: var(--accent-purple-bg); border-color: var(--accent-purple-border); }
-.role-badge--member { color: var(--accent-blue); background: var(--accent-blue-bg); border-color: var(--accent-blue-border); }
+.role-badge--member { color: var(--theme-muted,#555); background: var(--theme-surface-muted,#f4f4f6); border-color: var(--theme-border,#ddd); }
 .location-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--accent-green-border); border-radius: 6px; background: var(--accent-green-bg); color: var(--accent-green); font-size: 11px; font-weight: 600; font-style: normal; }
 
 [data-tone=green] { --point-color: var(--accent-green); --point-bg: var(--accent-green-bg); --point-border: var(--accent-green-border); }

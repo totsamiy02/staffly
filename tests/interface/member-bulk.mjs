@@ -219,7 +219,7 @@ export async function runMemberBulk({ prisma, env, root, temporary, output, opti
             const managerPage = await limited.newPage()
             await managerPage.goto(`${home}/settings?section=schedule&planning=positions&location=${central.id}`)
             await expect(managerPage.getByRole('heading', { name: 'Должности организации', exact: true })).toBeVisible()
-            await expect(managerPage.getByRole('textbox', { name: 'Новая должность', exact: true })).toHaveCount(0)
+            await expect(managerPage.getByRole('button', { name: 'Новая должность', exact: true })).toHaveCount(0)
             await expect(managerPage.getByRole('button', { name: 'Изменить', exact: true })).toHaveCount(0)
             await managerPage.locator('.planning-position-items > div').filter({ hasText: 'Бариста' }).getByRole('button', { name: 'Назначить сотрудникам', exact: true }).click()
             const assignment = managerPage.getByRole('dialog', { name: 'Назначить должность', exact: true })
