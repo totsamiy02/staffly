@@ -1,3 +1,5 @@
+import './organization-settings.scss'
+import ModuleIcon from '../../../../component/ui/module-icon.tsx'
 import CopyReference from '../../../../component/ui/copy-reference.tsx'
 import SecurityHistory from '../shared/security-history.tsx'
 import { useFormSafety } from '../../../../app/forms/use-form-safety.ts'
@@ -39,6 +41,11 @@ function OrganizationDescriptionEditor({ value, onChange }: { value: string; onC
     return () => observer.disconnect()
   }, [])
   return <textarea ref={ref} aria-label="Информация для команды" value={value} onChange={event => onChange(event.target.value)} maxLength={1000} rows={1} />
+}
+
+const sectionIcons: Record<string, string> = {
+  profile: 'organization', locations: 'location', subscription: 'subscription',
+  schedule: 'schedule', requests: 'requests', roles: 'employees', access: 'ownership',
 }
 
 export default function OrganizationSettings({ organization }: { organization: OrganizationSummary }) {
@@ -151,7 +158,7 @@ export default function OrganizationSettings({ organization }: { organization: O
     { label: 'Адрес', value: organization.address },
   ]
   return <section className="settings-page"><PageHeading title="Настройки" description={canEditProfile ? 'Профиль организации и управление настройками.' : 'Сведения об организации для команды.'}/>
-    <SegmentedNav label="Разделы настроек">{[['profile', 'Профиль организации'], ['locations', 'Точки'], ['subscription', 'Тариф'], ...(planningAllowed ? [['schedule','Расписание']] : []), ...(canAccess(organization,'requestTypes.manage') ? [['requests','Типы заявок']] : []), ...(organization.owner ? [['roles','Роли и доступ'],['access','Владение']] : [])].map(([key, label]) => <button key={key} type="button" aria-pressed={section === key} onClick={() => changeSection(key)}>{label}</button>)}</SegmentedNav>
+    <SegmentedNav className="organization-sections" label="Разделы настроек">{[['profile', 'Профиль организации'], ['locations', 'Точки'], ['subscription', 'Тариф'], ...(planningAllowed ? [['schedule','Расписание']] : []), ...(canAccess(organization,'requestTypes.manage') ? [['requests','Типы заявок']] : []), ...(organization.owner ? [['roles','Роли и доступ'],['access','Владение']] : [])].map(([key, label]) => <button key={key} type="button" aria-label={label} title={label} aria-pressed={section === key} onClick={() => changeSection(key)}><ModuleIcon section={sectionIcons[key]} /><span>{label}</span></button>)}</SegmentedNav>
     {section !== 'schedule' && error && <p className="app-alert app-alert--error">{error}</p>}
     {section === 'subscription' && <SubscriptionSettings organization={organization} />}
     {section === 'roles' && organization.role === 'OWNER' && <AccessSettings organization={organization} />}

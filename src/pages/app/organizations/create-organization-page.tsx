@@ -23,6 +23,12 @@ import '../app.scss'
 import './organization-profile.scss'
 
 const sections = ['Основные данные', 'Контакты и описание', 'Часы работы'] as const
+const compactSections = {
+  'Основные данные': 'Основное',
+  'Контакты и описание': 'Контакты',
+  'Часы работы': 'Часы работы',
+}
+
 type Section = typeof sections[number]
 
 export default function CreateOrganizationPage(){
@@ -77,7 +83,7 @@ export default function CreateOrganizationPage(){
  <PageHeading title="Создание организации" description="Укажите название и первую точку. Остальное можно заполнить позже." />
  <FormDraftNotice form={safety}/>
  <SegmentedNav label="Разделы создания организации">
-   {sections.map(item => <button key={item} type="button" aria-pressed={section === item} onClick={() => setSection(item)}>{item}</button>)}
+   {sections.map(item => <button key={item} type="button" aria-label={item} data-compact-label={compactSections[item]} aria-pressed={section === item} onClick={() => setSection(item)}><span>{item}</span></button>)}
  </SegmentedNav>
  <form className="organization-form organization-create-form" noValidate onSubmit={submit}>
  <fieldset className="organization-create-card" data-section="Основные данные" hidden={section !== 'Основные данные'} disabled={disabled}><h2>Об организации</h2><ImageUpload draftHint="Логотип сохранится при создании организации." endpoint="/organization-logos" imageUrl={logo.url} onDraftChange={logo.change} name={form.name||'Организация'} avatarClassName="organization-create-logo" disabled={disabled} onBusyChange={setImageBusy} onChange={()=>{}} onMessage={()=>{}} onError={setError}/>

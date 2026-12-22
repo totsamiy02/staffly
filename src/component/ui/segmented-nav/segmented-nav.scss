@@ -17,6 +17,8 @@
 nav.staffly-segmented.staffly-segmented {
   display:flex;
   flex-wrap:nowrap !important;
+  // Keep the moving indicator inside its track during viewport changes.
+  overflow:clip;
   min-width:0;
   max-width:100%;
   > button, > a {
@@ -74,5 +76,14 @@ nav.staffly-segmented.staffly-segmented {
   .workspace-content .staffly-segmented[data-many]:not(.staffly-segmented--underline) {
     width:100%;
     > a, > button { font-size:clamp(14px,.65vw,16px);min-height:3em; }
+  }
+}
+
+// Prefer shorter labels before moving sections into the overflow menu.
+nav.staffly-segmented[data-dense]:has(> [data-compact-label]) {
+  > button { padding-inline:6px; }
+  > [data-compact-label] {
+    > span { display:none; }
+    &::before { content:attr(data-compact-label); }
   }
 }
