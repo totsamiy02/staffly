@@ -16,16 +16,21 @@
 
 nav.staffly-segmented.staffly-segmented {
   display:flex;
-  flex-wrap:nowrap !important;
   // Keep the moving indicator inside its track during viewport changes.
   overflow:clip;
   min-width:0;
   max-width:100%;
-  > button, > a {
-    flex:1 0 auto;
-    width:auto;
-    min-width:max-content;
-    white-space:nowrap;
+  &:where(:not(.staffly-segmented--wrap)) {
+    flex-wrap:nowrap !important;
+    > button, > a {
+      flex:1 0 auto;
+      width:auto;
+      min-width:max-content;
+      white-space:nowrap;
+    }
+  }
+  &.staffly-segmented--wrap {
+    > button, > a { min-height:44px; }
   }
   > [data-overflow], > [data-nav-more][hidden] { display:none !important; }
   > [data-nav-more] { gap:5px;flex-grow:0; }

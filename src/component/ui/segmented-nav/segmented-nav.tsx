@@ -6,7 +6,14 @@ type IndicatorGeometry = { width: number; height: number; transform: string }
 const rememberedIndicators = new Map<string, IndicatorGeometry>()
 
 /** Shared navigation for existing buttons and router links; selection stays with the caller. */
-export default function SegmentedNav({ children, label, variant = 'segmented', className = '', continuityKey }: { children: ReactNode; label: string; variant?: 'segmented' | 'underline'; className?: string; continuityKey?: string }) {
+export default function SegmentedNav({ children, label, variant = 'segmented', className = '', continuityKey, wrap = false }: {
+  children: ReactNode
+  label: string
+  variant?: 'segmented' | 'underline'
+  className?: string
+  continuityKey?: string
+  wrap?: boolean
+}) {
   const ref = useRef<HTMLElement>(null)
   const [indicator, setIndicator] = useState<CSSProperties>({ opacity: 0 })
   const panelId = useId()
@@ -18,7 +25,7 @@ export default function SegmentedNav({ children, label, variant = 'segmented', c
     if (!nav) return
     let lastWidth = nav.clientWidth, lastHeight = nav.clientHeight
     const measure = (resizing = false) => {
-      const active = fitTabs(nav)
+      const active = fitTabs(nav, wrap)
       if (!active) { setIndicator({ opacity: 0 }); return }
       const next = { width: active.offsetWidth, height: variant === 'underline' ? 2 : active.offsetHeight, transform: `translate(${active.offsetLeft}px, ${active.offsetTop + (variant === 'underline' ? active.offsetHeight - 2 : 0)}px)`, opacity: 1, transition: measured.current && !resizing ? undefined : 'none' }
       if (!measured.current && continuityKey && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -60,7 +67,7 @@ export default function SegmentedNav({ children, label, variant = 'segmented', c
       observer.disconnect()
       document.fonts.removeEventListener('loadingdone', refresh)
     }
-  }, [children, continuityKey, variant])
+  }, [children, continuityKey, variant, wrap])
 
   function openMenu() {
     const nav = ref.current, panel = popup.current
@@ -80,7 +87,14 @@ export default function SegmentedNav({ children, label, variant = 'segmented', c
     requestAnimationFrame(() => panel.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll:true }))
   }
 
-  return <nav ref={ref} className={`staffly-segmented${variant === 'underline' ? ' staffly-segmented--underline' : ''} ${className}`} aria-label={label}>
+  const classes = [
+    'staffly-segmented',
+    variant === 'underline' && 'staffly-segmented--underline',
+    wrap && 'staffly-segmented--wrap',
+    className,
+  ].filter(Boolean).join(' ')
+
+  return <nav ref={ref} className={classes} aria-label={label}>
     <span className="staffly-segmented__indicator" style={indicator} aria-hidden="true" />
     {children}
     <button hidden popoverTarget={panelId} type="button" data-nav-more="" aria-label={`Ещё — ${label}`} aria-expanded={options.length > 0} onClick={openMenu}>

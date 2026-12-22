@@ -85,8 +85,14 @@ export async function runMemberBulk({ prisma, env, root, temporary, output, opti
           assert.deepEqual((await new AxeBuilder({ page }).include('.member-bulk-dialog').analyze()).violations, [])
         }
         await page.goto(`${home}/settings?section=schedule`)
-        await page.getByRole('button', { name: 'Должности', exact: true }).click()
-        await expect(page.getByRole('button', { name: 'Должности', exact: true })).toHaveAttribute('aria-pressed', 'true')
+        const planningTabs = page.getByRole('navigation', { name: 'Настройки расписания', exact: true })
+        const positionsTab = planningTabs.getByRole('button', { name: 'Должности', exact: true })
+        await expect(planningTabs).toBeVisible()
+        if (!await positionsTab.isVisible()) {
+          await planningTabs.locator('[data-nav-more]').click()
+        }
+        await positionsTab.click()
+        await expect(positionsTab).toHaveAttribute('aria-pressed', 'true')
         await expect(page.locator('.planning-position-items > div').filter({ hasText: 'Бариста' }).getByRole('button', { name: 'Назначить сотрудникам', exact: true })).toBeVisible()
         await screenshot('positions-page')
         await page.locator('.planning-position-items > div').filter({ hasText: 'Бариста' }).getByRole('button', { name: 'Назначить сотрудникам', exact: true }).click()

@@ -48,9 +48,7 @@
 }
 .availability-tabs {
   margin-block: 20px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  > button { flex: 0 0 auto; font-size: 11px; white-space: nowrap; }
+  > button { font-size: 11px; }
 }
 .availability-period {
   display: flex;

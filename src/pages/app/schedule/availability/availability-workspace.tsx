@@ -66,7 +66,7 @@ export default function AvailabilityWorkspace({ organization }: { organization: 
     organization={organization}
     memberId={memberId}
     own={own || requested === 'own'}
-    members={list.isSuccess ? list.data.members : []}
+    members={list.isSuccess ? list.data.members : undefined}
     listError={list.error}
     retryList={() => void list.refetch()}
     onSelect={id => { setSelected(id); setParams(previous => { const next = new URLSearchParams(previous); next.set('availability', id); return next }, { replace: true }) }}
@@ -79,7 +79,7 @@ function AvailabilityDialog({ organization, memberId, own, members, listError, r
   organization: OrganizationSummary
   memberId?: string
   own: boolean
-  members: Person[]
+  members: Person[] | undefined
   listError: unknown
   retryList: () => void
   onSelect: (id: string) => void
@@ -182,8 +182,15 @@ function AvailabilityDialog({ organization, memberId, own, members, listError, r
           onSave={data?.canManage ? () => save.mutate() : undefined}
           note={data?.updatedAt ? `Изменено ${new Date(data.updatedAt).toLocaleString('ru-RU', { timeZone: data.timezone, dateStyle: 'short', timeStyle: 'short' })} · ${data.updatedBy ?? 'Сотрудник'}` : 'Без ограничений, пока правила не заданы'} />}
       >
-        {!own && <EmployeePicker members={members} value={memberId ?? ''} onChange={id => void safety.close(() => onSelect(id))} disabled={save.isPending} />}
-        {!!listError && !own && <RequestErrorState error={listError} onRetry={retryList} />}
+        {!own && members && <EmployeePicker
+          members={members}
+          value={memberId ?? ''}
+          onChange={id => void safety.close(() => onSelect(id))}
+          disabled={save.isPending}
+        />}
+        {!own && !members && (listError
+          ? <RequestErrorState error={listError} onRetry={retryList} />
+          : <Skeleton label="Загружаем сотрудников…" variant="text" />)}
         {query.isPending && <Skeleton label="Загружаем доступность…" />}
         {query.isError && <RequestErrorState error={query.error} onRetry={() => void query.refetch()} />}
         {data && config && <>
@@ -197,7 +204,7 @@ function AvailabilityDialog({ organization, memberId, own, members, listError, r
             <p>Правила уже изменились. Ваши правки сохранены в форме; перед новым сохранением загрузите актуальные данные.</p>
             <button className="app-secondary" onClick={discardStaleDraft}>Загрузить актуальные правила</button>
           </div>}
-          <SegmentedNav label="Правила доступности" className="availability-tabs">
+          <SegmentedNav label="Правила доступности" className="availability-tabs" wrap>
             <button aria-pressed={tab === 'week'} onClick={() => setTab('week')}>По дням недели</button>
             <button aria-pressed={tab === 'exceptions'} onClick={() => setTab('exceptions')}>Исключения · {config.exceptions.length}</button>
             <button aria-pressed={tab === 'conflicts'} onClick={() => setTab('conflicts')}>Смены · {data.conflicts.length}</button>

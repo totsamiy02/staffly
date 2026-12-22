@@ -3,7 +3,7 @@ export const activeSelector = '.active,[aria-selected=true],[aria-pressed=true],
 
 // Measure the rendered controls, including conditional links, badges and lock icons.
 // Keep the original route handlers and permission checks on their source controls.
-export function fitTabs(nav: HTMLElement) {
+export function fitTabs(nav: HTMLElement, wrap: boolean) {
   const tabs = Array.from(nav.querySelectorAll<HTMLElement>(itemSelector))
   const more = nav.querySelector<HTMLButtonElement>('[data-nav-more]')!
   const active = tabs.find(tab => tab.matches(activeSelector))
@@ -13,6 +13,7 @@ export function fitTabs(nav: HTMLElement) {
   more.hidden = true
   for (const tab of tabs) tab.removeAttribute('data-overflow')
   if (!nav.clientWidth) return
+  if (wrap) return active
   // The animated indicator can still occupy the previous viewport's width.
   const fits = () => {
     const last = more.hidden ? tabs.at(-1) : more
