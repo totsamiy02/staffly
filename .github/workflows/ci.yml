@@ -95,7 +95,9 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
       - name: Install browsers for service workflows
         if: matrix.suite == 'service'
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: |
+          bash scripts/ci/install-webkit-dependencies.sh chromium firefox webkit
+          npx playwright install chromium firefox webkit
         env:
           PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
       - name: Verify admin workflows on desktop and phone
@@ -143,7 +145,13 @@ jobs:
         run: bash scripts/ci/use-ubuntu-archive.sh
       - run: bash scripts/ci/install-postgres.sh
       - run: npx prisma generate
-      - run: npx playwright install --with-deps "$PLAYWRIGHT_ENGINE"
+      - run: |
+          if [[ "$PLAYWRIGHT_ENGINE" == webkit ]]; then
+            bash scripts/ci/install-webkit-dependencies.sh webkit
+            npx playwright install webkit
+          else
+            npx playwright install --with-deps "$PLAYWRIGHT_ENGINE"
+          fi
         env:
           PLAYWRIGHT_ENGINE: ${{ matrix.engine }}
           PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
