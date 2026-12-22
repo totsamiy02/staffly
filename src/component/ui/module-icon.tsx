@@ -7,6 +7,11 @@ export default function ModuleIcon({ section }: { section: string }) {
   if (section === 'location') return <svg {...common}><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
   if (section === '') return <svg {...common}><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v10h13V10M9 20v-6h6v6" /></svg>
   if (section === 'employees') return <svg {...common}><circle cx="9" cy="8" r="3" /><path d="M3.5 20v-2.5A4.5 4.5 0 0 1 8 13h2a4.5 4.5 0 0 1 4.5 4.5V20M15 5.5a3 3 0 0 1 0 5.5M17 13a4 4 0 0 1 3.5 4v3" /></svg>
+  if (section === 'time') return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 6v6l4 2" /></svg>
+  if (section === 'statistics') return <svg {...common}><path d="M4 3v17h17M8 16v-6m5 6V5m5 11v-4" /></svg>
+  if (section === 'approval') return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
+  if (section === 'history') return <svg {...common}><path d="M3 4v6h6M3 10a9 9 0 1 1 2 7M12 7v5l3 2" /></svg>
+  if (section === 'timesheet') return <svg {...common}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M3 14h18M10 9v11M16 9v11" /></svg>
   if (section === 'schedule') return <svg {...common}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18M7 14h3M14 14h3M7 17h3" /></svg>
   if (section === 'requests') return <svg {...common}><path d="M4 4h16v13H8l-4 4V4Z" /><path d="M8 9h8M8 13h5" /></svg>
   if (section === 'events') return <svg {...common}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18m5 5 2 2 5-5" /></svg>

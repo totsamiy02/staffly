@@ -1,0 +1,49 @@
+@mixin compact-schedule-tabs {
+    width:100%;
+    container-type:inline-size;
+    > :is(a,button):not([data-nav-more]) {
+      padding-inline:5px;
+      min-height:40px;
+      gap:6px;
+      > svg { display:block; width:19px; height:19px; }
+      > .schedule-tab-label {
+        position:absolute;
+        width:1px;
+        height:1px;
+        overflow:hidden;
+        clip-path:inset(50%);
+      }
+      @container (min-width: 425px) {
+        &:is([aria-current=page],[aria-pressed=true]) > .schedule-tab-label {
+          position:static; width:auto; height:auto; clip-path:none;
+        }
+      }
+      > .plan-lock {
+        position:absolute;
+        right:1px;
+        top:2px;
+        width:14px;
+        height:14px;
+        padding:1px;
+        margin:0;
+        clip-path:none;
+        font-size:0;
+        > svg { width:12px; height:12px; }
+      }
+    }
+}
+
+// Keep all permitted destinations reachable even with both planning tools enabled.
+nav.staffly-segmented:is(.schedule-module-tabs,.draft-section-tabs) {
+  > :is(a,button):not([data-nav-more]) > svg { display:none; }
+  &[data-dense] { @include compact-schedule-tabs; }
+}
+
+// Keep the draft controls in one stable row when the action group disappears after publication.
+@media (max-width: 480px) {
+  .draft-command nav.staffly-segmented.draft-section-tabs {
+    @include compact-schedule-tabs;
+    flex: 0 0 100%;
+    gap: 2px;
+  }
+}

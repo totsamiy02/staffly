@@ -1,3 +1,4 @@
+import ModuleIcon from '../../../../component/ui/module-icon.tsx'
 import ScheduleSkeleton from '../shared/schedule-skeleton.tsx'
 import { ActionIcon } from './planning-icon.tsx'
 import Skeleton from '../../../../component/ui/skeleton.tsx'
@@ -95,7 +96,21 @@ function DraftWorkspace({organization,id}:{organization:OrganizationSummary;id:s
     {error&&<p className="form-inline-error" role="alert">{error}</p>}
     {manager&&d.publishedAt&&<div className="draft-metrics">{[[d.counts.noObjections,'Без замечаний','✓'],[d.counts.objections,'Есть замечания','!'],[d.counts.unanswered,'Не ответили','◷'],[d.counts.participants,'Участников','♧']].map(([n,label,symbol])=><div key={label}><i aria-hidden="true">{symbol==='♧'?<PlanningIcon name="people"/>:symbol}</i><strong>{n}</strong><small>{label}</small></div>)}</div>}
     <div className="draft-command">
-      <SegmentedNav variant="underline" label="Предварительный график"><button aria-pressed={tab==='calendar'} onClick={()=>setTab('calendar')}>График</button><button aria-pressed={tab==='comments'} onClick={()=>setTab('comments')}>Замечания{d.counts.openComments?` · ${d.counts.openComments}`:''}</button>{manager&&d.publishedAt&&<button aria-pressed={tab==='responses'} onClick={()=>setTab('responses')}>Ответы команды</button>}<button aria-pressed={tab==='history'} onClick={()=>setTab('history')}>История</button></SegmentedNav>
+      <SegmentedNav variant="underline" className="draft-section-tabs" label="Предварительный график">
+        <button title="График" aria-pressed={tab==='calendar'} onClick={()=>setTab('calendar')}>
+          <ModuleIcon section="schedule" /><span className="schedule-tab-label">График</span>
+        </button>
+        <button title="Замечания" aria-pressed={tab==='comments'} onClick={()=>setTab('comments')}>
+          <ModuleIcon section="requests" /><span className="schedule-tab-label">Замечания</span>
+          {!!d.counts.openComments && <span>{d.counts.openComments}</span>}
+        </button>
+        {manager && d.publishedAt && <button title="Ответы команды" aria-pressed={tab==='responses'} onClick={()=>setTab('responses')}>
+          <ModuleIcon section="employees" /><span className="schedule-tab-label">Ответы команды</span>
+        </button>}
+        <button title="История" aria-pressed={tab==='history'} onClick={()=>setTab('history')}>
+          <ModuleIcon section="history" /><span className="schedule-tab-label">История</span>
+        </button>
+      </SegmentedNav>
       <div className="draft-next-action">
         {canEdit&&<button className="plan-icon" aria-label="Название и описание" title="Название и описание" onClick={()=>setAction('DETAILS')}><ActionIcon name="edit"/></button>}
         {canDiscuss&&<button className="app-secondary" onClick={()=>setAction('CANCEL')}>Отменить график</button>}{canDiscuss&&d.publishedAt&&<button className="app-secondary" onClick={()=>setAction('EXTEND')}>{d.status==='CLOSED'?'Открыть обсуждение снова':'Продлить обсуждение'}</button>}
