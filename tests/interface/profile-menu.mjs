@@ -1,3 +1,4 @@
+import { selectSection } from './section-navigation.mjs'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { expect } from 'playwright/test'
@@ -148,7 +149,7 @@ export async function profileMenuScenarios({page,origin,fixture,browser,preset,r
       const heading = page.locator('.account-settings-section-heading')
       for (const section of ['Профиль', 'Безопасность', 'Уведомления', 'Мои данные']) {
         const tab = tabs.getByRole('button', { name: section, exact: true })
-        await tab.click()
+        await selectSection(page, 'Разделы настроек', section)
         await expect(tab).toHaveAttribute('aria-pressed', 'true')
         await expect(heading.getByRole('heading', { name: section, level: 2, exact: true })).toBeVisible()
       }

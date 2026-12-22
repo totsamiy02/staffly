@@ -156,6 +156,8 @@
   .request-row__type > :first-child { height: 26px; }
   .request-row__type > :last-child { height: 23px; }
   .request-row__period { padding-block: 4px; }
+  // Narrow cards show up to two lines of comment below the period.
+  @media (min-width: 701px) { .request-row__period > :last-child { display: none; } }
   .request-status > .list-placeholder-line { height: 14px; }
   @media (max-width: 700px) {
     .request-row__type { flex-direction: column; }

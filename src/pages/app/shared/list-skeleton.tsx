@@ -46,7 +46,7 @@ export function RequestsSkeleton() {
       <div className="request-card request-row">
         <span className="request-row__person"><Identity size={32} /></span>
         <span className="request-row__type"><Line width={78} /><Line width={185} /></span>
-        <span className="request-row__period"><Line width={90} /><Line width={155} /></span>
+        <span className="request-row__period"><Line width={90} /><Line width={205} /><Line width={155} /></span>
         <span className="request-row__duration"><Line width={32} /></span>
         <span className="request-status"><Line width={100} /></span>
         <time><Line width={70} /></time>

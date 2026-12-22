@@ -1,3 +1,4 @@
+import { selectSection } from './section-navigation.mjs'
 import assert from 'node:assert/strict';
 import path from 'node:path';
 export async function checkPersonnelCard({ op, ep, mp, origin, base, location, org, member, employee, prisma, check, expect, tokens, output, viewport, theme }) {
@@ -32,10 +33,10 @@ export async function checkPersonnelCard({ op, ep, mp, origin, base, location, o
         await expect(profile.getByRole('button', { name: /^Период профиля/ })).toHaveCount(0);
         if (page === op) {
             await profile.screenshot({path: path.join(output, viewport + '-' + theme + '-profile-overview.png')});
-            await profile.getByRole('button', { name: 'Рабочее время', exact: true }).click();
+            await selectSection(profile, 'Разделы профиля', 'Рабочее время');
             await expect(profile.getByRole('button', { name: /^Период профиля/ })).toBeVisible();
         }
-        await profile.getByRole('button', { name: 'Кадровые данные', exact: true }).click();
+        await selectSection(profile, 'Разделы профиля', 'Кадровые данные');
         await expect(profile.locator('.member-personnel')).toBeVisible();
         await expect.poll(geometry).toEqual(initial)
     };
@@ -152,7 +153,7 @@ export async function checkPersonnelCard({ op, ep, mp, origin, base, location, o
             name: 'Мой профиль в организации',
             exact: false
         }).click();
-        await ep.getByRole('button', { name: 'Кадровые данные', exact: true }).click();
+        await selectSection(ep, 'Разделы профиля', 'Кадровые данные');
         await ep.getByRole('button', {
             name: 'Изменить мои рабочие контакты',
             exact: true

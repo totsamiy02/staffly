@@ -1,3 +1,4 @@
+import { selectSection } from './section-navigation.mjs'
 import { clickWorkspaceLink } from './workspace-navigation.mjs'
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -193,7 +194,7 @@ export async function runWorkspaceSafety({ prisma, env, root, temporary, output,
             })
             await check('constructor protects sidebar navigation and browser Back', async () => {
               await clickWorkspaceLink(page, 'Настройки')
-              await page.getByRole('button', { name: 'Типы заявок', exact: true }).click()
+              await selectSection(page, 'Разделы настроек', 'Типы заявок')
               await page.getByRole('button', { name: 'Создать тип', exact: true }).click()
               const builder = page.getByRole('dialog', { name: 'Новый тип заявки', exact: true })
               await builder.getByRole('textbox', { name: 'Название типа', exact: true }).fill('Черновик конструктора')

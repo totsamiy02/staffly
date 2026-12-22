@@ -1,3 +1,4 @@
+import { selectSection } from './section-navigation.mjs'
 import AxeBuilder from '@axe-core/playwright'
 import { hash } from 'argon2'
 import assert from 'node:assert/strict'
@@ -254,12 +255,12 @@ export async function runPersonnel({ prisma, env, root, output, options, tempora
           await expect(op.locator('.member-profile-dialog .member-profile-heading')).toBeVisible()
           const timing = { viewport, openMs: Math.round(performance.now() - started), tabs: [] }
           const dialog = op.locator('.member-profile-dialog')
-          const timeTab = dialog.getByRole('button', { name: 'Рабочее время', exact: true })
-          if (await timeTab.isVisible()) {
+          const timeTab = dialog.getByRole('button', { name: 'Рабочее время', exact: true, includeHidden: true })
+          if (await timeTab.count()) {
             for (const name of ['Рабочее время', 'Обзор']) {
               const tab = dialog.getByRole('button', { name, exact: true })
               const before = performance.now()
-              await tab.click()
+              await selectSection(dialog, 'Разделы профиля', name)
               await expect(tab).toHaveAttribute('aria-pressed', 'true')
               await op.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
               timing.tabs.push({ name, activeMs: Math.round(performance.now() - before) })
