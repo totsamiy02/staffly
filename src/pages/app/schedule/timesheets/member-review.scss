@@ -83,3 +83,20 @@
     .sheet-tools {width:100%; margin:0; >button {flex:1 1 124px;}}
   }
 }
+
+.sheet-directory .sheet-roster > button {
+  padding-block:10px;
+  min-height:0;
+  &[aria-pressed=true] {
+    box-shadow:inset 3px 0 var(--theme-accent,#76569b);
+    background:var(--theme-accent-bg,#f1e9fa);
+  }
+}
+@media(max-width:640px) {
+  .sheet-directory > header {
+    padding:10px;
+    background:var(--theme-surface-muted,#f7f7f9);
+    border-radius:10px;
+    button { color:var(--theme-accent,#76569b); }
+  }
+}

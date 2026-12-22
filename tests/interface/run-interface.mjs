@@ -175,8 +175,28 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                   : routeName === 'schedule' ? 'Разделы расписания' : null
                 if (sectionLabel) {
                   const tabs = page.getByRole('navigation', { name: sectionLabel, exact: true })
+                  const moreButton = tabs.locator('[data-nav-more]:visible')
+                  if (await moreButton.count()) {
+                    const expected = await tabs.evaluate(nav => [...nav.querySelectorAll(':scope > :is(button,a):not([data-nav-more])')]
+                      .filter(tab => nav.hasAttribute('data-single') || tab.hasAttribute('data-overflow'))
+                      .map(tab => tab.textContent || tab.ariaLabel))
+                    await moreButton.press('Enter')
+                    const menu = tabs.locator('.staffly-tab-options:visible')
+                    await menu.locator('button').first().waitFor({ timeout: 3000 })
+                    const actual = await menu.locator('button').allTextContents()
+                    await page.keyboard.press('Escape')
+                    await menu.waitFor({ state: 'hidden', timeout: 3000 })
+                    const restored = await moreButton.evaluate(node => document.activeElement === node)
+                    results.checks.push({ browser: name, preset, name: routeName + '-tabs-menu', passed: restored && JSON.stringify(actual) === JSON.stringify(expected) })
+                  }
                   const separated = await tabs.evaluate(nav => {
-                    const buttons = [...nav.querySelectorAll(':scope > button, :scope > a')]
+                    const controls = [...nav.querySelectorAll(':scope > button, :scope > a')]
+                    const buttons = controls.filter(item => !item.hidden && !item.hasAttribute('data-overflow'))
+                    const hidden = controls.filter(item => item.hasAttribute('data-overflow'))
+                    const more = buttons.find(item => item.hasAttribute('data-nav-more'))
+                    if (Boolean(hidden.length) !== Boolean(more)) return false
+                    if (hidden.some(item => item.matches('.active,[aria-selected=true],[aria-pressed=true],[aria-current=page]'))) return false
+                    if (buttons.some(item => item.offsetTop !== buttons[0].offsetTop)) return false
                     const boxes = buttons.map(button => button.getBoundingClientRect())
                     return buttons.length > 1 && buttons.every((button, index) => {
                       const box = boxes[index]

@@ -105,3 +105,10 @@
 @media (prefers-reduced-motion: reduce) {
   .staffly-toast, .staffly-toast.is-closing { animation-duration: 1ms; }
 }
+
+.staffly-toast__body .toast-action {
+  display:block;
+  margin-top:5px;
+  font-weight:600;
+  color:var(--theme-accent,#76569b);
+}

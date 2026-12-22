@@ -205,29 +205,18 @@
     &.is-collapsed { grid-template-columns: var(--workspace-sidebar-compact) minmax(0, 1fr); }
     > .staffly-skeleton { padding: 22px clamp(26px, 3.5vw, 58px); }
   }
-  // Tablet navigation stacks above the module. Its final height varies with
-  // permissions and the number of locations, so reserve the common two rows.
-  @media (min-width: 761px) and (max-width: 1100px) {
-    .has-sidebar, .has-sidebar.is-collapsed {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto 1fr;
-    }
-    .has-sidebar aside {
-      padding: 16px 24px;
-      border: 0;
-      border-bottom: 1px solid var(--theme-border, #e2e2e2);
-      .staffly-skeleton__shapes { gap: 16px; }
-      span:first-child { height: 106px; }
-      span:nth-child(2) { height: 90px; }
-      span:last-child { height: 122px; }
-      @media (max-height: 850px) { span:nth-child(2) { height: 56px; } }
-      @media (max-width: 800px) { padding: 14px; }
-    }
+  @media (min-width:768px) and (max-width:1199px) {
+    .has-sidebar, .has-sidebar.is-collapsed { grid-template-columns:72px minmax(0,1fr); }
+    .has-sidebar aside { padding:14px 10px; }
+    .has-sidebar > .staffly-skeleton { padding-inline:18px; }
+  }
+  @media (min-width:1740px) {
+    .has-sidebar > .staffly-skeleton { padding-inline:1.55vw; }
   }
   @media (max-width: 800px) {
     .has-sidebar > .staffly-skeleton { padding-inline: 18px; }
   }
-  @media (max-width: 760px) {
+  @media (max-width: 767px) {
     .has-sidebar, .has-sidebar.is-collapsed {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto 1fr;

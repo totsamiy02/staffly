@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 type Kind = 'success' | 'error' | 'info'
-export const ToastContext = createContext<(message: string, kind?: Kind) => void>(() => {})
+export const ToastContext = createContext<(message: string, kind?: Kind, action?: { label: string; href: string }) => void>(() => {})
 export function useToast() { return useContext(ToastContext) }
 export type FloatingMessage = { id: string; content: ReactNode; duration: number; className: string; deferDuringDialog?: boolean }
 type FloatingMessages = {

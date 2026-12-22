@@ -229,3 +229,57 @@
     &::after { position:absolute; right:-36px; width:12px; text-align:center; }
   }
 }
+
+.document-row__title {
+  flex: 1;
+  min-width: 0;
+  .document-row__name { display:block; width:100%; overflow-wrap:anywhere; }
+  .document-row__name .document-row__short {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow:hidden;
+    white-space:normal;
+  }
+  .document-row__expand {
+    color:var(--theme-accent,#76569b);
+    padding:5px 0;
+    font-size:12px;
+    font-weight:600;
+    cursor:pointer;
+    background:transparent;
+    border:0;
+  }
+}
+.document-row__progress progress {
+  display:block;
+  width:100%;
+  min-width:0;
+  height:6px;
+  accent-color:var(--theme-accent,#76569b);
+}
+.document-row .document-actions-menu button.document-action-delete {
+  border-top:1px solid var(--theme-border,#dedce4);
+  border-radius:0;
+  margin-top:4px;
+  color:var(--theme-danger,#b33d46);
+}
+.schedule-modal .request-modal.document-dialog:is(.planning-editor,.folder-editor) {
+  padding:16px;
+  gap:12px;
+  > header { margin:0; padding:0; }
+  > form {
+    padding:0;
+    margin:0;
+    gap:12px;
+    > footer {
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      border-top:1px solid var(--theme-border,#dedce4);
+      margin:0;
+      padding:12px 0 0;
+      gap:8px;
+      button { min-width:0; width:100%; padding-inline:6px; white-space:normal; overflow-wrap:anywhere; }
+    }
+  }
+}

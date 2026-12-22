@@ -377,3 +377,10 @@
 }
 
 .vacation-planning .vacation-balance-card { margin:0; padding:16px; overflow-wrap:anywhere; > header { flex-wrap:wrap; gap:10px; } }
+
+.vacation-planning .vacation-balance-card {
+  padding:16px;
+  gap:8px;
+  p { margin:0; }
+  strong { color:var(--theme-accent,#76569b); }
+}

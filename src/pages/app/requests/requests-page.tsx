@@ -86,17 +86,20 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
     }, { replace: true })
   }
 
-  return <RequestsWorkspace
-    organization={organization}
-    section={scope}
-    actions={(scope === 'mine' && canAccess(organization, 'requests.create') && (organization.assignedToLocation !== false || organization.owner) || scope === 'staffing' && canAccess(organization, 'staffing.create')) && <button className="app-primary app-action-icon" onClick={() => {
+  const firstRequest = scope === 'mine' && list.data?.pagination.total === 0 && !list.isError
+  const createAction = (scope === 'mine' && canAccess(organization, 'requests.create') && (organization.assignedToLocation !== false || organization.owner) || scope === 'staffing' && canAccess(organization, 'staffing.create')) && <button className="app-primary app-action-icon" onClick={() => {
       if (scope === 'staffing') setParams(current => {
         const next = new URLSearchParams(current)
         next.set('staffing', '1')
         return next
       })
       setCreating(true)
-    }}><ModuleIcon section="requests" />Создать заявку</button>}
+    }}><ModuleIcon section="requests" />Создать заявку</button>
+
+  return <RequestsWorkspace
+    organization={organization}
+    section={scope}
+    actions={!firstRequest && createAction}
     toolbar={<div className="request-list-toolbar">
       <span>
         {list.data ? requestCountLabel(list.data.pagination.total) : 'Заявки'}
@@ -250,9 +253,9 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
         <h2>
           {scope === 'staffing' ? 'Открытых подмен пока нет' : scope === 'mine' ? 'У вас пока нет заявок' : scope === 'incoming' ? 'Нет заявок для рассмотрения' : 'В архиве пока пусто'}
         </h2>
-        <p>
+        {firstRequest && createAction ? createAction : <p>
           {scope === 'staffing' ? 'Здесь появятся заявки точек, которым нужны сотрудники на смену.' : scope === 'mine' ? 'Создайте заявку, когда потребуется отпуск, отгул или изменение смены.' : scope === 'incoming' ? 'Новые заявки участников организации появятся здесь, в том числе ваши.' : 'Здесь появятся решённые и отменённые заявки организации.'}
-        </p>
+        </p>}
       </div> : <div className="requests-list">
         <div className="request-table-header" aria-hidden="true">
           <span>Сотрудник</span>

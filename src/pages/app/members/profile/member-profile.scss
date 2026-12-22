@@ -100,11 +100,6 @@ button.member-profile-details-action { display:inline-flex; align-items:center; 
       dd { margin: 0; overflow-wrap: anywhere; }
     }
   }
-  @media (max-width: 620px) {
-    > .staffly-segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    > .staffly-segmented > button { min-width: 0; white-space: normal; font-size: 12px; padding: 8px 4px; }
-    > .staffly-segmented > button:last-child:nth-of-type(odd) { grid-column: 1 / -1; }
-  }
   @media (max-height: 600px), (max-width: 620px) {
     overflow-y: auto;
     .member-profile-workspace { flex: none; overflow: visible; }
@@ -144,4 +139,9 @@ button.member-profile-details-action { display:inline-flex; align-items:center; 
   &__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 20%; }
   > .profile-placeholder__tabs { height: 46px; }
   > span { height: 68px; }
+}
+
+.member-profile-dialog .member-profile-heading {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--theme-border,#dedce4);
 }

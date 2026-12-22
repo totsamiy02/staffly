@@ -56,7 +56,7 @@ const navigation = [
 ] as const
 
 const mobilePrimary = new Set(['', 'schedule', 'requests'])
-const isMobileWorkspace = () => window.innerWidth <= 760
+const workspaceMode = () => window.innerWidth < 768 ? 'mobile' : window.innerWidth < 1200 ? 'rail' : 'desktop'
 
 function CollapseIcon({ collapsed }: { collapsed: boolean }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d={collapsed ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} /></svg>
@@ -105,15 +105,18 @@ export default function OrganizationLayout({ query, locations }: {
   }, [selectedId, user?.id, organizationId])
   const [compactPoints, setCompactPoints] = useState(() => window.matchMedia('(max-height:850px)').matches)
   useEffect(() => { const media = window.matchMedia('(max-height:850px)'), update = () => setCompactPoints(media.matches); media.addEventListener('change', update); return () => media.removeEventListener('change', update) }, [])
-  const [mobile, setMobile] = useState(isMobileWorkspace)
+  const [mode, setMode] = useState(workspaceMode)
+  const mobile = mode === 'mobile'
+  const rail = mode === 'rail'
   useEffect(() => {
-    const update = () => setMobile(isMobileWorkspace())
+    const update = () => setMode(workspaceMode())
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
   }, [])
   const dialogOpen = useHasOpenDialogs()
   const { setNavigationOpen } = useFloatingMessages()
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(isSidebarCollapsed)
+  const [collapsedPreference, setSidebarCollapsed] = useState(isSidebarCollapsed)
+  const sidebarCollapsed = rail || collapsedPreference
   const shell = useRef<HTMLDivElement>(null)
   const previousLeft = useRef<number | null>(null)
   useLayoutEffect(() => {
@@ -162,7 +165,7 @@ export default function OrganizationLayout({ query, locations }: {
     const content = <><NavigationIcon section={path} /><span>{label}</span>{path === 'documents' && <DocumentNavBadge organizationId={organization.id} />}</>
     return mobile
       ? <Link to={target} key={label} aria-current={currentSegment === path ? 'page' : undefined}>{content}</Link>
-      : <NavLink end={path !== 'schedule'} to={target} key={label} title={sidebarCollapsed ? label : undefined}>{content}</NavLink>
+      : <NavLink end={path !== 'schedule'} to={target} key={label} aria-label={sidebarCollapsed ? label : undefined} title={sidebarCollapsed ? label : undefined}>{content}</NavLink>
   })
   const footerLinks = <>
     <NavLink end className="workspace-sidebar__back" title={sidebarCollapsed ? 'Все организации' : undefined} to="/app">
@@ -178,6 +181,9 @@ export default function OrganizationLayout({ query, locations }: {
     navigate({ pathname: location.pathname, search: `?${next}` })
   }
 
+  const locationControl = <LocationSwitcher variant={mobile || rail ? 'workspace' : undefined}
+        compact={compactPoints} onOpen={() => { if (mode === 'desktop' && sidebarCollapsed) toggleSidebar() }}
+        points={selectablePoints} value={requestedLocationId ?? organization.locationId ?? ''} onChange={selectLocation} />
   return <LocationColorsContext.Provider value={locationColors}><SubscriptionProvider key={organization.id} organization={organization}><MemberProfileProvider organization={organization}><div className={mobile ? "app-page app-page--mobile-workspace" : "app-page"}><AppTopbar organization={organization} /><div ref={shell} className={`workspace-shell${!mobile && sidebarCollapsed ? ' workspace-shell--collapsed' : ''}`}>
     <aside className="workspace-sidebar" aria-label="Навигация организации">
       <button className="workspace-sidebar__organization workspace-organization-card" type="button" onClick={() => setInfoOrganizationId(organization.id)} aria-label={`Об организации: ${organization.name}`} aria-describedby="workspace-organization-meta" aria-haspopup="dialog" aria-expanded={infoOrganizationId === organization.id}>
@@ -188,9 +194,7 @@ export default function OrganizationLayout({ query, locations }: {
           <RoleBadge role={organization.organizationRole ?? organization.role} />
         </span>
       </button>
-      <LocationSwitcher variant={mobile ? 'workspace' : undefined}
-        compact={compactPoints} onOpen={() => { if (!mobile && sidebarCollapsed) toggleSidebar() }}
-        points={selectablePoints} value={requestedLocationId ?? organization.locationId ?? ''} onChange={selectLocation} />
+      {!rail && locationControl}
       {mobile ? <nav className="workspace-mobile-nav" hidden={dialogOpen} aria-label="Разделы организации">
         {renderLinks(visibleNavigation.filter(([path]) => mobilePrimary.has(path)))}
         <DocumentActionsMenu key={currentSegment} label="Ещё" closeOnMouseLeave={false}
@@ -208,6 +212,14 @@ export default function OrganizationLayout({ query, locations }: {
         <div className="workspace-sidebar__footer">{footerLinks}</div>
       </>}
     </aside>
+    {rail && <div className="workspace-rail-context">
+      <strong title={organization.name}>{organization.name}</strong>
+      {locationControl}
+      <div className="workspace-organization-card__meta">
+        {organization.subscription && <PlanBadge plan={organization.subscription.effectivePlan} trial={organization.subscription.phase === 'trial'} />}
+        <RoleBadge role={organization.organizationRole ?? organization.role} />
+      </div>
+    </div>}
     <WorkspaceContent organization={organization} currentSegment={currentSegment} switchingPoint={switchingPoint} />
   </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</MemberProfileProvider></SubscriptionProvider></LocationColorsContext.Provider>
 }

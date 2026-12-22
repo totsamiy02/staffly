@@ -730,7 +730,7 @@
   .workspace-shell--collapsed .workspace-point__name, .workspace-shell--collapsed .workspace-point__selected { display: none; }
 }
 // Keep the shared navigation in the same layout mode as the workspace.
-@media (max-width: 1100px) {
+@media (max-width: 767px) {
   .workspace-shell, .workspace-shell--collapsed { display: block; min-height: auto; }
   .workspace-sidebar { position: relative; top: auto; height: auto; overflow: visible; padding: 16px 24px; border-right: 0; border-bottom: 1px solid var(--theme-border,#dedede); }
   .workspace-sidebar__organization { padding-bottom: 12px; }
@@ -821,7 +821,7 @@
     line-height: 1.35;
   }
 
-  .workspace-organization-card__meta {
+  @at-root :is(.workspace-organization-card, .workspace-rail-context) .workspace-organization-card__meta {
     --role-fill: var(--theme-warning-bg, #fff1d2);
     --role-edge: var(--theme-warning-border, #e6bf78);
     --role-ink: var(--theme-warning, #83510b);
@@ -948,7 +948,7 @@
 }
 @media(min-width:1051px) and (max-height:760px){.workspace-sidebar{padding-block:12px;}.workspace-organization-card{height:96px;min-height:96px;flex-basis:96px;margin-bottom:10px;}.workspace-organization-card .workspace-sidebar__organization-avatar{width:44px;height:44px;}.workspace-sidebar>.location-switcher{margin-bottom:10px;}.workspace-sidebar__collapse{margin-bottom:8px;height:28px;min-height:28px;}.workspace-sidebar>nav>a{height:34px;min-height:34px;padding-block:5px;font-size:13px;}.workspace-sidebar__footer{gap:3px;padding-top:8px;}.workspace-sidebar__back{min-height:36px;padding-block:6px;}}
 @media(min-width:1051px) and (max-height:610px){.workspace-sidebar{padding-block:8px;}.workspace-organization-card{height:80px;min-height:80px;flex-basis:80px;margin-bottom:6px;row-gap:4px;padding-block:6px;}.workspace-organization-card .workspace-sidebar__organization-avatar{width:32px;height:32px;border-radius:10px;}.workspace-organization-card .workspace-organization-card__name{font-size:14px;}.workspace-sidebar .location-switcher__trigger,.workspace-shell--collapsed .workspace-sidebar .location-switcher__trigger{height:42px;min-height:42px;}.workspace-sidebar .location-switcher__trigger small{display:none;}.workspace-sidebar>.location-switcher{margin-bottom:6px;}.workspace-sidebar .location-switcher__list{max-height:max(90px,calc(100dvh - 260px));}.workspace-sidebar>nav{gap:1px;}.workspace-sidebar>nav>a{height:29px;min-height:29px;padding-block:3px;font-size:12px;}.workspace-sidebar__footer{padding-top:5px;}.workspace-sidebar__guide{min-height:24px;}.workspace-sidebar__back{min-height:30px;padding-block:3px;}}
-@media (min-width:1051px) {
+@media (min-width:768px) {
   .workspace-shell { overflow-x:clip; }
   .workspace-sidebar { z-index:1; }
   .workspace-shell--collapsed .workspace-sidebar .workspace-organization-card {

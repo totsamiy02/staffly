@@ -41,7 +41,7 @@
   }
   .location-switcher__trigger[aria-expanded=true] { border-color: var(--theme-accent-border, #cbb8da); }
   .location-switcher__popover {
-    top: calc(100% + 35px);
+    @media (max-width: 560px) { top: calc(100% + 35px); }
     left: auto;
     right: 0;
     width: min(298px, calc(100vw - 24px));

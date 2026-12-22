@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ToastContext, FloatingMessagesContext, type FloatingMessage } from './toast-context.ts'
@@ -49,7 +50,7 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
     }, phase === 'closing' ? 180 : 800)
     return () => window.clearTimeout(timer)
   }, [phase])
-  const toast = useCallback((message: string, kind: Kind = 'info') => {
+  const toast = useCallback((message: string, kind: Kind = 'info', action?: { label: string; href: string }) => {
     const id = `toast:${++sequence.current}`
     enqueue({
       id,
@@ -67,6 +68,7 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
         </span>
         <div className="staffly-toast__body">
           {kind === 'error' ? <RequestErrorMessage error={message} /> : message}
+          {action && <Link className="toast-action" to={action.href} onClick={() => dismiss(id)}>{action.label}</Link>}
         </div>
         <button type="button" className="staffly-toast__close" aria-label="Закрыть сообщение" onClick={() => dismiss(id)}>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">

@@ -101,3 +101,33 @@
   .member-tags-group { flex-wrap:wrap; }
   .member-tags-group .member-tag > span { white-space:normal; overflow-wrap:anywhere; }
 }
+
+.members-page .members-table .member-row {
+  padding-block: 10px;
+  min-height: 64px;
+  align-items: center;
+  .member-positions-cell .member-tag {
+    border-radius: 20px;
+    padding-inline: 10px;
+    &::before {
+      content: '';
+      flex: none;
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      margin-right: 5px;
+    }
+  }
+  .member-role-cell .role-badge--member {
+    background: var(--theme-neutral-fill,#eff0f3);
+    color: var(--theme-text,#64616c);
+    border-color: transparent;
+  }
+}
+.members-page .app-state:has(button) { display:grid; justify-items:center; gap:12px; padding:32px; }
+@media (prefers-reduced-motion:no-preference) {
+  .members-page .members-table[inert] { animation: members-loading .26s .1s backwards; }
+}
+@keyframes members-loading { from { opacity:0; } }

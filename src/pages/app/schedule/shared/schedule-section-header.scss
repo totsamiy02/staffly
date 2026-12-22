@@ -23,6 +23,7 @@
 @media (max-width:620px) {.schedule-section-header {gap:12px;margin-bottom:16px;}}
 
 .schedule-navigation {
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -30,9 +31,4 @@
   gap: 12px;
 
   > .schedule-module-tabs { margin: 0; }
-}
-.schedule-navigation > .schedule-module-tabs {
-  flex-wrap: wrap;
-  max-width: 100%;
-  > button, > a { flex: 1 1 auto; }
 }
