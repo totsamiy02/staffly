@@ -118,6 +118,8 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
       </span>}
       <button
         className="app-secondary"
+        aria-label="Фильтры"
+        aria-description={appliedFilters > 0 ? `Активных фильтров: ${appliedFilters}` : undefined}
         aria-expanded={extraFilters}
         onClick={() => setExtraFilters(true)}><svg
           width="16"
@@ -128,7 +130,7 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
           strokeWidth="1.7"
           aria-hidden="true">
           <path d="M4 6h16M7 12h10M10 18h4" />
-        </svg>Фильтры{appliedFilters > 0 && <small>
+        </svg>Фильтры{appliedFilters > 0 && <small aria-hidden="true">
           {appliedFilters}
         </small>}</button>
     </div>}>

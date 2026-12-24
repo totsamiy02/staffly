@@ -165,6 +165,7 @@ export async function checkNetworkFailures({ browser, page, context, origin, bas
     await page.getByRole('button', { name: 'Загрузить документ', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Загрузить документ', exact: true })
     await dialog.locator('input[type=file]').setInputFiles({ name: 'network-failure.txt', mimeType: 'text/plain', buffer: Buffer.from('Synthetic upload check') })
+    const upload = dialog.getByRole('button', { name: 'Загрузить', exact: true })
     await dialog.getByLabel('Название', { exact: true }).fill('Сохранённое название файла')
     const pattern = '**/api' + apiBase + '/documents?*'
     let uploads = 0
@@ -173,12 +174,12 @@ export async function checkNetworkFailures({ browser, page, context, origin, bas
       uploads++; return route.abort('failed')
     })
     try {
-      await dialog.locator('form button.app-primary').last().click()
+      await upload.click()
       await expect(dialog.getByRole('alert')).toContainText('подтверждение')
       await expect(dialog.getByLabel('Название', { exact: true })).toHaveValue('Сохранённое название файла')
       await expect(dialog).toContainText('network-failure.txt')
       assert.equal(uploads, 1)
-      await expect(dialog.locator('form button.app-primary').last()).toBeEnabled()
+      await expect(upload).toBeEnabled()
       await safeUi(page)
     } finally { await page.unroute(pattern) }
     await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click()
@@ -191,7 +192,7 @@ export async function checkNetworkFailures({ browser, page, context, origin, bas
     await page.getByRole('button', { name: 'Создать событие', exact: true }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Новое событие', exact: true }), title = 'Offline manual retry ' + randomUUID()
     await dialog.getByRole('textbox', { name: /^Название/ }).fill(title)
-    const submit = dialog.locator('form button.app-primary').last()
+    const submit = dialog.getByRole('button', { name: 'Опубликовать событие', exact: true })
     await expect(submit).toBeEnabled()
     try {
       await context.setOffline(true)

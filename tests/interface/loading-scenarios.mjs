@@ -154,9 +154,11 @@ export async function checkLoading({ screenshotPrefix, page, workspace, organiza
       const loaded = await workspace.evaluate(() => performance.getEntriesByType('resource').map(e => new URL(e.name).pathname))
       check('requests-directory-deferred', !loaded.includes(lookups[0]))
       check('requests-filter-lookups-deferred', lookups.every(path => !loaded.includes(path)))
+      const filters = workspace.getByRole('button', { name: 'Фильтры', exact: true })
+      check('requests-active-point-filter-count', await filters.getAttribute('aria-description') === 'Активных фильтров: 1')
       const responses = await Promise.all([
         ...lookups.map(path => workspace.waitForResponse(response => new URL(response.url()).pathname === path)),
-        workspace.getByRole('button', { name: 'Фильтры', exact: true }).click(),
+        filters.click(),
       ])
       const picker = workspace.locator('.request-filters-dialog .employee-picker')
       await picker.locator('select option:not([value=""])').first().waitFor({ state: 'attached' })

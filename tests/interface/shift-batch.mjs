@@ -285,13 +285,13 @@ export async function runShiftBatch({ prisma, env, root, temporary, output, opti
                 const january = page.getByRole('button', { name: /^31 января 2031 г., смен: 1/ })
                 await expect(january).toBeVisible()
                 await page.getByRole('button', { name: 'Следующий период', exact: true }).click()
-                await expect(page.locator('.schedule-toolbar h2')).toContainText('февраль')
+                await expect(page.getByRole('heading', { name: 'Февраль 2031 г.', exact: true })).toBeVisible()
                 await expect(january).toBeVisible()
                 await expect(page.getByRole('button', { name: /^1 февраля 2031 г., смен: 0/ })).toBeVisible()
                 await expect(page.getByText('На этот месяц смен пока нет', { exact: true })).toBeVisible()
                 await expect(page).toHaveURL(/[?&]month=2031-02(?:&|$)/)
                 await page.reload()
-                await expect(page.locator('.schedule-toolbar h2')).toContainText('февраль')
+                await expect(page.getByRole('heading', { name: 'Февраль 2031 г.', exact: true })).toBeVisible()
               })
             } finally { await context.close() }
           }
