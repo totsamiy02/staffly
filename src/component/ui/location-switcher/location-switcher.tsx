@@ -18,6 +18,19 @@ function searchText(value: string) {
   return value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
 }
 
+function compactPointName(name: string, names: string[]) {
+  const words = name.trim().split(/\s+/)
+  const peers = names.filter(value => value !== name && value.trim().startsWith(`${words[0]} `))
+  if (!peers.length) return name
+  let shared = words.length - 1
+  while (shared > 0) {
+    const prefix = `${words.slice(0, shared).join(' ')} `
+    if (peers.every(peer => peer.trim().startsWith(prefix))) return name.trim().slice(prefix.length).replace(/^[«„"]|[»“"]$/g, '')
+    shared--
+  }
+  return name
+}
+
 export default function LocationSwitcher({ points, value, onChange, onOpen, totalPoints = points.length, compact = false, variant }: Props) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -28,6 +41,7 @@ export default function LocationSwitcher({ points, value, onChange, onOpen, tota
   const id = useId()
   const selected = points.find(point => point.id === value)
   const pointName = selected?.name ?? 'Выберите точку'
+  const shortName = variant === 'workspace' ? compactPointName(pointName, points.map(point => point.name)) : pointName
   const pointWord = new Intl.PluralRules('ru-RU').select(totalPoints)
   const count = `${totalPoints} ${pointWord === 'one' ? 'точка' : pointWord === 'few' ? 'точки' : 'точек'}`
   const shortList = variant === 'workspace' && points.length <= 2
@@ -62,7 +76,7 @@ export default function LocationSwitcher({ points, value, onChange, onOpen, tota
 
   const label = <>
     <span className="location-choice__dot" {...locationAccent(value, selected?.color)} />
-    <span className="location-switcher__label"><strong>{pointName}</strong>{!variant && <small>{count} организации</small>}</span>
+    <span className="location-switcher__label"><strong>{shortName === pointName ? pointName : <><span className="location-switcher__full-name">{pointName}</span><span className="location-switcher__short-name" aria-hidden="true">{shortName}</span></>}</strong>{!variant && <small>{count} организации</small>}</span>
   </>
   if (variant === 'workspace' && points.length <= 1) return <div className="location-switcher location-switcher--workspace">
     <div className="location-switcher__current" title={selected?.name}>{label}</div>

@@ -79,7 +79,7 @@
 .access-permission:has(input:disabled) .access-checkbox { opacity: .5; }
 .access-permission__text { display: grid; min-width: 0; gap: 5px; strong { color: var(--theme-muted,#726b7b); font-size: 12px; font-weight: 400; line-height: 1.6; overflow-wrap: anywhere; } small { color: var(--theme-muted,#807989); font-size: 10px; line-height: 1.6; } }
 .access-editor-note { display: flex; align-items: flex-start; gap: 8px; margin: 16px 0 20px; color: var(--theme-muted,#7b7483); font-size: 10px; line-height: 1.7; .access-icon { width: 14px; height: 14px; margin-top: 2px; flex-shrink: 0; } p { margin: 0; } }
-.access-editor-footer { position: sticky; z-index: 2; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -26px -26px; padding: 18px 26px; border-top: 1px solid var(--theme-border,#eeeef1); border-radius: 0 0 16px 16px; background: var(--theme-surface,#fff); box-shadow: 0 -5px 12px rgb(30 20 50 / 2%); .app-primary, .app-secondary { min-height: 40px; font-size: 12px; } }
+.access-editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -26px -26px; padding: 18px 26px; border-top: 1px solid var(--theme-border,#eeeef1); border-radius: 0 0 16px 16px; background: var(--theme-surface,#fff); box-shadow: 0 -5px 12px rgb(30 20 50 / 2%); .app-primary, .app-secondary { min-height: 40px; font-size: 12px; } }
 .access-text-button { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; padding: 4px 7px; border-radius: 7px; color: var(--theme-muted,#929099); cursor: pointer; font-size: 11px; .access-icon { width: 15px; height: 15px; } &:hover { background: var(--theme-surface-muted,#f6f5f8); color: var(--theme-text,#655b71); } }
 
 // Employee assignment and confirmation dialogs reuse DocumentDialog and Select.
@@ -200,4 +200,10 @@
     .access-effective__filters { grid-template-columns:1fr; }
     .access-effective .access-table { th,td { padding:10px 8px; } th:first-child { width:43%; } th:nth-child(2) { width:27%; } th:last-child { width:30%; } }
   }
+}
+
+.access-heading-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.access-editor-footer > .access-actions:last-child { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+@media (max-width: 640px) {
+  .access-editor-card { scroll-margin-block-end: calc(90px + env(safe-area-inset-bottom)); }
 }

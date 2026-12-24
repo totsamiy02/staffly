@@ -30,5 +30,5 @@ export function useRequests(organization: OrganizationSummary, scope: 'mine' | '
 
 export function useRequestDetail(organizationId: string, requestId: string | null) {
   const { locationId, apiRequest } = useAuth()
-  return useQuery({ ...liveQueryOptions, queryKey: ['request', organizationId, requestId, locationId], queryFn: () => apiRequest<RequestDetail>(`/organizations/${organizationId}/requests/${requestId}`), enabled: Boolean(requestId) })
+  return useQuery({ ...liveQueryOptions, queryKey: ['request', organizationId, requestId, locationId], queryFn: ({ signal }) => apiRequest<RequestDetail>(`/organizations/${organizationId}/requests/${requestId}?context=request`, { signal }), enabled: Boolean(requestId) })
 }

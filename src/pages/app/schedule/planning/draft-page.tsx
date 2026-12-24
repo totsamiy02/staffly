@@ -1,6 +1,5 @@
 import ModuleIcon from '../../../../component/ui/module-icon.tsx'
 import ScheduleSkeleton from '../shared/schedule-skeleton.tsx'
-import { ActionIcon } from './planning-icon.tsx'
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { availabilityWarningFrom, type AvailabilityWarning } from '../../../../shared/availability.ts'
 import { AvailabilityWarningPanel } from '../availability/availability-elements.tsx'
@@ -112,8 +111,8 @@ function DraftWorkspace({organization,id}:{organization:OrganizationSummary;id:s
         </button>
       </SegmentedNav>
       <div className="draft-next-action">
-        {canEdit&&<button className="plan-icon" aria-label="Название и описание" title="Название и описание" onClick={()=>setAction('DETAILS')}><ActionIcon name="edit"/></button>}
-        {canDiscuss&&<button className="app-secondary" onClick={()=>setAction('CANCEL')}>Отменить график</button>}{canDiscuss&&d.publishedAt&&<button className="app-secondary" onClick={()=>setAction('EXTEND')}>{d.status==='CLOSED'?'Открыть обсуждение снова':'Продлить обсуждение'}</button>}
+        {canEdit&&<button className="app-secondary" onClick={()=>setAction('DETAILS')}>Название и описание</button>}
+        {canDiscuss&&<button className="app-secondary draft-cancel-action" onClick={()=>setAction('CANCEL')}>Отменить график</button>}{canDiscuss&&d.publishedAt&&<button className="app-secondary" onClick={()=>setAction('EXTEND')}>{d.status==='CLOSED'?'Открыть обсуждение снова':'Продлить обсуждение'}</button>}
         {manager&&active&&<>{canApply&&<button className="app-primary" onClick={()=>setAction('APPLY')}>Внести в рабочее расписание</button>}{canDiscuss&&d.status==='PREPARING'&&<button className="app-primary" onClick={()=>setAction('PUBLISH')}>Отправить на согласование</button>}{canDiscuss&&d.status==='OPEN'&&<button className="app-secondary" onClick={()=>setAction('CLOSE')}>Завершить обсуждение</button>}</>}
       </div>
     </div>

@@ -34,7 +34,7 @@ const organizationSelect=(withLimits=false)=>`SELECT ${withLimits?'limits.effect
  (SELECT count(DISTINCT p.session_id)::int ${activePresenceSql} AND p.organization_id=o.id) AS online_sessions,
  a.last_active_at
  FROM organizations o LEFT JOIN organization_subscriptions sub ON sub.organization_id=o.id LEFT JOIN organization_resource_budgets b ON b.organization_id=o.id LEFT JOIN platform_organization_activity a ON a.organization_id=o.id`
-export async function monitoringOrganizations(raw:unknown){
+export async function monitoringOrganizations(raw:unknown, exactFirst = false){
  const q=querySchema.parse(raw), parameters=[escapeSearch(q.search),q.plan,q.industry]
  // Filtering stays before count/pagination, including effective plan after expiry.
  const conditions=`o.deleted_at IS NULL AND (o.name ILIKE $1 OR o.id::text ILIKE $1 OR o.public_id::text ILIKE $1 OR o.contact_email ILIKE $1 OR o.phone ILIKE $1 OR o.industry ILIKE $1) AND ($3='' OR o.industry=$3) AND ($2='ALL' OR (${effectivePlanSql})=$2)`
@@ -43,7 +43,8 @@ export async function monitoringOrganizations(raw:unknown){
  const planLimit=(key:'members'|'locations'|'storageBytes')=>`CASE (${effectivePlanSql}) ${Object.values(plans).map(plan=>`WHEN '${plan.id}' THEN ${plan[key]}`).join(' ')} END`
  const source=`WITH item AS (${organizationSelect(true)}, LATERAL (SELECT (${effectivePlanSql}) AS effective_plan, ${planLimit('storageBytes')} AS storage_limit, ${planLimit('members')} AS members_limit, ${planLimit('locations')} AS locations_limit) limits WHERE ${conditions})`
  const {rows:[count]}=await databasePool.query(`${source} SELECT count(*)::int AS total FROM item WHERE true${extra}`,parameters)
- const {rows}=await databasePool.query(`${source} SELECT * FROM item WHERE true${extra} ORDER BY ${q.sort==='online'?'online DESC,':''}created_at DESC,id DESC LIMIT $4 OFFSET $5`,[...parameters,limit,(q.page-1)*limit])
+ const exactOrder = exactFirst ? '($6 IN (lower(name), id::text, public_id::text)) DESC,' : ''
+ const {rows}=await databasePool.query(`${source} SELECT * FROM item WHERE true${extra} ORDER BY ${exactOrder}${q.sort==='online'?'online DESC,':''}created_at DESC,id DESC LIMIT $4 OFFSET $5`,[...parameters,limit,(q.page-1)*limit,...(exactFirst ? [q.search.toLowerCase().replace(/^#(?=\d+$)/, '')] : [])])
  const {rows:industries}=await databasePool.query('SELECT DISTINCT industry FROM organizations WHERE deleted_at IS NULL AND industry IS NOT NULL ORDER BY industry LIMIT 100')
  return {items:rows.map(organizationDto),total:count.total,page:q.page,pageSize:limit,industries:industries.map(i=>i.industry!)}
 }
@@ -90,11 +91,12 @@ const userSelect=`SELECT u.id,u.public_id,u.avatar_file_id,u.email,u.first_name,
  (SELECT count(*)::int FROM auth_sessions s WHERE s.user_id=u.id AND ${activeSession}) AS sessions,
  EXISTS(SELECT 1 FROM auth_sessions s WHERE s.user_id=u.id AND ${onlineSession}) AS online FROM users u`
 function userDto(row:Row){return {id:String(row.id),publicId:Number(row.public_id),avatarUrl:row.avatar_file_id?`/api/admin/media/avatars/${row.avatar_file_id}`:null,displayName:[row.last_name,row.first_name].filter(Boolean).join(' ')||'Пользователь',email:maskEmail(String(row.email)),createdAt:iso(row.created_at as Date),emailVerified:Boolean(row.email_verified_at),lastSeenAt:iso(row.last_seen_at as Date|null),organizations:number(row.organizations),sessions:number(row.sessions),online:Boolean(row.online)}}
-export async function monitoringUsers(raw:unknown){
+export async function monitoringUsers(raw:unknown, exactFirst = false){
  const q=querySchema.parse(raw),search=escapeSearch(q.search)
  const condition=`u.deleted_at IS NULL AND (u.email ILIKE $1 OR concat_ws(' ',u.last_name,u.first_name) ILIKE $1 OR u.id::text ILIKE $1 OR u.public_id::text ILIKE $1)${q.status==='verified'?' AND u.email_verified_at IS NOT NULL':q.status==='pending'?' AND u.email_verified_at IS NULL':q.status==='online'?` AND EXISTS(SELECT 1 FROM auth_sessions s WHERE s.user_id=u.id AND ${onlineSession})`:''}`
+ const exactOrder = exactFirst ? "($4 IN (lower(u.email), lower(concat_ws(' ',u.last_name,u.first_name)), u.id::text, u.public_id::text)) DESC," : ''
  const [{rows},{rows:[count]},{rows:[totals]}]=await Promise.all([
-  databasePool.query(`${userSelect} WHERE ${condition} ORDER BY u.created_at DESC,u.id DESC LIMIT $2 OFFSET $3`,[search,limit,(q.page-1)*limit]),
+  databasePool.query(`${userSelect} WHERE ${condition} ORDER BY ${exactOrder}u.created_at DESC,u.id DESC LIMIT $2 OFFSET $3`,[search,limit,(q.page-1)*limit,...(exactFirst ? [q.search.toLowerCase().replace(/^#(?=\d+$)/, '')] : [])]),
   databasePool.query(`SELECT count(*)::int AS total FROM users u WHERE ${condition}`,[search]),
   databasePool.query(`SELECT count(*) FILTER(WHERE deleted_at IS NULL)::int AS users,count(*) FILTER(WHERE deleted_at IS NULL AND email_verified_at IS NOT NULL)::int AS verified,count(*) FILTER(WHERE deleted_at IS NOT NULL)::int AS deleted FROM users`),
  ])

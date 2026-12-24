@@ -54,7 +54,7 @@ export function publicRequest(item: RequestViewRow, viewerMemberId: string, acto
     creatorEmail: contacts ? item.creator.workEmail??'' : '', creatorAvatarUrl: mediaUrl(item.creator.user.avatarFileId),
     resolvedByName: item.resolvedBy ? memberName(item.resolvedBy.user) : null,
     firstReadAt: instant(item.reads[0]?.readAt ?? null), readByViewer: item.reads.some(read => read.memberId === viewerMemberId),
-    attachments: !own && !hasPermission(actor, 'requests.attachments', item.locationId) ? [] : item.attachments.map(a => ({ id: a.id, fileName: a.fileName, mimeType: a.storedFile.mimeType, size: a.storedFile.size, downloadUrl: `/api/organizations/${item.organizationId}/requests/${item.id}/attachments/${a.id}` })),
+    attachments: !own && !hasPermission(actor, 'requests.attachments', item.locationId) ? [] : item.attachments.map(a => ({ id: a.id, fileName: a.fileName, mimeType: a.storedFile.mimeType, size: a.storedFile.size, downloadUrl: `/api/organizations/${item.organizationId}/requests/${item.id}/attachments/${a.id}?locationId=${item.locationId}` })),
     events: item.events.map(event => ({ id: event.id, type: event.type, comment: details ? event.comment : null, changes: details ? event.changes : null, createdAt: event.createdAt.toISOString(), actorMemberId: event.actorMemberId, actorName: memberName(event.actor.user) })),
   }
 }

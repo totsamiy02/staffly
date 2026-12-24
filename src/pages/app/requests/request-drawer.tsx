@@ -21,6 +21,7 @@ import { useAuth } from '../../../app/auth/auth-context.tsx'
 import type { OrganizationSummary } from '../../../app/organizations/types.ts'
 import { displayDate, formatTime, zonedDateAndTime } from '../../../app/schedule/date-utils.ts'
 import { useRequestDetail } from '../../../app/requests/queries.ts'
+import { withLocationScope } from '../../../app/organizations/location-scope.ts'
 import type { StaffRequest, RequestMutationResponse } from '../../../app/requests/types.ts'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 import Avatar from '../../../component/ui/avatar/avatar.tsx'
@@ -54,6 +55,11 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
   const { apiRequest, user } = useAuth()
   const queryClient = useQueryClient()
   const detail = useRequestDetail(organization.id, requestId)
+  function requestLink(tab: 'mine' | 'incoming', id: string) {
+    const query = new URLSearchParams({ tab, request: id })
+    if (organization.locationId) query.set('location', organization.locationId)
+    return `?${query}`
+  }
   const [comment, setComment] = useState('')
   const [reviewOpen, setReviewOpen] = useState(false)
   const [reviewKind, setReviewKind] = useState<'approve' | 'reject'>('approve')
@@ -71,15 +77,22 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
   const [error, setError] = useState('')
   useToastFeedback('', error)
   const request = detail.isSuccess ? detail.data.request : undefined
+  const requestOrganization = request && detail.data ? {
+    ...organization,
+    locationId: request.locationId,
+    timezone: request.timezone,
+    permissions: detail.data.viewerPermissions,
+  } : organization
+  const actionPath = (action: string) => withLocationScope(`/organizations/${organization.id}/requests/${requestId}/${action}`, request?.locationId)
   const conflicts = detail.data?.conflicts ?? []
-  const reviewer = canAccess(organization, 'requests.view')
+  const reviewer = canAccess(requestOrganization, 'requests.view')
   const own = request?.isOwn ?? request?.creatorEmail === user?.email
   useEffect(() => {
     if (detail.data && reviewer && scope === 'incoming') void queryClient.invalidateQueries({ queryKey: ['requests', organization.id] })
   }, [detail.data, organization.id, queryClient, reviewer, scope])
   const refresh = () => invalidateOrganizationWork(queryClient, organization.id)
   const decision = useMutation({
-    mutationFn: (kind: 'approve' | 'reject') => apiRequest<RequestMutationResponse>(`/organizations/${organization.id}/requests/${requestId}/${kind}`, {
+    mutationFn: (kind: 'approve' | 'reject') => apiRequest<RequestMutationResponse>(actionPath(kind), {
       method: 'POST',
       body: kind === 'approve' ? {
         openingHoursConfirmation: outsideAccepted ? openingWarning : undefined,
@@ -108,7 +121,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
     }
   })
   const respond = useMutation({
-    mutationFn: () => apiRequest(`/organizations/${organization.id}/requests/${requestId}/respond`, {
+    mutationFn: () => apiRequest(actionPath('respond'), {
       method: 'POST',
       body: { comment }
     }),
@@ -121,7 +134,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
     onError: (failure) => setError(failure.message)
   })
   const cancel = useMutation({
-    mutationFn: () => apiRequest(`/organizations/${organization.id}/requests/${requestId}/cancel`, {
+    mutationFn: () => apiRequest(actionPath('cancel'), {
       method: 'POST',
       body: {}
     }),
@@ -142,9 +155,8 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
     onDiscard: () => setComment('')
   })
   const canDecide = request?.status === 'PENDING' && request.canReview && scope === 'incoming'
-    && canAccess(organization, request.systemCodeSnapshot === 'VACATION' ? 'vacations.resolve' : ['STAFFING', 'STAFFING_RESPONSE'].includes(request.systemCodeSnapshot ?? '') ? 'staffing.resolve' : 'requests.resolve')
   const canOpenIncoming = request?.status === 'PENDING' && own && reviewer && scope === 'mine'
-  const canEditOwnRequest = request && own && canAccess(organization, 'requests.edit')
+  const canEditOwnRequest = request && own && canAccess(requestOrganization, 'requests.edit')
     && (request.status === 'PENDING' || request.systemCodeSnapshot === 'SICK' && ['REGISTERED', 'APPROVED'].includes(request.status))
   const showClosedNotice = request?.systemCodeSnapshot === 'SICK' && !['PENDING', 'REGISTERED', 'APPROVED'].includes(request.status)
   const showActions = canDecide || canOpenIncoming || canEditOwnRequest || showClosedNotice
@@ -155,12 +167,20 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
     title="Заявка"
     eyebrow="Заявки"
     onClose={onClose}
-    headerContent={request ? <></> : undefined}>
-    {detail.isLoading ? <Skeleton label="Загружаем заявку…" /> : detail.isError || !request ? <div className="app-state">
-      <p>Не удалось открыть заявку.</p>
-      <button className="app-secondary" onClick={() => void detail.refetch()}>Повторить</button>
-    </div> : <>
-      <header>
+    scrollBody
+    footer={request && showActions && <footer className="dialog-form-actions request-detail-actions">
+          {canDecide && <button className="app-primary" onClick={() => setReviewOpen(true)}><RequestIcon />Рассмотреть заявку</button>}
+          {canOpenIncoming && <Link className="request-related-shift" to={requestLink('incoming', request.id)}>Открыть во вкладке «На рассмотрении»</Link>}
+          {canEditOwnRequest && <div className="request-own-actions">
+            {!['STAFFING', 'STAFFING_RESPONSE'].includes(request.systemCodeSnapshot ?? '') && <button className="app-secondary" onClick={() => void reviewSafety.close(() => onEdit(request))}>Изменить заявку</button>}
+            <button
+              className="request-cancel"
+              disabled={cancel.isPending}
+              onClick={() => setCancelOpen(true)}>Отменить заявку</button>
+          </div>}
+          {!(request.status === 'PENDING' || (request.systemCodeSnapshot === 'SICK' && ['REGISTERED', 'APPROVED'].includes(request.status))) && <p>Заявка закрыта. Решение и история сохранены.</p>}
+        </footer>}
+    headerContent={request ? <header>
         <div>
           <p className="app-eyebrow">Заявка</p>
           <h2>Заявка · {request.typeNameSnapshot}</h2>
@@ -169,7 +189,12 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
           </span>
         </div>
         <button aria-label="Закрыть" onClick={onClose}>×</button>
-      </header>
+      </header> : undefined}>
+    {detail.isLoading ? <Skeleton label="Загружаем заявку…" /> : detail.isError || !request ? <div className="app-state">
+      <p>Не удалось открыть заявку.</p>
+      <button className="app-secondary" onClick={() => void detail.refetch()}>Повторить</button>
+    </div> : <>
+
       <div className="request-summary-card">
         <section className="request-detail-person">
           <MemberAvatar
@@ -184,7 +209,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
                 {request.creatorName}
               </strong>
             </MemberProfileLink>
-            <span><RoleBadge role={request.creatorRole} name={request.creatorRoleName} /> · {request.creatorEmail}</span>
+            <span><RoleBadge role={request.creatorRole} name={request.creatorRoleName} /> {request.creatorEmail && <span>{request.creatorEmail}</span>}</span>
             <span className="request-type-label">
               <RequestIcon code={request.systemCodeSnapshot} />
               {request.typeNameSnapshot}
@@ -193,6 +218,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
           </div>
         </section>
         <dl className="request-detail-grid">
+          <div><dt>Точка заявки</dt><dd>{request.locationName}</dd></div>
           <div>
             <dt>Отправлена</dt>
             <dd>
@@ -215,8 +241,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
           </div>}
         </dl>
       </div>
-      <div className={`request-detail-layout${!showActions ? ' request-detail-layout--closed' : ''}`}>
-        <div className="request-detail-main">
+      <div className="request-detail-main">
           {request.systemCodeSnapshot === 'SICK_LEAVE' && request.status === 'PENDING' && <p className="absence-note">Старая заявка на больничный. Теперь болезнь сообщается без согласования через «Сообщить об отсутствии». Эту заявку можно отменить; её история сохранится.</p>}
           {request.systemCodeSnapshot === 'SICK' && request.absenceReason && <section className="request-detail-block">
             <h3>Причина отсутствия</h3>
@@ -227,7 +252,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
           </section>}
           <RequestAssignment request={request} onTransferred={onClose} />
           <RequestOperations
-            organization={organization}
+            organization={requestOrganization}
             request={request}
             onEdit={() => void reviewSafety.close(() => onEdit(request))} />
           {request.comment && <section className="request-detail-block">
@@ -244,15 +269,15 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
               <strong>Исходная смена</strong>
               <br />
               {" "}
-              {shiftWindow(request.originalStartAt, request.originalEndAt, organization.timezone)}
+              {shiftWindow(request.originalStartAt, request.originalEndAt, request.timezone)}
             </p>}
             {request.systemCodeSnapshot !== 'DAY_OFF' && (request.proposedStartAt && request.proposedEndAt ? <p className="request-shift-requested">
               <strong>Запрошенное время</strong>
               <br />
               {" "}
-              {shiftWindow(request.proposedStartAt, request.proposedEndAt, organization.timezone)}
+              {shiftWindow(request.proposedStartAt, request.proposedEndAt, request.timezone)}
             </p> : <p>В этой заявке не указано новое время. Для переноса подайте новую заявку.</p>)}
-            {request.relatedShiftId && <Link className="request-related-shift" to={`/app/organizations/${organization.id}/schedule?location=${request.locationId ?? organization.locationId ?? ''}&month=${zonedDateAndTime((request.status === 'APPROVED' ? request.proposedStartAt : request.originalStartAt) ?? request.createdAt, organization.timezone).date.slice(0, 7)}&shift=${request.relatedShiftId}&returnRequest=${request.id}&returnTab=${scope}`}>Открыть смену в календаре</Link>}
+            {request.relatedShiftId && <Link className="request-related-shift" to={`/app/organizations/${organization.id}/schedule?location=${request.locationId ?? organization.locationId ?? ''}&month=${zonedDateAndTime((request.status === 'APPROVED' ? request.proposedStartAt : request.originalStartAt) ?? request.createdAt, request.timezone).date.slice(0, 7)}&shift=${request.relatedShiftId}&returnRequest=${request.id}&returnTab=${scope}`}>Открыть смену в календаре</Link>}
           </section>}
           {(request.attachments.length > 0 || request.events.some(event => event.comment?.startsWith('Удалён файл: '))) && <RequestAttachments
             events={request.events}
@@ -270,11 +295,11 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
             <h3>Смены в период отсутствия</h3>
             <p>В периоде назначено смен: {conflicts.length}. {request.status === 'PENDING' ? 'При одобрении они останутся в расписании, если вы явно не подтвердите отмену.' : 'Назначенные смены можно проверить и изменить в расписании.'}</p>
             {conflicts.map((shift) => <div key={shift.id}>
-              <Link to={`/app/organizations/${organization.id}/schedule?location=${shift.locationId ?? request.locationId ?? organization.locationId ?? ''}&month=${zonedDateAndTime(shift.scheduledStartAt, organization.timezone).date.slice(0, 7)}&shift=${shift.id}&returnRequest=${request.id}&returnTab=${scope}`}>
+              <Link to={`/app/organizations/${organization.id}/schedule?location=${shift.locationId ?? request.locationId ?? organization.locationId ?? ''}&month=${zonedDateAndTime(shift.scheduledStartAt, request.timezone).date.slice(0, 7)}&shift=${shift.id}&returnRequest=${request.id}&returnTab=${scope}`}>
                 <strong>
-                  {displayDate(zonedDateAndTime(shift.scheduledStartAt, organization.timezone).date)}
+                  {displayDate(zonedDateAndTime(shift.scheduledStartAt, request.timezone).date)}
                 </strong>
-                <span>{formatTime(shift.scheduledStartAt, organization.timezone)}–{formatTime(shift.scheduledEndAt, organization.timezone)}</span>
+                <span>{formatTime(shift.scheduledStartAt, request.timezone)}–{formatTime(shift.scheduledEndAt, request.timezone)}</span>
               </Link>
             </div>)}
           </section>}
@@ -294,11 +319,11 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
                 disabled={respond.isPending}
                 onClick={() => respond.mutate()}>Могу выйти на подмену</button>
             </>}
-            {detail.data?.viewerResponseId && <Link className="app-secondary" to={`?location=${request.locationId}&tab=mine&request=${detail.data.viewerResponseId}`}>Мой отклик</Link>}
+            {detail.data?.viewerResponseId && <Link className="app-secondary" to={requestLink('mine', detail.data.viewerResponseId)}>Мой отклик</Link>}
             {detail.data?.staffingResponses?.map(response => <Link
               className="staffing-response"
               key={response.id}
-              to={`?location=${request.locationId}&tab=incoming&request=${response.id}`}>
+              to={requestLink('incoming', response.id)}>
               <Avatar
                 url={response.creatorAvatarUrl}
                 name={response.creatorName}
@@ -346,20 +371,6 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
           {error && <p className="form-inline-error">
             {error}
           </p>}
-        </div>
-        {showActions && <aside className="request-detail-actions">
-          <h3>Действия</h3>
-          {canDecide && <button className="app-primary" onClick={() => setReviewOpen(true)}><RequestIcon />Рассмотреть заявку</button>}
-          {canOpenIncoming && <Link className="request-related-shift" to={`?tab=incoming&request=${request.id}`}>Открыть во вкладке «На рассмотрении»</Link>}
-          {canEditOwnRequest && <div className="request-own-actions">
-            {!['STAFFING', 'STAFFING_RESPONSE'].includes(request.systemCodeSnapshot ?? '') && <button className="app-secondary" onClick={() => void reviewSafety.close(() => onEdit(request))}>Изменить заявку</button>}
-            <button
-              className="request-cancel"
-              disabled={cancel.isPending}
-              onClick={() => setCancelOpen(true)}>Отменить заявку</button>
-          </div>}
-          {!(request.status === 'PENDING' || (request.systemCodeSnapshot === 'SICK' && ['REGISTERED', 'APPROVED'].includes(request.status))) && <p>Заявка закрыта. Решение и история сохранены.</p>}
-        </aside>}
       </div>
       {reviewOpen && <AnimatedOverlay
         variant="modal"
@@ -371,6 +382,19 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
           eyebrow="Заявки"
           busy={decision.isPending}
           onClose={close}
+          scrollBody
+          footer={<footer className="dialog-form-actions">
+              <button
+                className="app-secondary"
+                disabled={decision.isPending}
+                onClick={close}>Назад</button>
+              <button
+                className={reviewKind === 'reject' ? 'app-danger' : 'app-primary'}
+                disabled={decision.isPending || (reviewKind === 'approve' && !!openingWarning && !outsideAccepted) || (reviewKind === 'reject' ? comment.trim().length < 3 : (request.systemCodeSnapshot === 'SHIFT_CHANGE' && !request.proposedStartAt) || request.systemCodeSnapshot === 'SICK_LEAVE' || request.systemCodeSnapshot === 'STAFFING')}
+                onClick={() => decision.mutate(reviewKind)}>
+                {decision.isPending ? 'Сохраняем…' : 'Сохранить решение'}
+              </button>
+          </footer>}
           onEscape={close}>
           <div className="request-review-person">
             <MemberAvatar
@@ -385,12 +409,12 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
                   {request.creatorName}
                 </strong>
               </MemberProfileLink>
-              <small>{request.typeNameSnapshot} · {periodLabel(request)}</small>
+              <small>{request.locationName} · {request.typeNameSnapshot} · {periodLabel(request)}</small>
             </span>
           </div>
           <section className="request-review">
             {request.systemCodeSnapshot === 'VACATION' && <VacationBalancePreview
-              organization={organization}
+              organization={requestOrganization}
               memberId={request.createdByMemberId}
               startDate={request.startDate ?? ''}
               endDate={request.endDate ?? ''}
@@ -402,6 +426,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
             {absenceWarning && <label className="request-review__confirm">
               <input
                 type="checkbox"
+                name="acknowledgeAbsence"
                 checked={acknowledgeAbsence}
                 onChange={event => setAcknowledgeAbsence(event.target.checked)} />
               <span>Подтверждаю назначение смены в период отсутствия</span>
@@ -409,6 +434,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
             {workloadWarning && <label className="request-review__confirm">
               <input
                 type="checkbox"
+                name="acknowledgeWorkload"
                 checked={acknowledgeWorkload}
                 onChange={event => setAcknowledgeWorkload(event.target.checked)} />
               <span>Подтверждаю превышение месячной нормы</span>
@@ -417,13 +443,16 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
               <span>Комментарий к решению</span>
               <textarea
                 rows={3}
+                name="resolutionComment"
+                required={reviewKind === 'reject'}
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
-                placeholder="Для отклонения причина обязательна" />
+                placeholder={reviewKind === 'reject' ? 'Для отклонения причина обязательна' : undefined} />
             </label>
             {conflicts.length > 0 && <label className="request-review__confirm">
               <input
                 type="checkbox"
+                name="confirmConflicts"
                 checked={confirmConflicts}
                 onChange={(event) => setConfirmConflicts(event.target.checked)} />
               <span>Отменить пересекающиеся будущие смены при одобрении</span>
@@ -443,18 +472,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
                 onChange={() => setReviewKind('reject')}
                 disabled={decision.isPending} />Отклонить</label>
             </fieldset>
-            <div>
-              <button
-                className="app-secondary"
-                disabled={decision.isPending}
-                onClick={close}>Назад</button>
-              <button
-                className={reviewKind === 'reject' ? 'app-danger' : 'app-primary'}
-                disabled={decision.isPending || (reviewKind === 'approve' && !!openingWarning && !outsideAccepted) || (reviewKind === 'reject' ? comment.trim().length < 3 : (request.systemCodeSnapshot === 'SHIFT_CHANGE' && !request.proposedStartAt) || request.systemCodeSnapshot === 'SICK_LEAVE' || request.systemCodeSnapshot === 'STAFFING')}
-                onClick={() => decision.mutate(reviewKind)}>
-                {decision.isPending ? 'Сохраняем…' : 'Сохранить решение'}
-              </button>
-            </div>
+
             {error && <p className="form-inline-error" role="alert">
               {error}
             </p>}

@@ -30,7 +30,20 @@ export async function checkFormLayouts({ page, origin, base, location, output, n
   await event.getByRole('checkbox', { name: 'Указать окончание', exact: true }).check()
   await event.getByRole('checkbox', { name: /Важное событие/ }).check()
   await fit(event)
-  await event.evaluate(node => { node.scrollTop = 0 })
+  const geometry = await event.evaluate(node => {
+    const body = node.querySelector('.document-dialog__body')
+    const header = node.querySelector(':scope > header')
+    const footer = node.querySelector(':scope > footer')
+    const top = header.getBoundingClientRect().top
+    const bottom = footer.getBoundingClientRect().bottom
+    body.scrollTop = body.scrollHeight
+    const result = { top, bottom, headerMoved: header.getBoundingClientRect().top - top, footerMoved: footer.getBoundingClientRect().bottom - bottom }
+    body.scrollTop = 0
+    return result
+  })
+  assert(geometry.top >= 0 && geometry.bottom <= page.viewportSize().height, JSON.stringify(geometry))
+  assert.equal(geometry.headerMoved, 0)
+  assert.equal(geometry.footerMoved, 0)
   await event.screenshot({ path: path.join(output, `${name}-${viewport}-event-layout.png`) })
   await close(event)
   await page.goto(origin + base + '/settings?section=requests')

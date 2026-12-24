@@ -1,6 +1,7 @@
 import { liveQueryOptions } from '../live-query.ts'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../auth/auth-context.tsx'
+import { withLocationScope } from '../organizations/location-scope.ts'
 import type { EmployeeAbsence, MemberWorkTime, ShiftDetails, ShiftNotification, WorkShift, WorkTimeStatistics } from './types.ts'
 
 export function useCancelledShifts(organizationId: string, params: { page: number; order: 'asc' | 'desc'; memberId: string }) {
@@ -15,9 +16,9 @@ export function useSchedule(organizationId: string, from: string, to: string, mo
   return useQuery({ ...liveQueryOptions, queryKey: ['schedule', organizationId, from, to, mode, locationId], queryFn: () => apiRequest<{ timezone: string; shifts: WorkShift[]; absences: EmployeeAbsence[] }>(`/organizations/${organizationId}/schedule?from=${from}&to=${to}&mode=${mode}`), placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === locationId ? previous : undefined })
 }
 
-export function useMyUpcomingShifts(organizationId: string, enabled = true) {
+export function useMyUpcomingShifts(organizationId: string, enabled = true, pointId?: string) {
   const { locationId, apiRequest } = useAuth()
-  return useQuery({ ...liveQueryOptions, queryKey: ['my-upcoming-shifts', organizationId, locationId], queryFn: () => apiRequest<{ timezone: string; shifts: WorkShift[] }>(`/organizations/${organizationId}/schedule/mine/upcoming`), enabled })
+  return useQuery({ ...liveQueryOptions, queryKey: ['my-upcoming-shifts', organizationId, pointId ?? locationId], queryFn: () => apiRequest<{ timezone: string; shifts: WorkShift[] }>(withLocationScope(`/organizations/${organizationId}/schedule/mine/upcoming`, pointId)), enabled })
 }
 
 export function useShiftNotifications() {

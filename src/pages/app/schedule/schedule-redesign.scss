@@ -268,3 +268,30 @@
   > strong { padding: 2px 3px; color: var(--theme-muted, #62616a); font-size: 12px; }
   button { justify-content: flex-start; min-height: 38px; text-align: left; }
 }
+
+@container schedule-calendar (max-width: 900px) {
+  .schedule-page.schedule-redesign {
+    .schedule-calendar { grid-template-rows: 32px repeat(var(--calendar-weeks), minmax(48px, auto)); }
+    .schedule-day { min-height: 48px; padding: 5px 3px; }
+    .schedule-day__number {
+      align-self: flex-start;
+      width: 21px;
+      height: 21px;
+      border-radius: 6px;
+      background: var(--theme-solid, #171719);
+      color: var(--theme-on-solid, #fff);
+    }
+    .schedule-day__count {
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 3px;
+      border-radius: 4px;
+      background: var(--theme-accent-bg, #eee8f5);
+      color: var(--theme-accent, #59446c);
+      > svg { width: 10px; height: 10px; flex: none; }
+      > strong { color: inherit; font-size: 10px; }
+      > .schedule-day__count-word { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+    }
+  }
+}

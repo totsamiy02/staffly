@@ -46,7 +46,15 @@ export function moveMonth(month: string, amount: number) {
 
 export function formatMonth(month: string) {
   const [year, number] = month.split('-').map(Number)
-  return dateFormatter('month', 'UTC', 'ru-RU', { month: 'long', year: 'numeric' }).format(new Date(Date.UTC(year, number - 1, 1)))
+  const label = dateFormatter('month', 'UTC', 'ru-RU', { month: 'long', year: 'numeric' }).format(new Date(Date.UTC(year, number - 1, 1)))
+  return label.charAt(0).toLocaleUpperCase('ru-RU') + label.slice(1)
+}
+
+export function formatWeek(start: string, end: string) {
+  const last = displayDate(end)
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${Number(start.slice(-2))}–${last}`
+  const first = displayDate(start)
+  return `${start.slice(0, 4) === end.slice(0, 4) ? first.replace(/\s+\d{4}\s+г\.$/, '') : first} — ${last}`
 }
 
 export function zonedDateAndTime(value: string | number, timezone: string) {

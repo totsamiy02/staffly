@@ -22,3 +22,8 @@
 @keyframes email-overlay-in{from{opacity:0}to{opacity:1}}
 @media(max-width:460px){.schedule-modal.email-settings__overlay{padding:var(--dialog-viewport-gap);}.document-dialog.email-settings__dialog{padding:20px;max-height:calc(100dvh - 2 * var(--dialog-viewport-gap));h2{font-size:21px;}}}
 @media(prefers-reduced-motion:reduce){.schedule-modal.email-settings__overlay{animation:none;transition:none;}}
+
+[data-theme=dark] .email-switch[aria-checked=true] {
+  background: var(--theme-accent, #c6a9ec);
+  > span { background: var(--theme-on-solid, #17141e); }
+}

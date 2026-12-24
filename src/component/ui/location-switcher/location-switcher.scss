@@ -57,3 +57,12 @@
 }
 .location-switcher--short .location-switcher__popover { width: min(248px, calc(100vw - 24px)); }
 .location-switcher--short .location-switcher__list { margin: 0; scrollbar-gutter: auto; }
+
+.location-switcher__short-name { display: none; }
+@media (max-width: 430px) {
+  .location-switcher--workspace {
+    .location-switcher__full-name { display: none; }
+    .location-switcher__short-name { display: inline; }
+    .location-switcher__trigger:has(.location-switcher__short-name) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+  }
+}

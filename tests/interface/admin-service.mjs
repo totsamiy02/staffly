@@ -31,6 +31,52 @@ export async function checkService({page,check,expect,prisma,databasePool,user,o
  })
  await check('service UI: effective-access diagnosis accepts short account and organization numbers and shows concrete steps',async()=>{
   await open('/operations/access');await page.getByRole('textbox',{name:'Пользователь · ID',exact:true}).fill(String(user.publicId));await page.getByRole('textbox',{name:'Организация · ID',exact:true}).fill(String(org.publicId));await page.getByRole('button',{name:'Проверить доступ',exact:true}).click();await expect(page.getByRole('heading',{name:'Результат проверки',exact:true})).toBeVisible();await expect(page.locator('.admin-diagnostic-steps')).toContainText('Итоговая роль разрешает действие');await shot('service-access')
+  await expect(page.locator('.admin-diagnostic-context')).toContainText(String(org.publicId))
+  const organizationField = page.getByRole('textbox', { name: 'Организация · ID', exact: true })
+  await organizationField.fill('999999999')
+  await expect(page.getByText('Действие разрешено', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Проверить доступ', exact: true }).click()
+  await expect(page.locator('.admin-diagnostic-steps')).toContainText('Организация не найдена')
+  await expect(page.getByText('Доступ ограничен', { exact: true })).toBeVisible()
+
+  const completed = Promise.withResolvers()
+  const received = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const endpoint = '**/api/admin/service/access-diagnostic'
+  const hold = async route => {
+    try {
+      const response = await route.fetch()
+      received.resolve(response.status())
+      await release.promise
+      await route.fulfill({ response }).catch(() => undefined)
+    } catch (error) {
+      received.reject(error)
+    } finally { completed.resolve() }
+  }
+  await page.route(endpoint, hold, { times: 1 })
+  try {
+    await organizationField.fill(String(org.publicId))
+    await page.getByRole('button', { name: 'Проверить доступ', exact: true }).click()
+    assert.equal(await received.promise, 200)
+    await organizationField.fill('999999999')
+    await page.getByRole('button', { name: 'Проверить доступ', exact: true }).click()
+    await expect(page.getByText('Доступ ограничен', { exact: true })).toBeVisible()
+    release.resolve()
+    await completed.promise
+    await expect(page.getByText('Действие разрешено', { exact: true })).toHaveCount(0)
+  } finally {
+    release.resolve()
+    await page.unroute(endpoint, hold)
+  }
+ })
+ await check('service UI: skipped mail has disabled actions and a reason', async () => {
+  const job = await prisma.emailDelivery.create({ data: {
+   userId: user.id, organizationId: org.id, sourceKey: randomUUID(), sourceKind: 'REQUEST', category: 'REQUEST', status: 'SKIPPED',
+  } })
+  await open('/operations/jobs/email/' + job.id)
+  await expect(page.getByRole('button', { name: 'Повторить задачу', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Отменить задачу', exact: true })).toBeDisabled()
+  await expect(page.locator('.admin-queue-actions')).toContainText('Задача уже завершена')
  })
  await check('service UI: pending-report cancellation has an individual batch result and visible attempt history',async()=>{
   const job=await prisma.reportExport.create({data:{userId:user.id,organizationId:org.id,input:{fixture:true},inputHash:randomUUID().replaceAll('-','').padEnd(64,'c'),status:'PENDING',expiresAt:new Date(Date.now()+3600000)}})

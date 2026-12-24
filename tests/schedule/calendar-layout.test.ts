@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { calendarRange, addDays, shiftsByDate, shiftCoversDate, zonedDateAndTime, formatTime } from '../../src/app/schedule/date-utils.ts'
+import { calendarRange, addDays, shiftsByDate, shiftCoversDate, zonedDateAndTime, formatTime, formatWeek, formatMonth } from '../../src/app/schedule/date-utils.ts'
 
 test('calendar navigation keeps six complete weeks for short, leap and long months', () => {
   for (const month of ['2026-02', '2024-02', '2026-03', '2026-10', '2026-12', '2027-01']) {
@@ -19,6 +19,13 @@ test('compact calendar ranges used by existing business calculations stay unchan
   assert.equal(calendarRange('2026-02').days.length, 35)
   assert.equal(calendarRange('2026-10').days.length, 35)
   assert.equal(calendarRange('2026-03').days.length, 42)
+})
+
+test('week captions include both dates at month and year boundaries', () => {
+  assert.match(formatMonth('2026-12'), /^Декабрь 2026 г\.$/)
+  assert.match(formatWeek('2026-12-21', '2026-12-27'), /^21–27 декабря 2026 г\.$/)
+  assert.match(formatWeek('2026-11-30', '2026-12-06'), /^30 ноября — 6 декабря 2026 г\.$/)
+  assert.match(formatWeek('2026-12-28', '2027-01-03'), /^28 декабря 2026 г\. — 3 января 2027 г\.$/)
 })
 
 test('calendar shift index preserves local dates, midnight endings, sparse days and input order', () => {

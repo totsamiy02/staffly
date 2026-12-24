@@ -8,7 +8,7 @@ type Props = SelectHTMLAttributes<HTMLSelectElement> & {
   onOpenPerson?: (value: string) => void
   canOpenPerson?: (value: string) => boolean
 }
-type Option = { value: string; label: ReactNode; disabled: boolean; search: string }
+type Option = { value: string; label: ReactNode; disabled: boolean; search: string; group?: string }
 
 export default function Select({
   children, value, onChange, disabled, required, id, searchable = false,
@@ -26,11 +26,11 @@ export default function Select({
   const [invalid, setInvalid] = useState(false)
   const openRef = useRef(false)
   const options: Option[] = []
-  function collect(nodes: ReactNode) {
+  function collect(nodes: ReactNode, group?: string) {
     Children.forEach(nodes, child => {
-      if (!isValidElement<{ value?: string | number; children?: ReactNode; disabled?: boolean; 'data-search'?: string }>(child)) return
-      if (child.type === 'option') options.push({ value: String(child.props.value ?? ''), label: child.props.children, disabled: !!child.props.disabled, search: child.props['data-search'] ?? String(child.props.children) })
-      else collect(child.props.children)
+      if (!isValidElement<{ value?: string | number; children?: ReactNode; disabled?: boolean; label?: string; 'data-search'?: string }>(child)) return
+      if (child.type === 'option') options.push({ value: String(child.props.value ?? ''), label: child.props.children, disabled: !!child.props.disabled, search: child.props['data-search'] ?? String(child.props.children), group })
+      else collect(child.props.children, child.type === 'optgroup' ? child.props.label : group)
     })
   }
   collect(children)
@@ -114,8 +114,15 @@ export default function Select({
   const canOpen = (person: string) => Boolean(person && onOpenPerson && (!canOpenPerson || canOpenPerson(person)))
   const openPerson = (person: string) => { setOpenState(false); onOpenPerson?.(person) }
   const accessibleLabel = props['aria-label'] ?? (label || undefined)
+  const groups = new Map<string | undefined, typeof matches>()
+  for (const option of matches) {
+    const group = groups.get(option.group)
+    if (group) group.push(option)
+    else groups.set(option.group, [option])
+  }
+  const renderOption = ({ index, ...option }: typeof matches[number]) => <div role="option" id={`${listId}-${index}`} data-index={index} key={`${option.value}-${index}`} aria-selected={index === selected} aria-disabled={option.disabled} className={index === active ? 'is-active' : ''} onPointerMove={event => { if (event.pointerType === 'mouse') setActive(index) }} onMouseDown={event => event.preventDefault()} onClick={event => { if ((event.target as HTMLElement).closest('.media-avatar') && canOpen(option.value)) { event.stopPropagation(); openPerson(option.value) } else choose(index) }}>{option.label}</div>
   return <div className="staffly-select" ref={host} onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && !popup.current?.contains(event.relatedTarget)) setOpenState(false) }}>
-    <select {...props} value={value} disabled={disabled} required={required} onChange={onChange} tabIndex={-1} aria-hidden="true" onFocus={() => trigger.current?.focus()} className="staffly-select__validation" onInvalid={event => { event.preventDefault(); setInvalid(true); trigger.current?.focus(); setOpenState(true) }}>
+    <select {...props} id={`${listId}-value`} value={value} disabled={disabled} required={required} onChange={onChange} tabIndex={-1} aria-hidden="true" onFocus={() => trigger.current?.focus()} className="staffly-select__validation" onInvalid={event => { event.preventDefault(); setInvalid(true); trigger.current?.focus(); setOpenState(true) }}>
       {options.map((option, index) => <option key={`${option.value}-${index}`} value={option.value} disabled={option.disabled}>{option.search}</option>)}
     </select>
     <button id={id} ref={trigger} type="button" role="combobox" aria-label={accessibleLabel} aria-labelledby={props['aria-labelledby']} aria-describedby={props['aria-describedby']} aria-expanded={open} aria-controls={listId} aria-owns={open ? listId : undefined} aria-haspopup="listbox" aria-required={required} aria-invalid={props['aria-invalid'] ?? invalid} aria-activedescendant={open && available.some(option => option.index === active) ? `${listId}-${active}` : undefined} disabled={disabled} className="staffly-control"
@@ -127,10 +134,12 @@ export default function Select({
     </button>
     {canOpen(String(value ?? '')) && <button type="button" className="staffly-select__profile" onClick={event => { event.preventDefault(); event.stopPropagation(); openPerson(String(value)) }}>Профиль сотрудника</button>}
     {open && createPortal(<div ref={popup} style={popupStyle} className="staffly-select__options staffly-select__options--floating">
-      {searchable && <input type="search" role="combobox" aria-label={searchLabel} aria-expanded="true" aria-controls={listId} aria-activedescendant={available.some(option => option.index === active) ? `${listId}-${active}` : undefined} placeholder={searchPlaceholder} value={search} onChange={event => { setSearch(event.target.value); const terms = event.target.value.trim().toLocaleLowerCase().split(/\s+/); setActive(options.findIndex(option => !option.disabled && terms.every(term => option.search.toLocaleLowerCase().includes(term)))) }} onKeyDown={event => navigate(event, true)} />}
+      {searchable && <input id={`${listId}-search`} autoComplete="off" type="search" role="combobox" aria-label={searchLabel} aria-expanded="true" aria-controls={listId} aria-activedescendant={available.some(option => option.index === active) ? `${listId}-${active}` : undefined} placeholder={searchPlaceholder} value={search} onChange={event => { setSearch(event.target.value); const terms = event.target.value.trim().toLocaleLowerCase().split(/\s+/); setActive(options.findIndex(option => !option.disabled && terms.every(term => option.search.toLocaleLowerCase().includes(term)))) }} onKeyDown={event => navigate(event, true)} />}
       <div id={listId} role="listbox" aria-label={accessibleLabel}>
         {!matches.length && <p className="staffly-select__empty">Ничего не найдено</p>}
-        {matches.map(({ index, ...option }) => <div role="option" id={`${listId}-${index}`} data-index={index} key={`${option.value}-${index}`} aria-selected={index === selected} aria-disabled={option.disabled} className={index === active ? 'is-active' : ''} onPointerMove={event => { if (event.pointerType === 'mouse') setActive(index) }} onMouseDown={event => event.preventDefault()} onClick={event => { if ((event.target as HTMLElement).closest('.media-avatar') && canOpen(option.value)) { event.stopPropagation(); openPerson(option.value) } else choose(index) }}>{option.label}</div>)}
+        {Array.from(groups, ([group, items]) => group
+          ? <div key={group} role="group" aria-label={group}><div className="staffly-select__group" aria-hidden="true">{group}</div>{items.map(renderOption)}</div>
+          : items.map(renderOption))}
       </div>
     </div>, document.body)}
   </div>

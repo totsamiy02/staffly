@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 
 const sizes = [
- ['monitor',1920,1080],['desktop',1600,900],['laptop-wide',1440,900],['laptop',1366,768],['laptop-small',1280,720],['short-desktop',1100,640],['tablet-landscape',1024,768],['tablet-portrait',768,1024],['phone',390,844],['phone-small',320,568],['phone-landscape',844,390],['short-window',1280,600],
+ ['monitor',1920,1080],['desktop',1600,900],['laptop-wide',1440,900],['laptop',1366,768],['laptop-small',1280,720],['short-desktop',1100,640],['tablet-landscape',1024,768],['tablet-portrait',768,1024],['phone',390,844],['phone-small',320,568],['phone-standard',375,667],['short-tablet',1024,600],['short-wide',1440,600],['phone-landscape',844,390],['short-window',1280,600],
 ]
 export async function checkAdminLayout({page,nav,expect,org,userId,output,result,browser,operationsJobId,operationsErrorId}) {
  result.layoutChecks??=[]

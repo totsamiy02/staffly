@@ -1,6 +1,7 @@
-import { jobLabels } from '../operations/presentation.ts'
+import { jobLabels, queueActionBlockReason, type QueueCommand } from '../operations/presentation.ts'
 import { AdminLink } from '../admin-link.tsx'
-import { useEffect,useState } from 'react'
+import { useState } from 'react'
+import type { OperationalJob } from '../operations/contracts.ts'
 import { useAdmin,useAdminData } from '../admin-data.tsx'
 import { ReadError } from '../admin-feedback.tsx'
 import { AdminBadge,Panel,Empty,date } from '../admin-elements.tsx'
@@ -12,12 +13,48 @@ import type { previewQueue } from '../../../server/admin/service/actions.ts'
 import type { queueState,queueDetails } from '../../../server/admin/service/read-model.ts'
 type Ref={kind:'email'|'report';id:string}
 type Preview=Awaited<ReturnType<typeof previewQueue>>
-export function QueueActions({jobs,refresh,hideRetry=false}:{jobs:Ref[];refresh:()=>void;hideRetry?:boolean}){
- const {request}=useAdmin(),[command,setCommand]=useState<'retry'|'cancel'|null>(null),[prepared,setPrepared]=useState<Preview|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<Error|null>(null),[batch,setBatch]=useState<string|null>(null)
- async function begin(value:'retry'|'cancel'){setBusy(true);setError(null);try{const preview=await request<Preview>('/service/queues/preview',{method:'POST',body:{jobs,command:value}});setPrepared(preview);setCommand(value)}catch(e){setError(e as Error)}finally{setBusy(false)}}
- return <><div className="admin-actions">{!hideRetry&&<button className="admin-btn" disabled={busy||!jobs.length||jobs.length>20} onClick={()=>void begin('retry')}>Повторить {jobs.length===1?'задачу':'выбранные'}</button>}<button className="admin-btn" disabled={busy||!jobs.length||jobs.length>20} onClick={()=>void begin('cancel')}>Отменить {jobs.length===1?'задачу':'выбранные'}</button>{jobs.length>1&&<small>Выбрано {jobs.length} из 20 допустимых</small>}</div>{error&&<p role="alert"><RequestErrorMessage error={error}/></p>}{batch&&<BatchResult id={batch}/>}
- {command&&prepared&&<ServiceDialog title={command==='retry'?'Повтор задач':'Отмена задач'} build={reason=>({action:'QUEUE_ACTION',payload:{reason,command,jobs:prepared.map(j=>({kind:j.kind,id:j.id,expectedStatus:j.expectedStatus||'UNKNOWN',expectedAttempts:j.expectedAttempts}))}})} onClose={()=>{setCommand(null);setPrepared(null)}} onDone={result=>{setCommand(null);setPrepared(null);setBatch(result.resourceId);refresh()}}/>}
- </>
+export function QueueActions({ jobs, refresh, hideRetry = false, batchControlsId }: { jobs: OperationalJob[]; refresh: () => void; hideRetry?: boolean; batchControlsId?: string }) {
+ const { request } = useAdmin()
+ const [prepared, setPrepared] = useState<{ command: QueueCommand; rows: Preview } | null>(null)
+ const [busy, setBusy] = useState(false)
+ const [error, setError] = useState<Error | null>(null)
+ const [batch, setBatch] = useState<string | null>(null)
+ const [rejected, setRejected] = useState<Preview>([])
+ const commands: QueueCommand[] = hideRetry ? ['cancel'] : ['retry', 'cancel']
+ const actions = commands.map(command => ({ command, blocked: jobs.map(job => queueActionBlockReason(job, command)).filter(Boolean) }))
+
+ async function begin(command: QueueCommand) {
+  setBusy(true)
+  setError(null)
+  setRejected([])
+  try {
+   const rows = await request<Preview>('/service/queues/preview', { method: 'POST', body: { jobs: jobs.map(({ kind, id }) => ({ kind, id })), command } })
+   if (rows.some(row => row.code === 'OK')) setPrepared({ command, rows })
+   else setRejected(rows)
+  } catch (failure) {
+   setError(failure instanceof Error ? failure : new Error('Не удалось проверить задачи.'))
+  } finally {
+   setBusy(false)
+  }
+ }
+
+ return <div id={batchControlsId} className="admin-queue-actions" tabIndex={batchControlsId ? -1 : undefined}>
+  <div className="admin-actions">{actions.map(({ command, blocked }) => <button key={command} className="admin-btn"
+   disabled={busy || !jobs.length || jobs.length > 20 || blocked.length === jobs.length}
+   onClick={() => void begin(command)}>
+   {command === 'retry' ? 'Повторить' : 'Отменить'} {jobs.length === 1 ? 'задачу' : 'выбранные'}
+  </button>)}</div>
+  {batchControlsId && jobs.length > 0 && <small>Выбрано {jobs.length} из 20 допустимых</small>}
+  {actions.filter(({ blocked }) => blocked.length > 0).map(({ command, blocked }) => <p className="admin-note" key={command}>
+   {command === 'retry' ? 'Повтор' : 'Отмена'}: {jobs.length > 1 && `${blocked.length} из ${jobs.length} недоступно · `}{[...new Set(blocked)].join('. ')}.
+  </p>)}
+  {rejected.length > 0 && <ul aria-label="Причины недоступности">{rejected.map(row => <li key={row.id}>{row.reason}</li>)}</ul>}
+  {error && <p role="alert"><RequestErrorMessage error={error} /></p>}
+  {batch && <BatchResult id={batch} />}
+  {prepared && <ServiceDialog title={prepared.command === 'retry' ? 'Повтор задач' : 'Отмена задач'}
+   build={reason => ({ action: 'QUEUE_ACTION', payload: { reason, command: prepared.command, jobs: prepared.rows.map(row => ({ kind: row.kind, id: row.id, expectedStatus: row.expectedStatus || 'UNKNOWN', expectedAttempts: row.expectedAttempts })) } })}
+   onClose={() => setPrepared(null)} onDone={result => { setPrepared(null); setBatch(result.resourceId); refresh() }} />}
+ </div>
 }
 function BatchResult({id}:{id:string}){
  const {data,error,refresh}=useAdminData<{results:Array<Ref&{reason:string;result:string;currentStatus:string|null;attempts:number|null}>}>('/service/batches/'+id)
@@ -45,8 +82,7 @@ export function QueueAge() {
     </section>}
   </>
 }
-export function QueueHistory({kind,id,refresh,hideRetry=false}:{kind:'email'|'report';id:string;refresh:()=>void;hideRetry?:boolean}){
- const {request}=useAdmin(),{data,error,readState,refresh:refreshHistory}=useAdminData<Awaited<ReturnType<typeof queueDetails>>>('/service/queues/'+kind+'/'+id),[eligibility,setEligibility]=useState<Preview|null>(null)
- useEffect(()=>{const controller=new AbortController();void request<Preview>('/service/queues/preview',{method:'POST',body:{jobs:[{kind,id}],command:'retry'},signal:controller.signal}).then(setEligibility).catch(()=>{});return()=>controller.abort()},[kind,id,request,data?.history.length])
- return <Panel title="Управление и история задачи">{eligibility?.[0]&&eligibility[0].code!=='OK'&&<p className="admin-note">Повтор недоступен: {eligibility[0].reason}.</p>}<QueueActions jobs={[{kind,id}]} hideRetry={hideRetry} refresh={()=>{refresh();refreshHistory()}}/>{error&&<p role="alert"><RequestErrorMessage error={error}/></p>}<AdminDisclosure label="История попыток">{data&&<><AdminTable primary={[0,1,2,3]}><table><thead><tr><th>Попытка</th><th>Состояние</th><th>Причина</th><th>Время · МСК</th></tr></thead><tbody>{data.history.map((row,index)=><tr key={index}><td>{row.attempt}</td><td>{row.status==='SENT'?'Доставлено':row.status==='READY'?'Готово':jobLabels[row.status as keyof typeof jobLabels]??row.status}</td><td>{row.error_code??'—'}</td><td>{date(row.occurred_at,true)}</td></tr>)}</tbody></table>{!data.history.length&&<Empty>Для этой задачи пока нет сохранённых переходов.</Empty>}</AdminTable><small>{data.historyNote}</small></>}{readState.applying&&<p role="status">Обновляем историю…</p>}</AdminDisclosure></Panel>
+export function QueueHistory({ job, refresh, hideRetry = false }: { job: OperationalJob; refresh: () => void; hideRetry?: boolean }) {
+ const { data, error, readState, refresh: refreshHistory } = useAdminData<Awaited<ReturnType<typeof queueDetails>>>(`/service/queues/${job.kind}/${job.id}`)
+ return <Panel title="Управление и история задачи"><QueueActions key={job.id} jobs={[job]} hideRetry={hideRetry} refresh={() => { refresh(); refreshHistory() }} />{error && <p role="alert"><RequestErrorMessage error={error} /></p>}<AdminDisclosure label="История попыток">{data&&<><AdminTable primary={[0,1,2,3]}><table><thead><tr><th>Попытка</th><th>Состояние</th><th>Причина</th><th>Время · МСК</th></tr></thead><tbody>{data.history.map((row,index)=><tr key={index}><td>{row.attempt}</td><td>{row.status==='SENT'?'Доставлено':row.status==='READY'?'Готово':jobLabels[row.status as keyof typeof jobLabels]??row.status}</td><td>{row.error_code??'—'}</td><td>{date(row.occurred_at,true)}</td></tr>)}</tbody></table>{!data.history.length&&<Empty>Для этой задачи пока нет сохранённых переходов.</Empty>}</AdminTable><small>{data.historyNote}</small></>}{readState.applying&&<p role="status">Обновляем историю…</p>}</AdminDisclosure></Panel>
 }

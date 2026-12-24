@@ -75,6 +75,121 @@ export async function checkDailyUse({ browser, contextOptions, page, origin, fix
     } finally { await page.emulateMedia({ reducedMotion: 'reduce' }) }
   })
 
+  await check('daily: viewing another point’s request preserves the workspace and document creation scope', async () => {
+    const { org, people } = fixture
+    const base = origin + '/app/organizations/' + org.id
+    const other = await prisma.organizationLocation.findFirstOrThrow({
+      where: { organizationId: org.id, id: { not: org.locationId } },
+    })
+    await prisma.locationMember.create({ data: { organizationId: org.id, locationId: other.id, memberId: people[0].id } })
+    const type = await prisma.requestType.findFirstOrThrow({ where: { organizationId: org.id, systemCode: 'OTHER' } })
+    const request = await prisma.organizationRequest.create({ data: {
+      organizationId: org.id, locationId: other.id, createdByMemberId: people[0].id, requestTypeId: type.id,
+      typeNameSnapshot: type.name, systemCodeSnapshot: 'OTHER', status: 'PENDING', comment: 'Заявка из другой точки',
+      dueAt: new Date(Date.now() - 86_400_000),
+    } })
+    await page.goto(base + '/requests?tab=incoming&pointId=all&location=' + org.locationId)
+    await expect(page.locator('.request-list-area')).toContainText('Все точки')
+    const row = page.locator('.request-row').filter({ has: page.getByTitle(other.name, { exact: true }) })
+    await row.locator('.staffly-action-surface__open').click()
+    const detail = page.getByRole('dialog', { name: 'Заявка', exact: true })
+    await expect(detail).toContainText(request.comment)
+    await expect(detail).toContainText(other.name)
+    await expect(detail.getByRole('button', { name: 'Рассмотреть заявку', exact: true })).toBeVisible()
+    await expect.poll(() => new URL(page.url()).searchParams.get('location')).toBe(org.locationId)
+    await detail.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await expect(detail).toBeHidden()
+    await expect.poll(() => new URL(page.url()).searchParams.get('location')).toBe(org.locationId)
+
+    const workingPoint = page.locator('.workspace-sidebar .location-switcher :is(.location-choice[aria-pressed=true], .location-switcher__trigger)')
+    const workingPointName = /^Центральное подразделение/
+    await page.goto(base + `?location=${org.locationId}&dashboardPoint=${other.id}`)
+    const dashboardLink = page.locator(`.attention-row__action[href*="request=${request.id}"]`)
+    await dashboardLink.click()
+    await expect(detail).toContainText(request.comment)
+    await page.goBack()
+    await expect(dashboardLink).toBeVisible()
+    await expect(workingPoint).toHaveAttribute('title', workingPointName)
+
+    const notice = await prisma.accountNotification.create({ data: {
+      userId: fixture.owner.id, organizationId: org.id, requestId: request.id,
+      type: 'REQUEST_CREATED', title: 'Заявка другой точки к рассмотрению', message: other.name,
+    } })
+    await page.goto(origin + '/app')
+    await page.getByRole('button', { name: /^Уведомления/ }).click()
+    await page.getByRole('link', { name: notice.title, exact: true }).click()
+    await expect(detail).toContainText(request.comment)
+    await detail.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await expect(detail).toBeHidden()
+    await expect(workingPoint).toHaveAttribute('title', workingPointName)
+
+    const employee = await browser.newContext(contextOptions)
+    try {
+      await addBrowserSession(employee, origin, people[1].userId)
+      const tab = await employee.newPage()
+      const endpoint = `/api/organizations/${org.id}/requests/${request.id}`
+      const result = tab.waitForResponse(response => new URL(response.url()).pathname === endpoint)
+      await tab.goto(base + '/requests?tab=mine&request=' + request.id + '&location=' + org.locationId)
+      assert.equal((await result).status(), 404)
+      await expect(tab.getByRole('dialog', { name: 'Заявка', exact: true })).toContainText('Не удалось открыть заявку')
+      await expect(tab.getByText(request.comment, { exact: true })).toHaveCount(0)
+    } finally { await employee.close() }
+
+    const parent = await prisma.documentFolder.create({ data: {
+      organizationId: org.id, locationId: other.id, name: 'Папка с ограниченным доступом', visibility: 'ADMINS',
+    } })
+    for (const { query, expectedPoint, count } of [
+      { query: `pointId=all&location=${other.id}`, expectedPoint: other.name, count: 2 },
+      { query: `pointId=${org.locationId}&location=${other.id}`, expectedPoint: 'Центральное подразделение', count: people.length + 1 },
+      { query: `pointId=all&location=${org.locationId}&folder=${parent.id}`, expectedPoint: other.name, count: 1 },
+    ]) {
+      await page.goto(base + '/documents?' + query)
+      if (query.includes('folder=')) await expect(page.locator('.document-breadcrumbs')).toContainText(parent.name)
+      for (const [label, pointLabel, previewLabel] of [
+        ['Создать папку', 'Точка папки', 'Доступ к папке'],
+        ['Загрузить документ', 'Точка документа', 'Доступ к документу'],
+      ]) {
+        await page.getByRole('button', { name: label, exact: true }).click()
+        const dialog = page.getByRole('dialog', { name: label, exact: true })
+        await expect(dialog.getByRole('combobox', { name: pointLabel, exact: true })).toContainText(expectedPoint)
+        const preview = dialog.locator('.document-audience-preview summary')
+        await expect(preview).toContainText(previewLabel)
+        await expect(preview).toContainText(`С доступом: ${count}`)
+        await dialog.getByRole('button', { name: 'Отмена', exact: true }).click()
+        await expect(dialog).toBeHidden()
+      }
+    }
+  })
+
+  await check('daily: event calendar describes the selected day and clears the filter', async () => {
+    const { org, event } = fixture
+    const localDate = date => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(date)
+    const label = date => new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
+    const today = new Date()
+    const eventDate = new Date(+today - 86_400_000)
+    const emptyDate = new Date(+eventDate - 86_400_000)
+    await prisma.organizationEvent.update({ where: { id: event.id }, data: { startAt: eventDate } })
+    const params = new URLSearchParams({ location: org.locationId, month: localDate(eventDate).slice(0, 7), tab: 'past' })
+    await page.goto(origin + `/app/organizations/${org.id}/events?${params}`)
+    const calendar = page.locator('.events-calendar')
+    const selected = calendar.getByRole('button', { name: label(eventDate) + ', есть события', exact: true })
+    const filter = page.locator('.events-day-filter')
+    await selected.click()
+    await expect(selected).toHaveAttribute('aria-pressed', 'true')
+    await expect(filter).toContainText('Событий: 1')
+    await expect(filter).toContainText(event.title)
+    await filter.getByRole('button', { name: /Все даты/ }).click()
+    await expect(selected).toHaveAttribute('aria-pressed', 'false')
+    await expect(filter).toHaveCount(0)
+    await calendar.getByRole('button', { name: label(emptyDate), exact: true }).click()
+    await expect(filter).toContainText('Событий: 0')
+    await expect(page.getByText('По выбранным условиям событий нет', { exact: true })).toBeVisible()
+    await calendar.getByRole('button', { name: 'Следующий месяц', exact: true }).click()
+    await expect(filter).toHaveCount(0)
+    await page.getByRole('button', { name: 'Предстоящие', exact: true }).click()
+    await expect(calendar).toContainText('Выберите день, чтобы посмотреть события.')
+  })
+
   await check('daily: two tabs reconcile unread counts after a bulk read', async () => {
     const organizationId = fixture.org.id
     const userId = fixture.owner.id

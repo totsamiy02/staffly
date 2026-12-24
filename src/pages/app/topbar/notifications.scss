@@ -128,3 +128,14 @@
   :root .notification-context-menu__options:popover-open,
   :root .notification-results, :root .notification-placeholder { animation: none; }
 }
+
+.topbar-popover--notifications .notification-popover-footer {
+  > :is(.notification-mail-settings, .notifications-history-link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    margin: 0;
+    padding: 4px 0;
+    border: 0;
+  }
+}

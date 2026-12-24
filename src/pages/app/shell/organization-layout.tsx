@@ -212,14 +212,14 @@ export default function OrganizationLayout({ query, locations }: {
         <div className="workspace-sidebar__footer">{footerLinks}</div>
       </>}
     </aside>
-    {rail && <div className="workspace-rail-context">
+    {rail && <section className="workspace-rail-context" aria-label="Рабочая организация">
       <strong title={organization.name}>{organization.name}</strong>
       {locationControl}
       <div className="workspace-organization-card__meta">
         {organization.subscription && <PlanBadge plan={organization.subscription.effectivePlan} trial={organization.subscription.phase === 'trial'} />}
         <RoleBadge role={organization.organizationRole ?? organization.role} />
       </div>
-    </div>}
+    </section>}
     <WorkspaceContent organization={organization} currentSegment={currentSegment} switchingPoint={switchingPoint} />
   </div></div>{infoOrganizationId === organization.id && <AnimatedOverlay variant="modal" onClose={() => setInfoOrganizationId(null)}>{close => <OrganizationInfoDialog key={organization.id} organization={organization} onClose={close} />}</AnimatedOverlay>}</MemberProfileProvider></SubscriptionProvider></LocationColorsContext.Provider>
 }

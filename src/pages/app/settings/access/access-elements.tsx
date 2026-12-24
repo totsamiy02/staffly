@@ -39,7 +39,7 @@ export function AccessNote({ children, protectedNote = false }: { children: Reac
 
 export function AccessPermission({ permission, enabled, disabled = false, onChange }: { permission: { key: Permission; label: string }; enabled: boolean; disabled?: boolean; onChange: (enabled: boolean) => void }) {
   return <label className={`access-permission${enabled ? ' is-enabled' : ''}`}>
-    <input type="checkbox" disabled={disabled} checked={enabled} onChange={event => onChange(event.target.checked)} />
+    <input type="checkbox" name="permissions" value={permission.key} disabled={disabled} checked={enabled} onChange={event => onChange(event.target.checked)} />
     <span className="access-checkbox" aria-hidden="true"><AccessIcon name="check" /></span><span className="access-permission__text"><strong>{permission.label}</strong>{permissionHints[permission.key] && <small>{permissionHints[permission.key]}</small>}</span>
   </label>
 }

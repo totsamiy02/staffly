@@ -69,12 +69,10 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
   const [editingRequest, setEditingRequest] = useState<StaffRequest | null>(null)
   const selectedId = params.get('request')
   function openRequest(id: string) {
-    const request = list.data?.requests.find(item => item.id === id)
     setParams((current) => {
       const result = new URLSearchParams(current)
       result.set('tab', scope)
       result.set('request', id)
-      if (request?.locationId) result.set('location', request.locationId)
       return result
     })
   }
@@ -87,6 +85,14 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
   }
 
   const firstRequest = scope === 'mine' && list.data?.pagination.total === 0 && !list.isError
+  const allPoints = !pointId || pointId === 'all'
+  const filteredPoint = points.data?.locations.find(point => point.id === pointId)
+  const appliedFilters = [from, to, memberId, role, typeId, status, search, scope === 'incoming' && !allPoints].filter(Boolean).length
+  function resetPoint() {
+    setPointId('all')
+    setMemberId('')
+    setPage(1)
+  }
   const createAction = (scope === 'mine' && canAccess(organization, 'requests.create') && (organization.assignedToLocation !== false || organization.owner) || scope === 'staffing' && canAccess(organization, 'staffing.create')) && <button className="app-primary app-action-icon" onClick={() => {
       if (scope === 'staffing') setParams(current => {
         const next = new URLSearchParams(current)
@@ -104,6 +110,12 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
       <span>
         {list.data ? requestCountLabel(list.data.pagination.total) : 'Заявки'}
       </span>
+      {scope === 'incoming' && <span className="request-list-area">
+        <span aria-label={allPoints ? 'Область входящих заявок: все управляемые точки' : undefined}>
+          {allPoints ? 'Все точки' : filteredPoint?.name ?? 'Выбранная точка'}
+        </span>
+        {!allPoints && <button type="button" className="app-secondary" onClick={resetPoint} aria-label="Сбросить фильтр точки">×</button>}
+      </span>}
       <button
         className="app-secondary"
         aria-expanded={extraFilters}
@@ -116,8 +128,8 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
           strokeWidth="1.7"
           aria-hidden="true">
           <path d="M4 6h16M7 12h10M10 18h4" />
-        </svg>Фильтры{[from, to, memberId, role, typeId, status, search].filter(Boolean).length > 0 && <small>
-          {[from, to, memberId, role, typeId, status, search].filter(Boolean).length}
+        </svg>Фильтры{appliedFilters > 0 && <small>
+          {appliedFilters}
         </small>}</button>
     </div>}>
     {extraFilters && <AnimatedOverlay variant="modal" onClose={() => setExtraFilters(false)}>
@@ -137,7 +149,7 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
               setTypeId('')
               setStatus('')
               setSearch('')
-              setPage(1)
+              resetPoint()
             }}>Сбросить</button>
             <button className="app-primary" onClick={close}>Готово</button>
           </footer>
@@ -320,7 +332,7 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
         <RequestDrawer
           organization={organization}
           requestId={selectedId}
-          scope={scope}
+          scope={params.get('tab') === 'incoming' ? 'incoming' : scope}
           onEdit={(item) => {
             closeRequest()
             setEditingRequest(item)

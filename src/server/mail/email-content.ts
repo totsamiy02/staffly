@@ -96,7 +96,7 @@ async function buildWorkEmail(job: EmailDelivery, now: Date): Promise<EmailConte
     if (!readable.length) return null
     const p = await point(r.locationId)
     if (!p || p.archivedAt) return null
-    return make({ title: 'Заявка ожидает вашего решения', eyebrow: 'Заявки', intro: 'Поступила заявка, по которой требуется ваше решение.', fields: [['Тип заявки',r.typeNameSnapshot], ['Организация и точка',`${org} · ${p.name}`], ...(r.startDate ? [['Период',date(r.startDate,'UTC') + (r.endDate ? ` — ${date(r.endDate,'UTC')}` : '')] as [string,string]] : [])], action: { label: 'Рассмотреть заявку', path: `${base}/requests?tab=incoming&request=${r.id}&location=${r.locationId}` } })
+    return make({ title: 'Заявка ожидает вашего решения', eyebrow: 'Заявки', intro: 'Поступила заявка, по которой требуется ваше решение.', fields: [['Тип заявки',r.typeNameSnapshot], ['Организация и точка',`${org} · ${p.name}`], ...(r.startDate ? [['Период',date(r.startDate,'UTC') + (r.endDate ? ` — ${date(r.endDate,'UTC')}` : '')] as [string,string]] : [])], action: { label: 'Рассмотреть заявку', path: `${base}/requests?tab=incoming&request=${r.id}` } })
   }
   if (job.category === 'actionDigest' && n.type === 'SHIFT_OFFER_APPROVAL' && n.shiftOffer) {
     const o = n.shiftOffer
@@ -128,7 +128,7 @@ async function buildWorkEmail(job: EmailDelivery, now: Date): Promise<EmailConte
     if (r.createdByMemberId !== actor.id || !['APPROVED','REJECTED'].includes(r.status) || r.status !== n.type.replace('REQUEST_','') || !hasPermission(actor,'requests.own',r.locationId)) return null
     if (!r.systemCodeSnapshot && !await canReadCustom(prisma,actor,r)) return null
     const p = await point(r.locationId), approved = r.status === 'APPROVED'
-    return make({ title: approved ? 'Заявка одобрена' : 'Заявка отклонена', eyebrow: 'Заявки', intro: r.resolutionComment || 'По вашей заявке принято окончательное решение.', badge: { text: approved ? 'Одобрена' : 'Отклонена', tone: approved ? 'success' : 'warning' }, fields: [['Тип заявки',r.typeNameSnapshot], ['Организация и точка',org + (p ? ` · ${p.name}` : '')], ...(r.startDate ? [['Период',date(r.startDate,'UTC') + (r.endDate ? ` — ${date(r.endDate,'UTC')}` : '')] as [string,string]] : [])], action: { label: 'Открыть заявку', path: `${base}/requests?tab=mine&request=${r.id}${p ? `&location=${p.id}` : ''}` } })
+    return make({ title: approved ? 'Заявка одобрена' : 'Заявка отклонена', eyebrow: 'Заявки', intro: r.resolutionComment || 'По вашей заявке принято окончательное решение.', badge: { text: approved ? 'Одобрена' : 'Отклонена', tone: approved ? 'success' : 'warning' }, fields: [['Тип заявки',r.typeNameSnapshot], ['Организация и точка',org + (p ? ` · ${p.name}` : '')], ...(r.startDate ? [['Период',date(r.startDate,'UTC') + (r.endDate ? ` — ${date(r.endDate,'UTC')}` : '')] as [string,string]] : [])], action: { label: 'Открыть заявку', path: `${base}/requests?tab=mine&request=${r.id}` } })
   }
   if (n.document && job.category === 'documents') {
     const d = n.document

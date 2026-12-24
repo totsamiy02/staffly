@@ -86,7 +86,7 @@ it('bounds pagination and excludes pending or purged files from results and tota
   assert.equal(Object.values(usage.storage.breakdown).reduce((sum, value) => sum + value, 0), usage.storage.usedBytes)
 })
 
-it('lists accessible files across points and scopes each source download to its original point', async () => {
+it('lists accessible files across points and keeps the working point when opening the source request', async () => {
   const second = await saveLocation(users[0], org, null, { name: 'Вторая точка', city: 'Москва', address: 'Проверка, 2', timezone: 'Europe/Moscow', teamNames: [] })
   const request = await locationContext.run({ organizationId: org, locationId: second.id }, async () => {
     const r = await createRequest(users[0], org, { requestTypeId: type, draft: true })
@@ -96,7 +96,10 @@ it('lists accessible files across points and scopes each source download to its 
   const result = await locationContext.run({ organizationId: org, locationId: point }, () => list(0, 'another-point'))
   assert.equal(result.pagination.total, 1)
   assert.ok(result.files[0].downloadPath.endsWith(`locationId=${second.id}`))
-  assert.ok(result.files[0].requestHref.endsWith(`location=${second.id}`))
+  const source = new URL(result.files[0].requestHref, 'https://staffly.example')
+  assert.equal(source.pathname, `/app/organizations/${org}/requests`)
+  assert.equal(source.searchParams.get('request'), request.id)
+  assert.equal(source.searchParams.has('location'), false)
   assert.equal((await list(1, 'another-point')).pagination.total, 0)
   await assert.rejects(locationContext.run({ organizationId: org, locationId: point }, () => downloadRequestAttachment(users[0], org, request.id, result.files[0].id)), code('REQUEST_NOT_FOUND'))
   const download = await locationContext.run({ organizationId: org, locationId: second.id }, () => downloadRequestAttachment(users[0], org, request.id, result.files[0].id))

@@ -53,6 +53,11 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
   const selectedViewports = testSelection(options.viewports, 'viewports')
   const selectedBrowsers = testSelection(options.browsers ?? 'chrome,firefox,webkit', 'browsers')
   const availablePresets = [['desktop', 1440, 1000, 1], ['tablet', 768, 900, 1], ['mobile', 320, 740, 1], ['zoom-200', 720, 500, 2]]
+  if (selectedViewports) availablePresets.push(
+    ['phone-small', 320, 568, 1], ['phone-standard', 375, 667, 1], ['phone', 390, 844, 1],
+    ['tablet-portrait', 768, 1024, 1], ['tablet-compact', 1024, 600, 1], ['tablet-wide', 1024, 768, 1],
+    ['laptop', 1280, 720, 1], ['desktop-wide', 1440, 900, 1], ['desktop-compact', 1440, 600, 1],
+  )
   requireMatchingSelection(selectedViewports, name => availablePresets.some(([preset]) => preset === name), 'viewports')
   requireMatchingSelection(selectedBrowsers, name => ['chrome', 'firefox', 'webkit'].includes(name), 'browsers')
   const presets = availablePresets.filter(([name]) => !selectedViewports || selectedViewports.includes(name))
@@ -126,6 +131,10 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                 await page.goto(origin + route, { waitUntil: 'domcontentloaded' }); await settle(page)
                 assert.equal(await page.locator('html').getAttribute('data-theme'), theme, 'The requested theme did not initialize')
                 if (comparing) {
+                  if (routeName === 'documents') {
+                    await page.locator('.document-row').filter({ hasText: fixture.document.displayName }).waitFor()
+                    await page.locator('.document-list').getByText('0 файлов · 0 КБ', { exact: true }).waitFor()
+                  }
                   const comparison = await visualRegression({ page, root: process.env.VISUAL_REFERENCE_DIR, output, browser: name, version: browser.version(), preset, name: routeName, theme, update: options['update-visual'] === 'true' })
                   assert(comparison, 'Missing comparison for '+routeName)
                   results.visual.push(comparison)

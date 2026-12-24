@@ -6,10 +6,11 @@ export type AdminContextValue={access:AdminAccess;request:<T>(path:string,option
 export const AdminContext=createContext<AdminContextValue|null>(null)
 export function useAdmin(){const value=useContext(AdminContext);if(!value)throw new Error('Admin provider is missing');return value}
 export type AdminReadState={applying:boolean;updatedAt:Date|null;error:Error|null;refresh:()=>void}
-export function useAdminData<T>(path:string){
+export function useAdminData<T>(path:string|null){
  const {request}=useAdmin(),[result,setResult]=useState<{path:string;value:T;updatedAt:Date}|null>(null),[failure,setFailure]=useState<{path:string;error:Error}|null>(null),[busy,setBusy]=useState(true),[revision,setRevision]=useState(0)
  const current=useRef(0),refresh=useCallback(()=>setRevision(v=>v+1),[])
  useEffect(()=>{
+  if (path === null) return
   const version=++current.current,controller=new AbortController();let running=false
   setFailure(null)
   const load=async()=>{if(running)return;running=true;setBusy(true);try{const value=await request<T>(path,{signal:controller.signal});if(current.current===version&&!controller.signal.aborted){setResult({path,value,updatedAt:new Date()});setFailure(null)}}catch(e){if(!controller.signal.aborted&&current.current===version)setFailure({path,error:e instanceof Error?e:new Error('Не удалось загрузить данные.')})}finally{running=false;if(current.current===version&&!controller.signal.aborted)setBusy(false)}}
@@ -28,7 +29,7 @@ export function useAdminData<T>(path:string){
   }
  },[path,request,revision])
  // A changed entity must never render a previous entity, even before effects run.
- const compatible=result?.path.split('?')[0]===path.split('?')[0],data=compatible?result!.value:null,updatedAt=compatible?result!.updatedAt:null
+ const compatible=path!==null&&result?.path.split('?')[0]===path.split('?')[0],data=compatible?result!.value:null,updatedAt=compatible?result!.updatedAt:null
  const error=failure?.path===path?failure.error:null,applying=data!==null&&result?.path!==path
  const readState:AdminReadState={applying,updatedAt,error,refresh}
  return {data,error,busy,updatedAt,applying,readState,refresh}

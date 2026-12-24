@@ -264,7 +264,7 @@
   margin-top:4px;
   color:var(--theme-danger,#b33d46);
 }
-.schedule-modal .request-modal.document-dialog:is(.planning-editor,.folder-editor) {
+.schedule-modal .request-modal.document-dialog:is(.planning-editor,.folder-editor):not(.document-dialog--scroll) {
   padding:16px;
   gap:12px;
   > header { margin:0; padding:0; }
@@ -282,4 +282,8 @@
       button { min-width:0; width:100%; padding-inline:6px; white-space:normal; overflow-wrap:anywhere; }
     }
   }
+}
+
+@media (max-width: 600px) {
+ .documents-heading__actions--acknowledgements { width: 100%; > .app-primary { width: 100%; } }
 }

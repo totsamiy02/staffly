@@ -34,14 +34,14 @@ function OrganizationGrid({ title, organizations, onLeave }: {
           <Avatar url={organization.logoUrl} name={organization.name} className="organization-card__avatar" />
           <span className="organization-card__body">
             <strong>{organization.name}</strong>
-            {organization.industry && <small>{organization.industry}</small>}
+            <small className="organization-card__slot" aria-hidden={!organization.industry}>{organization.industry}</small>
             {organization.service?.state === 'SUSPENDED' && <span className="role-badge">Работа приостановлена</span>}
             <span className="organization-card__participants">{organization.memberCount ?? 0} {participantLabel(organization.memberCount ?? 0)}</span>
             <span className="organization-card__meta">
               <RoleBadge role={organization.role} />
               {organization.subscription && <PlanBadge plan={organization.subscription.effectivePlan} trial={organization.subscription.phase === 'trial'} />}
             </span>
-            {organization.subscription?.validUntil && <small>До {new Date(organization.subscription.validUntil).toLocaleDateString('ru-RU')}</small>}
+            <small className="organization-card__slot" aria-hidden={!organization.subscription?.validUntil}>{organization.subscription?.validUntil && `До ${new Date(organization.subscription.validUntil).toLocaleDateString('ru-RU')}`}</small>
           </span>
         </Link>
         <DocumentActionsMenu className="organization-exit-menu" label={`Действия организации: ${organization.name}`} closeOnMouseLeave={false}>
@@ -126,7 +126,7 @@ export default function OrganizationsPage() {
         {organizations.isLoading && <Skeleton label="Загружаем организации…" variant="text" />}{organizations.error && <p className="form-inline-error" role="alert">{organizations.error.message}</p>}
         <p>Тариф изменится только у выбранной организации. Подписками управляет её владелец.</p><footer><button className="app-secondary" onClick={close}>Назад</button><Link className="app-primary" to={`/app/organizations/new?plan=${params.get('plan')}`}>Создать организацию</Link></footer>
       </DocumentDialog>}</AnimatedOverlay>}
-      <section className="join-card" id="join-organization"><div><p className="app-eyebrow">Есть код приглашения?</p><h2>Присоединиться к организации</h2><p>Введите одноразовый код, который вам передал администратор.</p></div><form onSubmit={submitCode}><input value={code} onChange={(event) => updateInviteCode(event.target.value)} placeholder="XXXX-XXXX-XXXX" maxLength={14} pattern="[A-Z2-9]{4}(?:-[A-Z2-9]{4}){2}" autoComplete="off" required /><button className="app-primary" disabled={busy || code.length !== 14}>Проверить код</button></form>{preview && <div className="invite-preview"><Avatar url={preview.organization.logoUrl} name={preview.organization.name} className="organization-card__avatar" /><div><strong>{preview.organization.name}</strong><p>Приглашение от {preview.invitedBy}</p><small>{invitationTimeRemaining(preview.expiresAt, now)}</small></div><button className="app-primary" disabled={busy || new Date(preview.expiresAt).getTime() <= now} onClick={() => acceptCode.mutate()}>Присоединиться</button><button className="app-secondary" onClick={() => setPreview(null)}>Отмена</button></div>}</section>
+      <section className="join-card" id="join-organization"><div><p className="app-eyebrow">Есть код приглашения?</p><h2>Присоединиться к организации</h2><p>Введите одноразовый код, который вам передал администратор.</p></div><form onSubmit={submitCode}><input name="invitationCode" aria-label="Код приглашения" value={code} onChange={(event) => updateInviteCode(event.target.value)} placeholder="XXXX-XXXX-XXXX" maxLength={14} pattern="[A-Z2-9]{4}(?:-[A-Z2-9]{4}){2}" autoComplete="off" required /><button className="app-primary" disabled={busy || code.length !== 14}>Проверить код</button></form>{preview && <div className="invite-preview"><Avatar url={preview.organization.logoUrl} name={preview.organization.name} className="organization-card__avatar" /><div><strong>{preview.organization.name}</strong><p>Приглашение от {preview.invitedBy}</p><small>{invitationTimeRemaining(preview.expiresAt, now)}</small></div><button className="app-primary" disabled={busy || new Date(preview.expiresAt).getTime() <= now} onClick={() => acceptCode.mutate()}>Присоединиться</button><button className="app-secondary" onClick={() => setPreview(null)}>Отмена</button></div>}</section>
     </main>
   </div>
 }

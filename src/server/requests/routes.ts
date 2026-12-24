@@ -8,6 +8,8 @@ import { z } from 'zod'
 import type { OrganizationRequest,RequestType } from '../../generated/prisma/client.ts'
 import type { RequestMutationResponse,RequestTypeResponse,RequestTypesResponse } from '../../shared/requests.ts'
 import { ApiError } from '../api-error.ts'
+import { prisma } from '../db.ts'
+import { locationContext } from '../organizations/location-context.ts'
 import { requireAuth,assertActiveSession,type AuthenticatedRequest } from '../auth.ts'
 import { accountRateLimit } from '../security/rate-limit.ts'
 import { addRequestAttachment,deleteRequestAttachment,downloadRequestAttachment,MAX_REQUEST_FILE_BYTES } from './attachment-service.ts'
@@ -91,7 +93,24 @@ for (const scope of ['mine', 'incoming', 'history', 'staffing'] as const) router
 router.post('/organizations/:organizationId/requests', mutationLimiter, async (request, response) => { const { organizationId } = parse(organizationRequestParams, request.params); response.status(201).json(mutationResponse(await createRequest(auth(request).userId, organizationId, parse(createRequestBody, request.body)))) })
 router.post('/organizations/:organizationId/requests/:requestId/respond', mutationLimiter, async (request, response) => { const { organizationId, requestId } = parse(requestParams, request.params); const body = parse(z.object({ comment: z.string().trim().max(2000).optional() }), request.body); response.status(201).json(mutationResponse(await respondToStaffing(auth(request).userId, organizationId, requestId, body.comment))) })
 router.patch('/organizations/:organizationId/requests/:requestId', mutationLimiter, async (request, response) => { const { organizationId, requestId } = parse(requestParams, request.params); response.json(mutationResponse(await updateRequest(auth(request).userId, organizationId, requestId, parse(createRequestBody, request.body)))) })
-router.get('/organizations/:organizationId/requests/:requestId', async (request, response) => { const { organizationId, requestId } = parse(requestParams, request.params); response.json(await getRequest(auth(request).userId, organizationId, requestId)) })
+router.get('/organizations/:organizationId/requests/:requestId', async (request, response) => {
+  const { organizationId, requestId } = parse(requestParams, request.params)
+  const load = () => getRequest(auth(request).userId, organizationId, requestId)
+  if (request.query.context !== 'request') {
+    response.json(await load())
+    return
+  }
+  // Deep links use the request's point for membership and read policy checks.
+  const target = await prisma.organizationRequest.findFirst({ where: { id: requestId, organizationId }, select: { locationId: true } })
+  if (!target) throw new ApiError(404, 'REQUEST_NOT_FOUND', 'Заявка не найдена.')
+  try {
+    const detail = await locationContext.run({ organizationId, locationId: target.locationId, memberships: new Map() }, load)
+    response.json(detail)
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'LOCATION_NOT_FOUND') throw new ApiError(404, 'REQUEST_NOT_FOUND', 'Заявка не найдена.')
+    throw error
+  }
+})
 router.post('/organizations/:organizationId/requests/:requestId/approve', mutationLimiter, async (request, response) => { const { organizationId, requestId } = parse(requestParams, request.params); const body = parse(resolveRequestBody, request.body); response.json(mutationResponse(await resolveRequest(auth(request).userId, organizationId, requestId, 'APPROVED', body.comment, body.cancelConflictingShifts, body.acknowledgeWorkload, body.acknowledgeAbsence,body.openingHoursConfirmation))) })
 router.post('/organizations/:organizationId/requests/:requestId/reject', mutationLimiter, async (request, response) => { const { organizationId, requestId } = parse(requestParams, request.params); const body = parse(rejectRequestBody, request.body); response.json(mutationResponse(await resolveRequest(auth(request).userId, organizationId, requestId, 'REJECTED', body.comment))) })
 router.post('/organizations/:organizationId/requests/:requestId/cancel', mutationLimiter, async (request, response) => { const { organizationId, requestId } = parse(requestParams, request.params); await cancelRequest(auth(request).userId, organizationId, requestId); response.status(204).end() })

@@ -1,3 +1,4 @@
+import { withLocationScope } from '../../../app/organizations/location-scope.ts'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import OperationStatus from '../../../component/ui/operation-status.tsx'
 import { useFormSafety } from '../../../app/forms/use-form-safety.ts'
@@ -17,7 +18,7 @@ import { absenceDays } from '../../../app/schedule/absence-format.ts'
 import { invalidateOrganizationWork } from '../../../app/live-query.ts'
 import DatePicker, { TimeInput } from '../../../component/ui/date-picker/date-picker.tsx'
 import Select from '../../../component/ui/select/select.tsx'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useId, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../../app/auth/auth-context.tsx'
 import type { OrganizationSummary } from '../../../app/organizations/types.ts'
@@ -31,6 +32,10 @@ import './requests-redesign.scss'
 import { shiftWindow, absenceReasonLabels } from './request-format.ts'
 
 export function RequestForm({ organization, request, initialShiftId, initialProposal = false, initialProposalDate, initialSystemCode, onClose }: { organization: OrganizationSummary; request?: StaffRequest | null; initialShiftId?: string; initialProposal?: boolean; initialProposalDate?: string; initialSystemCode?: RequestSystemCode; onClose: () => void }) {
+  const formId = useId()
+  const locationId = request?.locationId ?? organization.locationId
+  const timezone = request?.timezone ?? organization.timezone
+  const requestPath = (suffix = '') => withLocationScope(`/organizations/${organization.id}/requests${suffix}`, locationId)
   const toast = useToast()
   const { apiRequest, uploadFile } = useAuth()
   const queryClient = useQueryClient()
@@ -50,34 +55,34 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
     })
     return available.filter(type => (type.isActive || type.id === request?.requestTypeId) && type.systemCode !== 'STAFFING_RESPONSE' && (type.systemCode !== 'STAFFING' || canAccess(organization, 'staffing.create')))
   }, [typeQuery.data, organization, request])
-  const planning = useSchedulePlanning(organization.id)
+  const planning = useSchedulePlanning(organization.id, request?.locationId)
   const positions = planning.data?.positions.filter(position => position.isActive) ?? []
   const [choosingType, setChoosingType] = useState(!request && !initialSystemCode && !initialShiftId && !initialProposal)
   const [staffingPositionId, setStaffingPositionId] = useState('')
   const [staffingPositionName, setStaffingPositionName] = useState('')
-  const shifts = useMyUpcomingShifts(organization.id)
+  const shifts = useMyUpcomingShifts(organization.id, true, request?.locationId)
   const [typeId, setTypeId] = useState(request ? request.requestTypeId : types.find(type => type.systemCode === (initialSystemCode ?? (initialShiftId ? 'SHIFT_CHANGE' : initialProposal ? 'SHIFT_PROPOSAL' : '')))?.id ?? types[0]?.id ?? '')
   const [startDate, setStartDate] = useState(request?.startDate ?? '')
   const [endDate, setEndDate] = useState(request?.endDate ?? '')
   const [absenceReason, setAbsenceReason] = useState(request?.absenceReason ?? 'SICK')
   const [comment, setComment] = useState(request?.comment ?? '')
   const [shiftId, setShiftId] = useState(request?.relatedShiftId ?? initialShiftId ?? '')
-  const [proposedStartDate, setProposedStartDate] = useState(request?.proposedStartAt ? zonedDateAndTime(request.proposedStartAt, organization.timezone).date : initialProposal || initialSystemCode === 'STAFFING' ? initialProposalDate ?? '' : '')
-  const [proposedStartTime, setProposedStartTime] = useState(request?.proposedStartAt ? zonedDateAndTime(request.proposedStartAt, organization.timezone).time : initialProposal || initialSystemCode === 'STAFFING' ? '09:00' : '')
-  const [proposedEndDate, setProposedEndDate] = useState(request?.proposedEndAt ? zonedDateAndTime(request.proposedEndAt, organization.timezone).date : initialProposal || initialSystemCode === 'STAFFING' ? initialProposalDate ?? '' : '')
-  const [proposedEndTime, setProposedEndTime] = useState(request?.proposedEndAt ? zonedDateAndTime(request.proposedEndAt, organization.timezone).time : initialProposal || initialSystemCode === 'STAFFING' ? '18:00' : '')
+  const [proposedStartDate, setProposedStartDate] = useState(request?.proposedStartAt ? zonedDateAndTime(request.proposedStartAt, timezone).date : initialProposal || initialSystemCode === 'STAFFING' ? initialProposalDate ?? '' : '')
+  const [proposedStartTime, setProposedStartTime] = useState(request?.proposedStartAt ? zonedDateAndTime(request.proposedStartAt, timezone).time : initialProposal || initialSystemCode === 'STAFFING' ? '09:00' : '')
+  const [proposedEndDate, setProposedEndDate] = useState(request?.proposedEndAt ? zonedDateAndTime(request.proposedEndAt, timezone).date : initialProposal || initialSystemCode === 'STAFFING' ? initialProposalDate ?? '' : '')
+  const [proposedEndTime, setProposedEndTime] = useState(request?.proposedEndAt ? zonedDateAndTime(request.proposedEndAt, timezone).time : initialProposal || initialSystemCode === 'STAFFING' ? '18:00' : '')
   const [files, setFiles] = useState<File[]>([])
   const [answers, setAnswers] = useState<RequestAnswers>(request?.answers ?? {})
   const [savedId, setSavedId] = useState(request?.id ?? '')
   const [submissionKey] = useState(() => crypto.randomUUID())
   const [subjectMemberId, setSubjectMemberId] = useState('')
-  const directory = useOrganizationDirectory(organization.id, canAccess(organization, 'requests.onBehalf'))
+  const directory = useOrganizationDirectory(organization.id, canAccess(organization, 'requests.onBehalf'), request?.locationId)
   const [uploaded, setUploaded] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useToastFeedback('', error)
   const safety = useFormSafety({
-    scope: 'request:' + organization.id + ':' + organization.locationId + ':' + (request?.id ?? 'new'),
+    scope: 'request:' + organization.id + ':' + locationId + ':' + (request?.id ?? 'new'),
     value: {
       typeId,
       startDate,
@@ -116,8 +121,8 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
   function chooseShift(id: string) {
     setShiftId(id)
     const shift = shifts.data?.shifts.find((item) => item.id === id)
-    const start = shift ? zonedDateAndTime(shift.scheduledStartAt, organization.timezone) : null
-    const end = shift ? zonedDateAndTime(shift.scheduledEndAt, organization.timezone) : null
+    const start = shift ? zonedDateAndTime(shift.scheduledStartAt, timezone) : null
+    const end = shift ? zonedDateAndTime(shift.scheduledEndAt, timezone) : null
     if (type?.systemCode === 'DAY_OFF') {
       setStartDate(start?.date ?? '')
       setEndDate(start?.date ?? '')
@@ -130,8 +135,8 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
   useEffect(() => {
     if (initialShiftId && !request && !proposedStartDate && shifts.data?.shifts.some(shift => shift.id === initialShiftId)) {
       const shift = shifts.data.shifts.find(item => item.id === initialShiftId)!
-      const start = zonedDateAndTime(shift.scheduledStartAt, organization.timezone)
-      const end = zonedDateAndTime(shift.scheduledEndAt, organization.timezone)
+      const start = zonedDateAndTime(shift.scheduledStartAt, timezone)
+      const end = zonedDateAndTime(shift.scheduledEndAt, timezone)
       if (initialSystemCode === 'DAY_OFF') {
         setStartDate(start.date)
         setEndDate(start.date)
@@ -141,7 +146,7 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
       setProposedEndDate(end.date)
       setProposedEndTime(end.time)
     }
-  }, [initialShiftId, shifts.data, request, proposedStartDate, organization.timezone, initialSystemCode])
+  }, [initialShiftId, shifts.data, request, proposedStartDate, timezone, initialSystemCode])
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!type) return
@@ -151,7 +156,7 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
       if (['SHIFT_CHANGE', 'SHIFT_PROPOSAL', 'STAFFING'].includes(type.systemCode ?? '') && Date.parse(`${proposedEndDate}T${proposedEndTime}:00Z`) <= Date.parse(`${proposedStartDate}T${proposedStartTime}:00Z`)) throw new Error('Окончание смены должно быть позже начала.')
       if (files.length + (request?.attachments.length ?? 0) > 5) throw new Error('К заявке можно добавить не больше пяти файлов.')
       if (files.some((file) => file.size > 10 * 1024 * 1024)) throw new Error('Каждый файл должен весить не больше 10 МБ.')
-      const result = await apiRequest<RequestMutationResponse>(`/organizations/${organization.id}/requests${savedId ? `/${savedId}` : ''}`, {
+      const result = await apiRequest<RequestMutationResponse>(requestPath(savedId ? `/${savedId}` : ''), {
         method: savedId ? 'PATCH' : 'POST',
         body: {
           draft: type.systemCode !== 'SICK',
@@ -178,10 +183,10 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
       for (const file of files) {
         const key = file.name + ':' + file.size + ':' + file.lastModified
         if (uploaded.includes(key)) continue
-        await uploadFile(`/organizations/${organization.id}/requests/${result.request.id}/attachments`, file)
+        await uploadFile(requestPath(`/${result.request.id}/attachments`), file)
         setUploaded(current => [...current, key])
       }
-      if (type.systemCode !== 'SICK') await apiRequest(`/organizations/${organization.id}/requests/${result.request.id}/submit`, {
+      if (type.systemCode !== 'SICK') await apiRequest(requestPath(`/${result.request.id}/submit`), {
         method: 'POST',
         body: {}
       })
@@ -214,12 +219,24 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
     }} />
   return <DocumentDialog
     key="request-form"
+    scrollBody
+    footer={<footer className="dialog-form-actions">
+        <button
+          type="button"
+          className="app-secondary"
+          disabled={busy}
+          onClick={() => void safety.close(onClose)}>Отмена</button>
+        <button type="submit" form={formId} className="app-primary" disabled={busy || !type}>
+          {busy ? 'Сохраняем…' : type?.systemCode === 'SICK' ? request ? 'Сохранить сообщение' : 'Сообщить об отсутствии' : request ? 'Сохранить изменения' : 'Отправить заявку'}
+        </button>
+      </footer>}
     className="request-form-dialog"
     eyebrow="Заявки"
+    description={request ? `Точка заявки: ${request.locationName}` : undefined}
     busy={busy}
     onClose={() => void safety.close(onClose)}
     title={type?.systemCode === 'SICK' ? request ? 'Изменить сообщение' : 'Сообщить об отсутствии' : request ? 'Редактировать заявку' : 'Создать заявку'}>
-    <form ref={safety.ref} onSubmit={submit}>
+    <form id={formId} ref={safety.ref} onSubmit={submit}>
       {typeQuery.isLoading ? <Skeleton label="Загружаем типы заявок…" /> : typeQuery.isError ? <div className="app-state">
         <p>Не удалось загрузить типы заявок.</p>
         <button
@@ -247,6 +264,7 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
         members={directory.data?.members ?? []} />}
       <WorkflowFields
         organizationId={organization.id}
+        pointId={request?.locationId}
         definition={request?.formSnapshot ?? type?.definition}
         answers={answers}
         onChange={setAnswers} />
@@ -267,7 +285,7 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
             value={startDate}
             onChange={(event) => {
               setStartDate(event.target.value)
-              if (type?.systemCode === 'DAY_OFF' && selectedShift && zonedDateAndTime(selectedShift.scheduledStartAt, organization.timezone).date !== event.target.value) setShiftId('')
+              if (type?.systemCode === 'DAY_OFF' && selectedShift && zonedDateAndTime(selectedShift.scheduledStartAt, timezone).date !== event.target.value) setShiftId('')
             }}
             required />
         </label>
@@ -283,11 +301,12 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
       {type?.systemCode === 'VACATION' && <>
         <VacationWarning
           organizationId={organization.id}
+          pointId={locationId}
           startDate={startDate}
           endDate={endDate}
           memberId={request?.createdByMemberId ?? (subjectMemberId || undefined)} />
         <VacationBalancePreview
-          organization={organization}
+          organization={request ? { ...organization, locationId, timezone } : organization}
           startDate={startDate}
           endDate={endDate}
           memberId={request?.createdByMemberId ?? (subjectMemberId || undefined)}
@@ -305,12 +324,12 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
           onChange={(event) => chooseShift(event.target.value)}
           required={type?.systemCode === 'SHIFT_CHANGE'}>
           <option value="">Выберите свою смену</option>
-          {shifts.data?.shifts.filter((shift) => new Date(shift.scheduledStartAt).getTime() > Date.now()).map((shift) => <option value={shift.id} key={shift.id}>{displayDate(zonedDateAndTime(shift.scheduledStartAt, organization.timezone).date)} · {formatTime(shift.scheduledStartAt, organization.timezone)}–{formatTime(shift.scheduledEndAt, organization.timezone)}</option>)}
+          {shifts.data?.shifts.filter((shift) => new Date(shift.scheduledStartAt).getTime() > Date.now()).map((shift) => <option value={shift.id} key={shift.id}>{displayDate(zonedDateAndTime(shift.scheduledStartAt, timezone).date)} · {formatTime(shift.scheduledStartAt, timezone)}–{formatTime(shift.scheduledEndAt, timezone)}</option>)}
         </Select>
       </label>}
       {(type?.systemCode === 'STAFFING' || type?.systemCode === 'SHIFT_PROPOSAL' || (type?.systemCode === 'SHIFT_CHANGE' && selectedShift)) && <div className="request-shift-proposal">
         <p>
-          {selectedShift ? <>Текущая смена: {shiftWindow(selectedShift.scheduledStartAt, selectedShift.scheduledEndAt, organization.timezone)} → предлагаемое изменение</> : type?.systemCode === 'STAFFING' ? <>Подмена в точке «{organization.location?.name}». Смену получит сотрудник после подтверждения отклика.</> : <>Предлагаемая новая смена. Она появится в расписании после одобрения.</>}
+          {selectedShift ? <>Текущая смена: {shiftWindow(selectedShift.scheduledStartAt, selectedShift.scheduledEndAt, timezone)} → предлагаемое изменение</> : type?.systemCode === 'STAFFING' ? <>Точка подмены: {organization.location?.name ?? 'текущая рабочая точка'}. Смену получит сотрудник после подтверждения отклика.</> : <>Предлагаемая новая смена. Она появится в расписании после одобрения.</>}
         </p>
         <div>
           <fieldset>
@@ -361,6 +380,7 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
             {position.name}
           </option>)}
         </Select> : <input
+          name="staffingPositionName"
           required
           minLength={2}
           maxLength={120}
@@ -371,6 +391,7 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
       <label>
         <span>Комментарий{type?.requiresComment ? ' *' : ''}</span>
         <textarea
+          name="comment"
           rows={3}
           maxLength={type?.systemCode === 'SICK' ? 500 : 2000}
           value={comment}
@@ -396,16 +417,7 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
         phase: 'failed',
         message: error
       } : null} />
-      <footer>
-        <button
-          type="button"
-          className="app-secondary"
-          disabled={busy}
-          onClick={() => void safety.close(onClose)}>Отмена</button>
-        <button className="app-primary" disabled={busy || !type}>
-          {busy ? 'Сохраняем…' : type?.systemCode === 'SICK' ? request ? 'Сохранить сообщение' : 'Сообщить об отсутствии' : request ? 'Сохранить изменения' : 'Отправить заявку'}
-        </button>
-      </footer>
+
     </form>
   </DocumentDialog>
 }

@@ -134,7 +134,7 @@ function ExitWorkDialog({ organization, exitId, onClose }: { organization: Organ
                   >Назначить исполнителя</button>}
                   <Link
                     className="app-secondary"
-                    to={`/app/organizations/${organization.id}/requests?tab=mine&request=${task.id}&location=${task.locationId}`}
+                    to={`/app/organizations/${organization.id}/requests?tab=mine&request=${task.id}`}
                   >Открыть заявку</Link>
                 </footer>
               </article>)}

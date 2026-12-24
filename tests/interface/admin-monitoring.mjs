@@ -277,7 +277,7 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
       if(suite==='media'){const {checkAdminMedia}=await import('./admin-media.mjs');await checkAdminMedia({page,nav,check,expect,prisma,hash,output,tag,noOverflow});continue}
       if(suite==='charts'||suite==='monitoring'){const {checkChartUi}=await import('./admin-chart-ui.mjs');await checkChartUi({page,nav,check,expect,noOverflow,output,tag,user});if(suite==='charts')continue}
       if(suite==='layout'){
-       await check('monitoring and operations pages adapt to twelve desktop, tablet and phone sizes',async()=>{
+       await check('monitoring and operations pages adapt across desktop, tablet and phone sizes',async()=>{
         const {checkAdminLayout}=await import('./admin-layout.mjs');await checkAdminLayout({page,nav,expect,org,userId:user.id,output,result,browser:name,operationsJobId:operationsJob.id,operationsErrorId})
        })
        continue
@@ -310,6 +310,18 @@ export async function runAdminInterface({prisma,env,root,temporary,output,option
       })
       await check('global events and organization history have readable labels, search and filters',async()=>{
        await nav('События');await expect(page.getByRole('heading',{name:'События сервиса',exact:true})).toBeVisible();await page.getByRole('searchbox',{name:'Поиск событий',exact:true}).fill('Создание');await page.getByRole('button',{name:'Найти события',exact:true}).click();await expect(page.locator('[data-admin-record]').first()).toContainText(/создание/i);await page.getByRole('combobox',{name:'Раздел',exact:true}).click();await page.getByRole('option',{name:'Организация',exact:true}).click();await expect(page.locator('[data-admin-record]').first()).toContainText('Организация');await noOverflow();await shot('events')
+       const journal = new URL(page.url())
+       journal.searchParams.set('eventFrom', '2026-12-23')
+       journal.searchParams.set('eventTo', '2026-12-22')
+       await page.goto(journal.href)
+       await expect(page.getByRole('alert')).toContainText('Конечная дата должна быть не раньше начальной')
+       await expect(page.getByRole('button', { name: 'Найти события' })).toBeDisabled()
+       await expect(page.getByText(/По этим условиям событий не найдено/)).toHaveCount(0)
+       await expect(page.getByRole('button', { name: /С даты: 23 декабря 2026 г/ })).toBeVisible()
+       journal.searchParams.set('eventTo', '2026-12-23')
+       await page.goto(journal.href)
+       await expect(page.getByRole('button', { name: 'Найти события' })).toBeEnabled()
+       await expect(page.getByRole('alert').filter({ hasText: 'Конечная дата' })).toHaveCount(0)
       })
       await check('online and analytics show real observations and collection date',async()=>{
        await nav('Онлайн');await expect(page.getByRole('heading',{name:'Онлайн',exact:true})).toBeVisible();await expect(page.locator('.admin-main')).toContainText(org.name);await noOverflow();await shot('online');await nav('Аналитика');await expect(page.getByRole('heading',{name:'Аналитика продукта',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Как читать график',exact:true}).last()).toBeVisible();

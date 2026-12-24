@@ -54,7 +54,7 @@ export default function AdminTable({children,primary=[0,1],actions=[],title=0,mo
    <dl className="admin-record-main">{primary.filter(i=>i!==title).map(i=><div key={i}><dt>{headers[i]?.props.children}</dt><dd>{main.get(i)}</dd></div>)}</dl>
    {actions.length>0&&<div className="admin-record-actions">{actions.map(i=><div key={i}>{cells[i]?.props.children}</div>)}{toggle}</div>}
    {content}
-   {(secondary.length>0||extra.length>0)&&<AdminDisclosure className="admin-record-details" label={details ? 'Связанные данные и ID' : 'Подробности'}><dl>{[...secondary,...extra].map((item,i)=><div key={i}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl></AdminDisclosure>}
+   {(secondary.length>0||extra.length>0)&&<AdminDisclosure textToggle className="admin-record-details" label={details ? 'Связанные данные и ID' : 'Подробности'}><dl>{[...secondary,...extra].map((item,i)=><div key={i}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl></AdminDisclosure>}
   </article>
  })}</div>{after}</div>
 }

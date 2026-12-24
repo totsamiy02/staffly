@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { liveQueryOptions } from '../live-query.ts'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/auth-context.tsx'
+import { withLocationScope } from './location-scope.ts'
 import type { ActiveOrganizationInvitation, MemberPagination, OrganizationMember, OrganizationRole, OrganizationSummary, PendingInvitation } from './types.ts'
 
 export function useOrganizations() {
@@ -78,7 +79,7 @@ export function useLocationTeams(organizationId: string) {
   return useQuery({ ...liveQueryOptions, queryKey: ['location-teams', organizationId, locationId], queryFn: () => apiRequest<{ teams: import('./types.ts').LocationTeam[] }>(`/organizations/${organizationId}/teams`) })
 }
 
-export function useOrganizationDirectory(organizationId: string, enabled = true) {
+export function useOrganizationDirectory(organizationId: string, enabled = true, pointId?: string) {
   const { apiRequest, locationId } = useAuth()
-  return useQuery({ ...liveQueryOptions, queryKey: ['location-directory', organizationId, locationId], queryFn: () => apiRequest<{ members: import('./types.ts').DirectoryMember[] }>(`/organizations/${organizationId}/all-members`), enabled })
+  return useQuery({ ...liveQueryOptions, queryKey: ['location-directory', organizationId, pointId ?? locationId], queryFn: () => apiRequest<{ members: import('./types.ts').DirectoryMember[] }>(withLocationScope(`/organizations/${organizationId}/all-members`, pointId)), enabled })
 }

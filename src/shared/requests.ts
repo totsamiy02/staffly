@@ -99,6 +99,7 @@ export type RequestList = {
   counters: { pending: number; unread: number }
 }
 export type RequestDetail = {
+  viewerPermissions: string[]
   staffingResponses: StaffRequest[]
   viewerResponseId: string | null
   viewerCanRespond: boolean

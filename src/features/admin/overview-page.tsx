@@ -53,7 +53,7 @@ export default function OverviewPage() {
     </div>
     <div className="admin-overview-grid">
       <Panel title="Активность сервиса" subtitle="Пользователи и организации в выбранный период" className="admin-overview-activity" action={<Range days={days} onChange={value => { const next = new URLSearchParams(params); next.set('days', String(value)); setParams(next) }}/> }>
-        <div className="admin-chart-totals"><div><strong>{count(data.online.users)}</strong><small>пользователей сейчас</small></div><div><strong>{count(data.online.organizations)}</strong><small>организации онлайн</small></div></div>
+        <div className="admin-chart-totals"><div><strong>{count(data.online.users)}</strong><small>{word(data.online.users, 'пользователь', 'пользователя', 'пользователей')} сейчас</small></div><div><strong>{count(data.online.organizations)}</strong><small>{word(data.online.organizations, 'организация', 'организации', 'организаций')} онлайн</small></div></div>
         <LineChart data={data.history} range={data.historyRange} observedSince={data.startedAt} historyStartedAt={data.startedAt}/>
       </Panel>
       <AttentionPanel/>

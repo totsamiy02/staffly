@@ -392,3 +392,23 @@
   padding:16px;
   border-left:3px solid var(--theme-accent,#76569b);
 }
+
+.draft-command .draft-next-action .draft-cancel-action { color: var(--theme-danger, #a45b5b); }
+@media (max-width: 700px) {
+  .draft-command .draft-next-action {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+    button { min-height: 44px; width: 100%; }
+    .app-primary { grid-column: 1 / -1; grid-row: 1; }
+    .draft-cancel-action { grid-column: 1 / -1; }
+  }
+  .demand-editor-fields .interval-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    .demand-day-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .demand-day-kind button, .demand-add-interval { min-height: 44px; }
+  }
+}

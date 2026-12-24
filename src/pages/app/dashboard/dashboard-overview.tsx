@@ -75,7 +75,7 @@ export default function DashboardOverview({ organization }: { organization: Orga
   const { pending, documents, members } = useDashboardRecords(organization.id, anchorId, pointId, manager, { requests:hasRequests, documents:hasDocuments, members:hasMembers })
   const events = useEvents(organization.id, { pointId, locationId: anchorId, pageSize: 3, tab: 'upcoming' },hasEvents)
   const base = `/app/organizations/${organization.id}`
-  const href = (module: string, params: Record<string, string> = {}) => `${base}/${module}?${new URLSearchParams({ location: anchorId ?? '', ...(['requests', 'documents', 'employees', 'events'].includes(module) ? { pointId } : {}), ...params })}`
+  const href = (module: string, params: Record<string, string> = {}) => `${base}/${module}?${new URLSearchParams({ location: (module === 'requests' ? organization.locationId : anchorId) ?? '', ...(['requests', 'documents', 'employees', 'events'].includes(module) ? { pointId } : {}), ...params })}`
   const dayHref = (day: string, locationId = anchorId ?? '') => href('schedule', { month: day.slice(0, 7), day, location: locationId })
   const dateLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })
   const shifts = (upcoming.data?.shifts ?? []).filter(shift => shift.status !== 'CANCELLED').sort((a, b) => a.scheduledStartAt.localeCompare(b.scheduledStartAt))

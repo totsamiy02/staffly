@@ -8,6 +8,11 @@ export function participantLabel(count: number) {
   return form === 'one' ? 'участник' : form === 'few' ? 'участника' : 'участников'
 }
 
+export function pointCountWord(count: number) {
+  const form = participantPlural.select(count)
+  return form === 'one' ? 'точка' : form === 'few' ? 'точки' : 'точек'
+}
+
 // The same point keeps its accent in the roster, documents and requests.
 function locationTone(id: string, color?: LocationColor | null) {
   if (color) return color

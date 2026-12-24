@@ -60,3 +60,19 @@
 .request-modal.document-dialog--scroll.document-dialog--footer {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+
+.request-modal.document-dialog--scroll > .dialog-form-actions {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 24px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--theme-border, #e8e9ec);
+}
+@media (max-width: 480px) {
+  .request-modal.document-dialog--scroll > .dialog-form-actions {
+    padding-inline: 16px;
+    > button { flex: 1; min-width: 0; }
+  }
+}

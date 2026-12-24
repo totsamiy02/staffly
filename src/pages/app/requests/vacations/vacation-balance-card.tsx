@@ -56,7 +56,8 @@ export default function VacationBalancePreview({ organization, memberId, startDa
   endDate: string
   requestId?: string
 }) {
-  const { apiRequest, locationId } = useAuth()
+  const { apiRequest } = useAuth()
+  const locationId = organization.locationId
   const subscription = useSubscription()
   const permitted = !memberId || memberId === organization.viewerMemberId || canAccess(organization, 'vacations.balances.view')
   const available = !subscription.pending && !subscription.error && subscription.available('vacationBalances') && permitted
@@ -67,6 +68,7 @@ export default function VacationBalancePreview({ organization, memberId, startDa
     queryFn: () => apiRequest<{ balance: VacationBalance; days?: number; availableAfterApproval?: number | null }>(`/organizations/${organization.id}/vacation-balance?${new URLSearchParams({
       ...(memberId ? { memberId } : {}),
       ...(requestId ? { requestId } : {}),
+      ...(locationId ? { locationId } : {}),
       ...(startDate && endDate && startDate <= endDate ? { startDate, endDate } : {})
     })}`),
   })

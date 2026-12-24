@@ -56,7 +56,7 @@ export async function resolveAttentionReminder(db: Prisma.TransactionClient, act
       : state.kind === 'TASK' ? meta.phase === 'SOON' ? 'Завтра срок выполнения задачи' : 'Задача просрочена'
         : meta.phase === 'SOON' ? 'Завтра срок рассмотрения заявки' : 'Заявка просрочена',
       message: row.typeNameSnapshot, due: state.due, timezone: row.timezone, locationName: row.locationName,
-      path: `${base}/requests?tab=${state.kind === 'TASK' ? 'mine' : 'incoming'}&request=${row.id}&location=${row.locationId}`,
+      path: `${base}/requests?tab=${state.kind === 'TASK' ? 'mine' : 'incoming'}&request=${row.id}`,
       label: state.kind === 'TASK' ? 'Открыть задачу' : 'Открыть заявку' };
   }
   return null;

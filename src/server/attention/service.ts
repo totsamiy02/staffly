@@ -56,7 +56,7 @@ export async function listAttention(userId: string, organizationId: string, opti
         reason: blocked ? task ? 'Нет доступного исполнителя' : 'Нет доступного согласующего'
           : task ? mine ? 'Назначена вам' : 'Ожидает выполнения' : mine ? 'Ожидает вашего решения' : 'Ожидает решения согласующего',
         action: task ? 'Открыть задачу' : blocked ? 'Открыть заявку' : mine ? 'Рассмотреть' : 'Открыть заявку',
-        href: `${base}/requests?tab=${mine && !task ? 'incoming' : 'mine'}&request=${row.id}&location=${row.locationId}`,
+        href: `${base}/requests?tab=${mine && !task ? 'incoming' : 'mine'}&request=${row.id}`,
       });
     }
     // Aggregate only readable documents. Completed/cancelled/departed recipients never enter the counts.

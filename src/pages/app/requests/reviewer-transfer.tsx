@@ -1,3 +1,4 @@
+import { withLocationScope } from '../../../app/organizations/location-scope.ts'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,11 +25,12 @@ export default function RequestAssignment({ request, onTransferred }: { request:
 function TransferForm({ request, task, onClose, onTransferred }: {
   request: StaffRequest; task: boolean; onClose: () => void; onTransferred: () => void
 }) {
-  const { apiRequest, locationId } = useAuth();
+  const { apiRequest, locationId: workingPoint } = useAuth();
   const cache = useQueryClient();
   const toast = useToast();
   const [memberId, setMemberId] = useState('');
   const [comment, setComment] = useState('');
+  const locationId = request.locationId;
   const root = `/organizations/${request.organizationId}/requests/${request.id}`;
   const action = task ? 'Назначить исполнителя' : 'Передать согласование';
   const person = task ? 'Новый исполнитель' : 'Новый согласующий';
@@ -36,12 +38,12 @@ function TransferForm({ request, task, onClose, onTransferred }: {
     queryKey: task
       ? ['request', request.organizationId, request.id, locationId, 'task-assignees', request.updatedAt]
       : ['request-reviewers', request.organizationId, request.id, request.updatedAt, locationId],
-    queryFn: () => apiRequest<{ members: Array<{ id: string; name: string }> }>(root + (task ? '/task-assignee' : '/reviewer-candidates')),
+    queryFn: () => apiRequest<{ members: Array<{ id: string; name: string }> }>(withLocationScope(root + (task ? '/task-assignee' : '/reviewer-candidates'), locationId)),
     staleTime: 0,
   });
   const memberAvailable = candidates.isSuccess && candidates.data.members.some(member => member.id === memberId);
   const mutation = useMutation({
-    mutationFn: () => apiRequest(root + (task ? '/task-assignee' : '/transfer-review'), {
+    mutationFn: () => apiRequest(withLocationScope(root + (task ? '/task-assignee' : '/transfer-review'), locationId), {
       method: 'POST', body: { memberId, updatedAt: request.updatedAt, ...(!task ? { comment } : {}) },
     }),
     onSuccess: async () => {
@@ -54,7 +56,7 @@ function TransferForm({ request, task, onClose, onTransferred }: {
     },
     onError: () => {
       void candidates.refetch();
-      if (task) void cache.invalidateQueries({ queryKey: ['request', request.organizationId, request.id, locationId], exact: true });
+      if (task) void cache.invalidateQueries({ queryKey: ['request', request.organizationId, request.id, workingPoint], exact: true });
     },
   });
   return <form className="reviewer-transfer__form" aria-label={task ? 'Назначение исполнителя' : 'Передача согласования'} onSubmit={event => {

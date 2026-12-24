@@ -155,7 +155,7 @@ jobs:
         env:
           PLAYWRIGHT_ENGINE: ${{ matrix.engine }}
           PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
-      - name: Verify fixed navigation and every admin page at twelve sizes
+      - name: Verify fixed navigation and admin pages across viewport sizes
         run: node --import tsx tests/performance/load-test.mjs --profile=admin --admin-suite=layout --browsers="$ADMIN_BROWSER" --viewports=desktop --pg-bin=/usr/lib/postgresql/18/bin --quiet=true --output=artifacts/tests/admin-layout
         env:
           ADMIN_BROWSER: ${{ matrix.browser }}

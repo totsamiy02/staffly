@@ -186,3 +186,46 @@
     }
   }
 }
+
+.admin-root .admin-organization-stats .admin-stat {
+ display: grid;
+ grid-template-rows: minmax(2.8em, auto) auto;
+ align-content: start;
+ > div { align-self: stretch; }
+}
+.admin-diagnostic-context {
+ display: grid;
+ gap: 8px;
+ margin: 0 0 14px;
+ > div { display: flex; flex-wrap: wrap; gap: 3px 8px; overflow-wrap: anywhere; }
+ dt { color: var(--admin-muted); }
+ dd { min-width: 0; margin: 0; }
+}
+.admin-backup-steps .admin-text-link { text-decoration: underline; text-underline-offset: 3px; }
+.admin-content-workspace { display: grid; min-width: 0; gap: 16px; }
+.admin-delivery-help summary { color: var(--admin-accent); cursor: pointer; list-style: none; text-decoration: underline; }
+.admin-queue-actions { min-width: 0; }
+.admin-queue-actions .admin-note { margin: 6px 0; }
+.admin-queue-return { display: none; }
+@media (max-width: 700px) {
+  .admin-queue-return {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 16px;
+  }
+}
+@media (max-width: 600px) {
+ .admin-root {
+  .admin-event-filters, .admin-event-search,
+  :is(.admin-console--jobs, .admin-console--support) .admin-ops-toolbar {
+   display: grid;
+   grid-template-columns: minmax(0, 1fr);
+   > label, > button { width: 100%; max-width: none; min-width: 0; }
+   .staffly-control, > .admin-btn { min-height: 44px; }
+  }
+  .admin-organization-profile :is(.admin-stats, .admin-page-head) { margin-block-end: 12px; }
+ }
+}
