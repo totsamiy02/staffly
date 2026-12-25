@@ -57,12 +57,78 @@
 @media(prefers-reduced-motion:no-preference) { .schedule-mode-switch button,.schedule-preview-shift { transition:background .16s,box-shadow .16s; } }
 
 .schedule-filter-toggle { display:none; }
-.schedule-history-filters { max-width: 640px; margin: 16px 0; }
-.schedule-history-count { color:var(--theme-muted,#9298a2); font-size:12px; margin-bottom:12px; }
-.schedule-history-list { border:1px solid var(--theme-border,#e6e9ed); border-radius:10px; overflow:hidden; background:var(--theme-surface,#fff); >.staffly-action-surface { width:100%; display:flex; gap:14px; align-items:center; border-bottom:1px solid var(--theme-border,#eef0f3); padding:16px; text-align:left; cursor:pointer; &:last-child { border-bottom:0; } &:hover { background:var(--theme-surface-muted,#f9fafc); } >.app-avatar { width:32px; height:32px; flex:0 0 32px; } >span { display:grid; gap:5px; min-width:0; } strong { font-size:12px; font-weight:600; overflow-wrap:anywhere; } small { font-size:11px; color:var(--theme-muted,#9298a2); overflow-wrap:anywhere; } } }
-.schedule-history-person { flex:1; }
-.schedule-history-date { flex:1; }
-.schedule-history-reason { flex:1.5; }
+.schedule-history { container: shift-history / inline-size; }
+.schedule-history-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 16px 0;
+}
+.schedule-history-filters { flex: 1 1 400px; max-width: 640px; min-width: 0; }
+.schedule-history-count {
+  color: var(--theme-muted, #737b89);
+  font-size: 12px;
+  padding-block: 0 11px;
+  margin: 0;
+}
+.schedule-history-list {
+  border: 1px solid var(--theme-border, #e6e9ed);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--theme-surface, #fff);
+
+  > .staffly-action-surface {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, max-content);
+    align-items: center;
+    gap: 8px 18px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--theme-border, #eef0f3);
+    text-align: left;
+    cursor: pointer;
+
+    &:last-child { border-bottom: 0; }
+    &:hover { background: var(--theme-surface-muted, #f9fafc); }
+    > * { min-width: 0; }
+    strong { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+    small, .schedule-history-cancelled {
+      color: var(--theme-muted, #737b89);
+      font-size: 11px;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+.schedule-history-person {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+
+  > .app-avatar { width: 32px; height: 32px; }
+  > span:not(.app-avatar) { display: grid; gap: 4px; min-width: 0; }
+}
+.schedule-history-date { display: grid; gap: 4px; }
+.schedule-history-reason { white-space: pre-wrap; }
+.schedule-history-cancelled { text-align: end; }
+
+@container shift-history (max-width: 680px) {
+  .schedule-history-toolbar { align-items: flex-start; flex-direction: column; }
+  .schedule-history-filters { flex: none; width: 100%; }
+  .schedule-history-count { padding: 0; }
+  .schedule-history-count:empty { display: none; }
+  .schedule-history-list > .staffly-action-surface {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 8px 10px;
+    padding: 12px;
+  }
+  .schedule-history-person { grid-column: 1 / -1; }
+  .schedule-history-date, .schedule-history-reason, .schedule-history-cancelled { grid-column: 2; }
+  .schedule-history-cancelled { text-align: start; }
+}
+@container shift-history (max-width: 460px) {
+  .schedule-history-filters { grid-template-columns: minmax(0, 1fr); }
+}
 // Absence content uses the shared centered dialog shell.
 .request-modal.document-dialog.absence-panel {
   .absence-toolbar .schedule-view-switch { width:100%; display:flex; gap:4px; >button { flex:1; height:auto; min-height:36px; white-space:normal; line-height:1.4; padding:8px; } }
@@ -91,8 +157,6 @@
     .schedule-preview-shift { padding:12px; >strong { font-size:13px; } }
     .schedule-preview-person strong { font-size:12px; }
     .schedule-legend { gap:8px; font-size:10px; }
-    .schedule-history-filters { display:grid; grid-template-columns:1fr; >label { width:100%; } }
-    .schedule-history-list>.staffly-action-surface { flex-wrap:wrap; gap:10px; .schedule-history-person { flex-basis:calc(100% - 60px); } .schedule-history-date { flex-basis:100%; margin-left:42px; } .schedule-history-reason { flex-basis:100%; margin-left:42px; } >span:last-child { display:none; } }
   }
 }
 /* Quiet month cells: four named assignments, own work marked by background. */

@@ -40,10 +40,21 @@ export function useOrganizationMembers(organizationId: string | undefined, optio
   return useQuery({ ...liveQueryOptions, queryKey: ['organization-members', organizationId, options, locationId], queryFn: () => apiRequest<{ members: OrganizationMember[]; pagination?: MemberPagination }>(`/organizations/${organizationId}/members${suffix}`), enabled: Boolean(user && organizationId), placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === locationId ? previous : undefined })
 }
 
+export function activeOrganizationInvitationsKey(organizationId: string | undefined, locationId?: string) {
+  return ['organization-invitations', organizationId, locationId] as const
+}
+
 export function useActiveOrganizationInvitations(organizationId: string | undefined, enabled = true, pointId?: string) {
   const { locationId: activeLocationId, apiRequest, user } = useAuth()
   const locationId = pointId ?? activeLocationId
-  return useQuery({ ...liveQueryOptions, queryKey: ['organization-invitations', organizationId, locationId], queryFn: () => apiRequest<{ invitations: ActiveOrganizationInvitation[] }>(`/organizations/${organizationId}/invitations${locationId ? `?locationId=${locationId}` : ''}`), enabled: Boolean(user && organizationId && enabled) })
+  return useQuery({
+    ...liveQueryOptions,
+    queryKey: activeOrganizationInvitationsKey(organizationId, locationId),
+    queryFn: ({ signal }) => apiRequest<{ invitations: ActiveOrganizationInvitation[] }>(
+      withLocationScope(`/organizations/${organizationId}/invitations`, locationId), { signal },
+    ),
+    enabled: Boolean(user && organizationId && enabled),
+  })
 }
 
 export function useNotificationHistory(options: { limit?: number; cursor?: string; unread?: boolean; organizationId?: string; category?: string; locationId?: string | null } = {}) {

@@ -84,7 +84,6 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
     }, { replace: true })
   }
 
-  const firstRequest = scope === 'mine' && list.data?.pagination.total === 0 && !list.isError
   const allPoints = !pointId || pointId === 'all'
   const filteredPoint = points.data?.locations.find(point => point.id === pointId)
   const appliedFilters = [from, to, memberId, role, typeId, status, search, scope === 'incoming' && !allPoints].filter(Boolean).length
@@ -105,7 +104,7 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
   return <RequestsWorkspace
     organization={organization}
     section={scope}
-    actions={!firstRequest && createAction}
+    actions={createAction}
     toolbar={<div className="request-list-toolbar">
       <span>
         {list.data ? requestCountLabel(list.data.pagination.total) : 'Заявки'}
@@ -267,9 +266,9 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
         <h2>
           {scope === 'staffing' ? 'Открытых подмен пока нет' : scope === 'mine' ? 'У вас пока нет заявок' : scope === 'incoming' ? 'Нет заявок для рассмотрения' : 'В архиве пока пусто'}
         </h2>
-        {firstRequest && createAction ? createAction : <p>
+        <p>
           {scope === 'staffing' ? 'Здесь появятся заявки точек, которым нужны сотрудники на смену.' : scope === 'mine' ? 'Создайте заявку, когда потребуется отпуск, отгул или изменение смены.' : scope === 'incoming' ? 'Новые заявки участников организации появятся здесь, в том числе ваши.' : 'Здесь появятся решённые и отменённые заявки организации.'}
-        </p>}
+        </p>
       </div> : <div className="requests-list">
         <div className="request-table-header" aria-hidden="true">
           <span>Сотрудник</span>

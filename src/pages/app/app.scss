@@ -123,9 +123,9 @@
 .organization-form-page__intro > p:last-child { margin-top: 12px; color: var(--theme-muted,#6d6d6d); }
 .organization-form { display: grid; gap: 22px; margin-top: 38px; padding: 30px; border: 1px solid var(--theme-border,#e0e0e0); border-radius: 18px; background: var(--theme-surface,#fff); }
 .organization-form label { display: grid; gap: 8px; }
-.organization-form label > span, .admin-card label > span, .code-generator > span { font-size: 13px; font-weight: 700; }
+.organization-form label > span, .admin-card label > span { font-size: 13px; font-weight: 700; }
 .organization-form textarea { padding-top: 13px; resize: vertical; }
-.organization-form small, .code-generator small { color: var(--theme-muted,#888); font-size: 11px; }
+.organization-form small { color: var(--theme-muted,#888); font-size: 11px; }
 .organization-form__actions { display: flex; justify-content: flex-end; gap: 9px; padding-top: 8px; }
 
 .workspace-shell { display: grid; min-height: calc(100dvh - 92px); grid-template-columns: var(--workspace-sidebar-width) minmax(0, 1fr); }
@@ -203,17 +203,8 @@
 .admin-card { margin-top: 30px; padding: 28px; border: 1px solid var(--theme-border,#dedede); border-radius: 16px; background: var(--theme-surface,#fff); }
 .admin-card > div:first-child > p:last-child { margin-top: 7px; color: var(--theme-muted,#777); font-size: 13px; }
 .admin-card__columns { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 25px; }
-.admin-card form, .code-generator { display: grid; align-content: start; gap: 10px; }
+.admin-card form { display: grid; align-content: start; gap: 10px; }
 .admin-card label { display: grid; gap: 8px; }
-.generated-code { min-height: 48px; border: 1px dashed var(--theme-border-strong,#aaa); border-radius: 10px; background: var(--theme-surface-muted,#f6f6f6); cursor: copy; font-size: 17px; font-weight: 700; letter-spacing: .08em; }
-.active-invitations { display: grid; gap: 8px; margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--theme-border,#ececec); }
-.active-invitations h3 { margin-bottom: 4px; font-size: 13px; }
-.active-invitations__state { margin-top: 22px; color: var(--theme-muted,#777); font-size: 13px; }
-.active-invitation { display: flex; min-height: 48px; align-items: center; gap: 16px; padding: 10px 12px; border-radius: 10px; background: var(--theme-surface-muted,#f7f7f7); }
-.active-invitation > div { display: grid; min-width: 0; flex: 1; }
-.active-invitation strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.active-invitation span { color: var(--theme-muted,#858585); font-size: 11px; }
-.active-invitation button { color: var(--theme-danger,#7b3d3d); cursor: pointer; font-size: 12px; }
 .members-page header, .settings-page header { margin-bottom: 34px; }
 .members-table { border: 1px solid var(--theme-border,#dedede); border-radius: 16px; background: var(--theme-surface,#fff); }
 .member-row { position: relative; display: flex; align-items: center; gap: 14px; padding: 17px 20px; border-bottom: 1px solid var(--theme-border,#ececec); outline: none; }
@@ -633,13 +624,12 @@
 .topbar-invitations { gap: 0; }
 .notifications-history-link { width: 100%; cursor: pointer; }
 
-.notification-item.is-removing, .active-invitation.is-removing { overflow: hidden; animation: notification-item-out 180ms ease both; }
+.notification-item.is-removing { overflow: hidden; animation: notification-item-out 180ms ease both; }
 // Translating the last row adds temporary overflow to a list that otherwise fits.
 @keyframes notification-item-in { from { opacity: 0; } }
 @keyframes notification-item-out { to { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; margin: 0; border-width: 0; } }
 .notification-item.is-removing { max-height: 220px; }
-.active-invitation.is-removing { max-height: 120px; }
-@media (prefers-reduced-motion: reduce) { .notification-item, .notification-item.is-removing, .active-invitation.is-removing, .notification-history-modal { animation-duration: 1ms; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .notification-item, .notification-item.is-removing, .notification-history-modal { animation-duration: 1ms; transition: none; } }
 .topbar-popover--notifications { animation: notification-popover-in 180ms ease both; }
 .topbar-popover--notifications.is-closing { pointer-events: none; animation: notification-popover-out 180ms ease both; }
 @keyframes notification-popover-in { from { opacity: 0; transform: translateY(-5px); } }

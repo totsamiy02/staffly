@@ -161,6 +161,165 @@ export async function checkDailyUse({ browser, contextOptions, page, origin, fix
     }
   })
 
+  await check('daily: invitation methods use the selected point and show each active code once', async () => {
+    const { org } = fixture
+    const main = await prisma.organizationLocation.update({ where: { id: org.locationId }, data: { color: 'cyan' } })
+    const other = await prisma.organizationLocation.findFirstOrThrow({ where: { organizationId: org.id, id: { not: main.id } } })
+    await prisma.organizationLocation.update({ where: { id: other.id }, data: { color: '#8052ab' } })
+    await page.goto(`${origin}/app/organizations/${org.id}/employees?location=${main.id}`)
+    await page.getByRole('button', { name: 'Пригласить сотрудника', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Пригласить сотрудника', exact: true })
+    const points = dialog.getByRole('group', { name: 'Точка приглашения', exact: true })
+    const mainRadio = points.getByRole('radio', { name: main.name, exact: true })
+    const otherRadio = points.getByRole('radio', { name: other.name, exact: true })
+    await expect(mainRadio).toBeChecked()
+    await expect(points.locator('label[data-tone="cyan"]').getByRole('radio')).toBeChecked()
+    await expect(points.locator('label[data-tone="#8052ab"]').getByRole('radio')).toHaveAccessibleName(other.name)
+    await expect(points.locator('select')).toHaveCount(0)
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+    await expect(dialog.getByRole('link', { name: 'Обработка данных сотрудников' })).toHaveAttribute('href', '/privacy-policy#employees')
+    await dialog.screenshot({ path: path.join(output, `${name}-${viewport}-invite-email.png`) })
+
+    await mainRadio.press('ArrowDown')
+    await expect(otherRadio).toBeChecked()
+    const email = `invite-${randomUUID()}@example.test`
+    await dialog.getByRole('textbox', { name: 'Электронная почта', exact: true }).fill(email)
+    const endpoint = `/api/organizations/${org.id}/invitations`
+    const [sent] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === endpoint + '/email' && response.request().method() === 'POST'),
+      dialog.getByRole('button', { name: 'Отправить приглашение', exact: true }).click(),
+    ])
+    assert.equal(sent.status(), 201)
+    assert.equal(new URL(sent.url()).searchParams.get('locationId'), other.id)
+    const emailed = await prisma.organizationInvite.findFirstOrThrow({ where: { organizationId: org.id, invitedEmail: email } })
+    assert.equal(emailed.locationId, other.id)
+
+    const emailTab = dialog.getByRole('tab', { name: 'По почте', exact: true })
+    await emailTab.press('ArrowRight')
+    await expect(dialog.getByRole('tab', { name: 'По коду', exact: true })).toBeFocused()
+    const [created] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === endpoint + '/code' && response.request().method() === 'POST'),
+      dialog.getByRole('button', { name: 'Создать код', exact: true }).click(),
+    ])
+    assert.equal(created.status(), 201)
+    const { code, invitationId } = await created.json()
+    assert.equal(new URL(created.url()).searchParams.get('locationId'), other.id)
+    const shownCode = dialog.getByText(code, { exact: true })
+    await expect(shownCode).toHaveCount(1)
+    await expect(shownCode).toBeVisible()
+    assert(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+    await expect(dialog.getByText('Другие приглашения')).toBeVisible()
+    await dialog.screenshot({ path: path.join(output, `${name}-${viewport}-invite-code.png`) })
+    if (name === 'chrome') {
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
+      await dialog.getByRole('button', { name: 'Скопировать код', exact: true }).click()
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code)
+    }
+
+    await otherRadio.press('ArrowUp')
+    await expect(mainRadio).toBeChecked()
+    await expect(shownCode).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Создать код', exact: true })).toBeEnabled()
+    await mainRadio.press('ArrowDown')
+    await expect(shownCode).toBeVisible()
+    const [revoked] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === endpoint + '/' + invitationId && response.request().method() === 'DELETE'),
+      dialog.getByRole('button', { name: 'Отозвать код', exact: true }).click(),
+    ])
+    assert.equal(revoked.status(), 204)
+    assert.equal(new URL(revoked.url()).searchParams.get('locationId'), other.id)
+    assert.ok((await prisma.organizationInvite.findUniqueOrThrow({ where: { id: invitationId } })).revokedAt)
+    await expect(shownCode).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Создать код', exact: true })).toBeEnabled()
+    await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('location')).toBe(main.id)
+  })
+
+  await check('daily: request creation stays in the heading with or without requests', async () => {
+    const { org, member } = fixture
+    const route = `${origin}/app/organizations/${org.id}/requests?location=${org.locationId}`
+    await page.goto(route + '&tab=mine')
+    await expect(page.getByRole('heading', { name: 'У вас пока нет заявок', exact: true })).toBeVisible()
+    const create = page.getByRole('button', { name: 'Создать заявку', exact: true })
+    const heading = page.locator('.requests-workspace > .workspace-page-heading')
+    await expect(create).toHaveCount(1)
+    await expect(heading.getByRole('button', { name: 'Создать заявку', exact: true })).toBeVisible()
+    if (viewport === 'desktop') {
+      const bounds = await create.boundingBox()
+      const title = await heading.getByRole('heading', { name: 'Заявки', exact: true }).boundingBox()
+      assert(bounds.x > title.x + title.width && bounds.y <= title.y + title.height)
+    }
+    await page.screenshot({ path: path.join(output, `${name}-${viewport}-requests-empty.png`) })
+    await create.click()
+    const chooser = page.locator('.request-type-choice-dialog')
+    await expect(chooser).toBeVisible()
+    await chooser.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await expect(chooser).toBeHidden()
+
+    const type = await prisma.requestType.findFirstOrThrow({ where: { organizationId: org.id, systemCode: 'OTHER' } })
+    await prisma.organizationRequest.create({ data: {
+      organizationId: org.id, locationId: org.locationId, createdByMemberId: member.id,
+      requestTypeId: type.id, typeNameSnapshot: type.name, systemCodeSnapshot: 'OTHER', status: 'PENDING',
+    } })
+    await page.reload()
+    await expect(page.locator('.request-row')).toHaveCount(1)
+    await expect(heading.getByRole('button', { name: 'Создать заявку', exact: true })).toBeVisible()
+    await expect(create).toHaveCount(1)
+  })
+
+  await check('daily: cancelled shift history fits both widths and keeps the reason visible', async () => {
+    const { org, member, people } = fixture
+    const reasons = ['Отменили по просьбе сотрудника', 'Перенесли обслуживание оборудования на другой день']
+    const cancellations = ['2031-02-11T08:03:00.000Z', '2031-02-12T08:03:00.000Z']
+    await prisma.workShift.createMany({ data: reasons.map((cancellationReason, index) => ({
+      organizationId: org.id,
+      locationId: org.locationId,
+      memberId: people[index].id,
+      createdByMemberId: member.id,
+      cancelledByMemberId: member.id,
+      scheduledStartAt: new Date('2031-02-14T06:00:00Z'),
+      scheduledEndAt: new Date('2031-02-14T14:00:00Z'),
+      status: 'CANCELLED',
+      cancelledAt: new Date(cancellations[index]),
+      cancellationReason,
+    })) })
+    await page.goto(`${origin}/app/organizations/${org.id}/schedule/history?location=${org.locationId}`)
+    const rows = page.locator('.schedule-history-list > .staffly-action-surface')
+    await expect(rows.locator('.schedule-history-reason')).toHaveText([...reasons].reverse())
+    await expect(page.locator('.schedule-history-count')).toContainText('Отменённых смен: 2')
+    for (const [index, row] of (await rows.all()).entries()) {
+      await expect(row.locator('.schedule-history-reason')).toBeVisible()
+      await expect(row.locator('time')).toBeVisible()
+      await expect(row.locator('time')).toHaveAttribute('datetime', cancellations[1 - index])
+    }
+    const layout = await rows.first().evaluate(row => {
+      const bounds = row.getBoundingClientRect()
+      const reason = row.querySelector('.schedule-history-reason').getBoundingClientRect()
+      const cancelled = row.querySelector('.schedule-history-cancelled').getBoundingClientRect()
+      return {
+        overflow: row.scrollWidth > row.clientWidth + 1,
+        rightPadding: bounds.right - cancelled.right,
+        sameRow: cancelled.top < reason.bottom && reason.top < cancelled.bottom,
+      }
+    })
+    assert.equal(layout.overflow, false)
+    if (viewport === 'desktop') {
+      assert.equal(layout.sameRow, true)
+      assert(layout.rightPadding <= 18)
+    } else {
+      assert.equal(layout.sameRow, false)
+    }
+    await page.screenshot({ path: path.join(output, `${name}-${viewport}-shift-history.png`) })
+    await page.getByRole('combobox', { name: 'Порядок отмены', exact: true }).click()
+    await page.getByRole('option', { name: 'Сначала старые отмены', exact: true }).click()
+    await expect(rows.locator('.schedule-history-reason')).toHaveText(reasons)
+    await rows.first().getByRole('button', { name: /^Открыть отменённую смену/ }).click()
+    const details = page.getByRole('dialog', { name: /^История смены/ })
+    await expect(details).toBeVisible()
+    await details.getByRole('button', { name: 'Закрыть расписание дня', exact: true }).click()
+    await expect(details).toBeHidden()
+  })
+
   await check('daily: event calendar describes the selected day and clears the filter', async () => {
     const { org, event } = fixture
     const localDate = date => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(date)

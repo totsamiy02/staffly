@@ -177,7 +177,6 @@
 }
 .requests-workspace .requests-empty {
   padding-block:32px;
-  .app-primary { margin:12px auto 0; }
   @media(prefers-reduced-motion:no-preference) { animation:requests-arrive .3s ease-out; }
 }
 @keyframes requests-arrive { from { opacity:0; transform:translateY(4px); } }

@@ -73,6 +73,14 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
     // Default location colours depend on the randomly generated location IDs.
     await prisma.organizationLocation.updateMany({ where: { organizationId: fixture.org.id }, data: { color: 'teal' } })
     await prisma.organizationLocation.update({ where: { id: fixture.org.locationId }, data: { color: 'cyan' } })
+    // Keep pixel comparison on the populated list. Daily-use tests cover the
+    // empty state and require its new header action explicitly.
+    const type = await prisma.requestType.findFirstOrThrow({ where: { organizationId: fixture.org.id, systemCode: 'OTHER' } })
+    await prisma.organizationRequest.create({ data: {
+      organizationId: fixture.org.id, locationId: fixture.org.locationId, createdByMemberId: fixture.member.id,
+      requestTypeId: type.id, typeNameSnapshot: type.name, systemCodeSnapshot: 'OTHER', status: 'PENDING',
+      createdAt: new Date('2026-12-01T10:00:00Z'),
+    } })
   }
   const availableRoutes = interfaceRoutes(fixture)
   requireMatchingSelection(selectedRoutes, part => availableRoutes.some(([name]) => name.includes(part)), 'routes')
@@ -135,6 +143,7 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                     await page.locator('.document-row').filter({ hasText: fixture.document.displayName }).waitFor()
                     await page.locator('.document-list').getByText('0 файлов · 0 КБ', { exact: true }).waitFor()
                   }
+                  if (routeName === 'requests-mine') await page.locator('.request-row').first().waitFor()
                   const comparison = await visualRegression({ page, root: process.env.VISUAL_REFERENCE_DIR, output, browser: name, version: browser.version(), preset, name: routeName, theme, update: options['update-visual'] === 'true' })
                   assert(comparison, 'Missing comparison for '+routeName)
                   results.visual.push(comparison)
