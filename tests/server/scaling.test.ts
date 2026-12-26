@@ -14,7 +14,7 @@ import { requireAuth, createSession } from '../../src/server/auth.ts'
 import { createBusinessOrganization as createOrganization } from '../support/business-organization.ts'
 import { createRequest } from '../../src/server/requests/service.ts'
 import { locationContext } from '../../src/server/organizations/location-context.ts'
-import { createLiveHub } from '../../src/server/live/hub.ts'
+import { createLiveHub, validatePeers } from '../../src/server/live/hub.ts'
 import { eventParser } from '../../src/app/live-stream.ts'
 import { liveQueryOptions, setLiveConnected, applyLiveHints } from '../../src/app/live-query.ts'
 import { QueryClient } from '@tanstack/react-query'
@@ -329,6 +329,22 @@ it('checks a session once per HTTP request and rechecks revocation on the next r
     await prisma.authSession.update({ where: { id: sessionId }, data: { revokedAt: null } })
     server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve()))
   }
+})
+
+it('validates only the live connections present when the batch started', async () => {
+  const original = Array.from({ length: 501 }, (_, i) => ({ sessionId: String(i) }))
+  const peers = new Set(original)
+  const newcomer = { sessionId: 'new' }
+  const batches: number[] = []
+  const active = await validatePeers(peers, peer => peers.delete(peer), async ids => {
+    batches.push(ids.length)
+    peers.add(newcomer)
+    peers.delete(original[0])
+    return ids.filter(id => id !== '500').map(id => ({ id }))
+  })
+  assert.deepEqual(batches, [500, 1])
+  assert.deepEqual(active, original.slice(1, 500))
+  assert.deepEqual([...peers], [...active, newcomer])
 })
 
 it('delivers committed changes across listeners, hides foreign scopes and emits nothing on rollback', async () => {

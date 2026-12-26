@@ -9,6 +9,7 @@ export function interfaceRoutes(fixture) {
     ['guide', '/guide', false], ['guide-category', '/guide/category/management', false], ['guide-article', '/guide/profile', false], ['guide-personal-data', '/guide/personal-data', false], ['guide-search', '/guide?q=смена', false],
     ...guideCollections.filter(c => c.id !== 'management').map(c => [`guide-category-${c.id}`, '/guide/category/' + c.id, false]),
     ['guide-search-empty', '/guide?q=несуществующийзапрос123', false], ['guide-member-filter', '/guide?audience=member', false],
+    ['legacy-workspace', '/workspace', true], ['legacy-notifications', '/app/notifications', true],
     ['organizations', '/app', true], ['create-organization', '/app/organizations/new', true],
     ...['profile', 'security', 'documents', 'notifications', 'data'].map(section => [`account-${section}`, `/app/settings?section=${section}`, true]),
     ['dashboard', root, true], ['employees', root + '/employees', true], ['schedule', root + '/schedule', true], ['demand', root + '/schedule/demand', true], ['drafts', root + '/schedule/drafts', true], ['draft-detail', root + '/schedule/drafts/' + fixture.draft.id, true], ['schedule-history', root + '/schedule/history', true], ['statistics', root + '/schedule/statistics', true], ['work-time', root + '/schedule/work-time', true],

@@ -243,7 +243,7 @@
 .app-modal__card h2 { font-size: 22px; }
 .app-modal__card > p:not(.app-eyebrow) { margin-top: 9px; color: var(--theme-muted,#707070); font-size: 14px; }
 .app-modal__card > div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 26px; }
-.settings-page { display: grid; gap: 18px; }
+.settings-page { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 18px; }
 .settings-page { align-content: start; }
 .settings-page > header { margin-bottom: 0; }
 .settings-page .staffly-segmented { margin: 0; }

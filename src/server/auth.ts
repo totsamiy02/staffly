@@ -17,7 +17,7 @@ import { createEmailChangeRouter } from './auth/email-change-routes.ts'
 import { clearPasswordAttempts, reserveAuthAttempt } from './auth/attempt-limits.ts'
 import { accountRateLimit, PostgresRateLimitStore } from './security/rate-limit.ts'
 export { verifyLoginPassword } from './auth/passwords.ts'
-import { sessionTransaction } from './auth/session-transaction.ts'
+import { serializeBrowserLogin, sessionTransaction } from './auth/session-transaction.ts'
 import { recordTiming } from './performance.ts'
 import { ApiError } from './api-error.ts'
 import { rotateRefreshToken, revokeRefreshToken } from './auth/refresh-tokens.ts'
@@ -107,17 +107,17 @@ async function accessToken(userId: string, sessionId: string) {
 }
 
 export async function createSession(user: User, request: Request, response: Response) {
-  const now = Date.now()
   const rawToken = newToken()
   const previousToken = request.cookies?.[COOKIE_NAME]
   const browserCookie = request.cookies?.[BROWSER_COOKIE_NAME]
   const browserToken = typeof browserCookie === 'string' && /^[A-Za-z0-9_-]{64}$/.test(browserCookie) ? browserCookie : newToken()
   const browserTokenHash = digest(browserToken)
-  const { session, account } = await sessionTransaction(() => prisma.$transaction(async tx => {
+  const { session, account } = await serializeBrowserLogin(browserTokenHash, () => sessionTransaction(() => prisma.$transaction(async tx => {
     // Serialize continuity for one browser, then lock the account against security
     // changes. Fresh READ COMMITTED snapshots avoid unrelated SSI conflicts at login.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${browserTokenHash}, 7))::text`
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`
+    const now = Date.now()
     const account = await tx.user.findUnique({ where: { id: user.id } })
     if (!account || account.deletedAt || !account.emailVerifiedAt || account.securityVersion !== user.securityVersion) throw securityChanged()
     const previous = typeof previousToken === 'string' && previousToken.length <= 256
@@ -135,7 +135,7 @@ export async function createSession(user: User, request: Request, response: Resp
     if (current) await tx.refreshTokenUse.deleteMany({ where: { sessionId: session.id } })
     await recordSecurityEvent(tx, { action: 'LOGIN', userId: account.id, sessionId: session.id, resourceType: 'SESSION', resourceId: session.id })
     return { session, account }
-  }, { isolationLevel: 'ReadCommitted' }))
+  }, { isolationLevel: 'ReadCommitted' })))
   setRefreshCookie(response, rawToken)
   response.cookie(BROWSER_COOKIE_NAME, browserToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: COOKIE_PATH, maxAge: 365 * 24 * 60 * 60 * 1000 })
   return { user: publicUser(account), accessToken: await accessToken(account.id, session.id) }

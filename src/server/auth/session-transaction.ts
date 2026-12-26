@@ -12,3 +12,20 @@ export async function sessionTransaction<T>(work: () => Promise<T>): Promise<T> 
     }
   }
 }
+
+// Wait for earlier logins from this browser before occupying a pool slot.
+// PostgreSQL's advisory lock remains authoritative across API processes.
+const browserLogins = new Map<string, Promise<void>>()
+export async function serializeBrowserLogin<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const previous = browserLogins.get(key)
+  let release!: () => void
+  const promise = new Promise<void>(resolve => { release = resolve })
+  browserLogins.set(key, promise)
+  try {
+    await previous
+    return await work()
+  } finally {
+    if (browserLogins.get(key) === promise) browserLogins.delete(key)
+    release()
+  }
+}

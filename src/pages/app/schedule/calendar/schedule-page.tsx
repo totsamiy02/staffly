@@ -1,6 +1,5 @@
 import PagedList from '../../../../component/ui/paged-list.tsx'
 import Skeleton from '../../../../component/ui/skeleton.tsx'
-import ReplacementDialog from '../availability/replacement-dialog.tsx'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import { AvailabilityIcon } from '../availability/availability-elements.tsx'
 import UnassignedShiftsNotice from '../../organizations/unassigned-shifts-notice.tsx'
@@ -41,6 +40,7 @@ import ModuleIcon from '../../../../component/ui/module-icon.tsx'
 import '../schedule.scss'
 import '../schedule-redesign.scss'
 
+const ReplacementDialog = lazy(() => import('../availability/replacement-dialog.tsx'))
 const ShiftFormModal = lazy(() => import('../shared/shift-form-modal.tsx'))
 const AbsencePanel = lazy(() => import('../absences/absence-panel.tsx'))
 const ShiftOffersPanel = lazy(() => import('../offers/shift-offers.tsx').then(module => ({ default: module.ShiftOffersPanel })))
@@ -358,7 +358,7 @@ export default function SchedulePage({ organization, historyMode = false }: { or
       }}
     />}</AnimatedOverlay>}
 
-    {replacementShiftId && <ReplacementDialog organization={organization} shiftId={replacementShiftId} onClose={() => setReplacementShiftId(null)} onSaved={async () => { setReplacementShiftId(null); await invalidateOrganizationWork(queryClient, organization.id) }} />}
+    {replacementShiftId && <Suspense fallback={<Skeleton label="Загрузка формы…" variant="text" className="route-loading" />}><ReplacementDialog organization={organization} shiftId={replacementShiftId} onClose={() => setReplacementShiftId(null)} onSaved={async () => { setReplacementShiftId(null); await invalidateOrganizationWork(queryClient, organization.id) }} /></Suspense>}
     {(adding || editing) && selectedDate && <Suspense fallback={<Skeleton label="Загрузка формы…" variant="text" className="route-loading" />}>
       <ShiftFormModal organization={organization} members={members.data?.members ?? []} date={selectedDate} shift={editing} onClose={() => { setAdding(false); setEditing(null); setSelectedDate(null); if (returnToRequest) navigate(returnToRequest, { replace: true }) }} />
     </Suspense>}

@@ -18,7 +18,8 @@ export default function RouteMetadata() {
       const template = document.createElement('template')
       template.innerHTML = metadataHead(meta, origin)
       document.head.querySelectorAll('title,meta[name="description"],meta[name="robots"],meta[property^="og:"],meta[name^="twitter:"],link[rel="canonical"]').forEach(node => node.remove())
-      document.head.append(template.content)
+      // Append only elements. Newline separators would survive the next metadata update.
+      document.head.append(...Array.from(template.content.children))
     }
     if (path.startsWith('/guide/')) {
       void import('../../shared/site/metadata.ts')

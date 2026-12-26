@@ -13,7 +13,7 @@ import { absenceLabels } from './absence-service.ts'
 import { checkMonthlyWorkload } from './workload.ts'
 import { cancelShiftRequests, lockShift } from '../requests/shift-conflicts.ts'
 import { Prisma, type WorkShift, type ShiftOfferKind, type ShiftOfferStatus } from '../../generated/prisma/client.ts'
-import { prisma } from '../db.ts'
+import { databasePool, prisma } from '../db.ts'
 import { cachedRead } from '../read-cache.ts'
 import { ApiError, isTransactionConflict } from '../api-error.ts'
 import { getMembership } from '../organizations/access/permissions.ts'
@@ -116,7 +116,9 @@ export const shiftInclude = { offerReservation: { select: { offer: { select: { i
 async function calendarShifts(organizationId: string, locationId: string | undefined, from: Date, to: Date, history: boolean, team: boolean, memberId: string) {
   type Row = WorkShift & { userEmail: string; userFirstName: string | null; userLastName: string | null; userMiddleName: string | null; userAvatarId: string | null;
     adjustmentCount: number; offerId: string | null; offerKind: ShiftOfferKind | null; offerStatus: ShiftOfferStatus | null }
-  const rows = await prisma.$queryRaw<Row[]>`
+  // The driver already decodes timestamptz as Date. Avoid a second conversion
+  // of every field on large calendars while keeping SQL parameters separate.
+  const query = Prisma.sql`
     SELECT s.replacement_of_id AS "replacementOfId", s.replacement_cutoff_at AS "replacementCutoffAt", s.replacement_floor_at AS "replacementFloorAt", s.id, s.organization_id AS "organizationId", s.location_id AS "locationId", s.member_id AS "memberId",
       s.created_by_member_id AS "createdByMemberId", s.attendance::text AS attendance, s.attendance_reason AS "attendanceReason",
       s.scheduled_start_at AS "scheduledStartAt", s.scheduled_end_at AS "scheduledEndAt", s.break_minutes AS "breakMinutes",
@@ -135,6 +137,7 @@ async function calendarShifts(organizationId: string, locationId: string | undef
       AND (${team}::boolean OR s.member_id=${memberId}::uuid) AND (s.status::text=${history ? 'CANCELLED' : 'SCHEDULED'} OR ${!history && team}::boolean AND s.status::text='UNASSIGNED')
       AND s.scheduled_start_at < ${to} AND s.scheduled_end_at > ${from}
     ORDER BY s.scheduled_start_at ASC, u.last_name ASC`
+  const { rows } = await databasePool.query<Row>(query.text, query.values)
   return rows.map(row => ({ ...row, member: { user: { email: row.userEmail, firstName: row.userFirstName, lastName: row.userLastName, middleName: row.userMiddleName, avatarFileId: row.userAvatarId } },
     _count: { adjustments: row.adjustmentCount }, offerReservation: row.offerId ? { offer: { id: row.offerId, kind: row.offerKind!, status: row.offerStatus! } } : null }))
 }
@@ -204,11 +207,8 @@ export async function createShiftBatch(userId: string, organizationId: string, i
       })), availabilityAgreement)
       for (const { input, start, end } of prepared) {
         try {
-          await activeTarget(tx, organizationId, input.memberId, start, end)
-          await assertNoApprovedAbsence(organizationId, input.memberId, start, end, actor.organization.timezone, tx, input.acknowledgeAbsence)
+          // mutatePlannedShift validates membership, absence and position inside this transaction.
           const conflict = await tx.workShift.findFirst({ where: { organizationId, memberId: input.memberId, status: 'SCHEDULED', scheduledStartAt: { lt: end }, scheduledEndAt: { gt: start } } }); if (conflict) throw new ApiError(409, 'SHIFT_OVERLAP', shiftConflictMessage(conflict,actor.organization.timezone))
-          const position = input.positionId ? await tx.organizationPosition.findFirst({ where: { id: input.positionId, organizationId, isActive: true, members: { some: { memberId: input.memberId } } } }) : null
-          if (input.positionId && !position) throw new ApiError(400, 'POSITION_NOT_ASSIGNED', 'Должность не назначена сотруднику или неактивна.')
           const period = { memberId: input.memberId, locationId: actor.locationId, start, end }
           const mutation = await mutatePlannedShift(tx, actor, {
             input, startAt: start, endAt: end,
@@ -271,7 +271,14 @@ export async function listShiftNotifications(userId: string) {
     distinct: ['shiftId'], orderBy: { createdAt: 'desc' }, take: 50,
   })
   const filtered = []
-  for (const notification of notifications) {const actor=await getMembership(userId,notification.organization.id);if(notification.shift && hasPermission(actor,'schedule.own',notification.shift.locationId)) filtered.push(notification)}
+  const memberships = new Map<string, Awaited<ReturnType<typeof getMembership>>>()
+  for (const notification of notifications) {
+    if (!notification.shift) continue
+    const organizationId = notification.organization.id
+    const actor = memberships.get(organizationId) ?? await getMembership(userId, organizationId)
+    memberships.set(organizationId, actor)
+    if (hasPermission(actor, 'schedule.own', notification.shift.locationId)) filtered.push(notification)
+  }
   return filtered.flatMap(notification => notification.shift ? [{ id: notification.shift.id, organization: notification.organization, scheduledStartAt: notification.shift.scheduledStartAt, scheduledEndAt: notification.shift.scheduledEndAt, createdAt: notification.createdAt }] : [])
 }
 

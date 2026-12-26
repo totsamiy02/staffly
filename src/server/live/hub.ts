@@ -21,6 +21,20 @@ export function parseHint(payload: string): LiveHint | null {
   } catch { return null }
 }
 
+// Only apply a validation result to connections included in its snapshot.
+export async function validatePeers<T extends { sessionId: string }>(
+  peers: Set<T>, disconnect: (peer: T) => void, lookup: (ids: string[]) => Promise<{ id: string }[]>,
+) {
+  const snapshot = [...peers]
+  const ids = [...new Set(snapshot.map(peer => peer.sessionId))]
+  const valid = new Set<string>()
+  for (let offset = 0; offset < ids.length; offset += 500) {
+    for (const session of await lookup(ids.slice(offset, offset + 500))) valid.add(session.id)
+  }
+  for (const peer of snapshot) if (peers.has(peer) && !valid.has(peer.sessionId)) disconnect(peer)
+  return snapshot.filter(peer => peers.has(peer) && valid.has(peer.sessionId))
+}
+
 export function createLiveHub(options: { validationIntervalMs?: number } = {}) {
   const peers = new Set<Peer>(), perUser = new Map<string, number>()
   const maximum = positiveInteger('LIVE_MAX_CONNECTIONS', 10000, 100000)
@@ -96,17 +110,12 @@ export function createLiveHub(options: { validationIntervalMs?: number } = {}) {
     if (checking || !peers.size || stopped) return
     checking = true
     try {
-      const ids = [...new Set([...peers].map(peer => peer.sessionId))], now = new Date()
-      const valid = new Set<string>()
-      for (let offset = 0; offset < ids.length; offset += 500) {
-        const sessions = await prisma.authSession.findMany({ where: { id: { in: ids.slice(offset, offset + 500) }, revokedAt: null,
-          idleExpiresAt: { gt: now }, absoluteExpiresAt: { gt: now }, user: { deletedAt: null, emailVerifiedAt: { not: null } } }, select: { id: true } })
-        sessions.forEach(session => valid.add(session.id))
-      }
-      for (const peer of peers) if (!valid.has(peer.sessionId)) disconnect(peer)
-      // Visible streams replace thousands of per-tab HTTP presence heartbeats.
-      // Update only freshly validated sessions, in bounded batches.
-      const active = [...peers].filter(peer => valid.has(peer.sessionId))
+      const now = new Date()
+      const active = await validatePeers(peers, disconnect, ids => prisma.authSession.findMany({
+        where: { id: { in: ids }, revokedAt: null, idleExpiresAt: { gt: now }, absoluteExpiresAt: { gt: now },
+          user: { deletedAt: null, emailVerifiedAt: { not: null } } },
+        select: { id: true },
+      }))
       const sessionIds = [...new Set(active.map(peer => peer.sessionId))]
       const userIds = [...new Set(active.map(peer => peer.userId))]
       for (let offset = 0; offset < sessionIds.length; offset += 500) await prisma.authSession.updateMany({

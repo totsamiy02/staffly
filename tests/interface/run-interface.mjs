@@ -6,7 +6,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createServer as netServer } from 'node:net'
-import { createServer } from 'vite'
+import { createServer, preview } from 'vite'
 import react from '@vitejs/plugin-react'
 import { interfaceRoutes } from './routes.mjs'
 import { modalScenarios } from './modal-scenarios.mjs'
@@ -56,7 +56,7 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
   if (selectedViewports) availablePresets.push(
     ['phone-small', 320, 568, 1], ['phone-standard', 375, 667, 1], ['phone', 390, 844, 1],
     ['tablet-portrait', 768, 1024, 1], ['tablet-compact', 1024, 600, 1], ['tablet-wide', 1024, 768, 1],
-    ['laptop', 1280, 720, 1], ['desktop-wide', 1440, 900, 1], ['desktop-compact', 1440, 600, 1],
+    ['wide', 2560, 1440, 1], ['monitor', 1920, 1080, 1], ['laptop', 1280, 720, 1], ['desktop-wide', 1440, 900, 1], ['desktop-compact', 1440, 600, 1],
   )
   requireMatchingSelection(selectedViewports, name => availablePresets.some(([preset]) => preset === name), 'viewports')
   requireMatchingSelection(selectedBrowsers, name => ['chrome', 'firefox', 'webkit'].includes(name), 'browsers')
@@ -83,6 +83,8 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
     } })
   }
   const availableRoutes = interfaceRoutes(fixture)
+  assert.equal(new Set(availableRoutes.map(([name]) => name)).size, availableRoutes.length,
+    'Interface route names must be unique to avoid overwriting screenshots')
   requireMatchingSelection(selectedRoutes, part => availableRoutes.some(([name]) => name.includes(part)), 'routes')
   const routes = availableRoutes.filter(([name]) => comparing ? comparisonRoutes.includes(name) : !selectedRoutes || selectedRoutes.some(part => name.includes(part)))
   assert(routes.length && presets.length, 'No interface routes or viewports selected')
@@ -90,8 +92,16 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
   env.APP_ORIGIN = origin
   const api = await startApi(), apiPort = Number(new URL(api).port)
   const { devApiProxy } = await import('../../scripts/dev-api-proxy.ts')
-  const server = await createServer({ configFile: false, root: process.env.VISUAL_APP_ROOT || root, cacheDir: path.join(temporary, 'vite-cache'), plugins: [react(), devApiProxy(apiPort)], server: { host: '127.0.0.1', port, strictPort: true, watch: { ignored: ['**/artifacts/**', '**/storage/**', '**/docs/**', '**/src/server/**', '**/src/generated/**'] } }, logLevel: 'error' })
-  await server.listen()
+  const production = options.dist === 'true'
+  if (options.memory === 'true') {
+    assert(selectedBrowsers.includes('chrome') && presets.some(([name]) => name === 'desktop'),
+      'Memory measurement requires Chrome and the desktop viewport')
+  }
+  const server = production ? await preview({
+    configFile: false, root, logLevel: 'error',
+    preview: { host: '127.0.0.1', port, strictPort: true, proxy: { '/api': api, '/health': api } },
+  }) : await createServer({ configFile: false, root: process.env.VISUAL_APP_ROOT || root, cacheDir: path.join(temporary, 'vite-cache'), plugins: [react(), devApiProxy(apiPort)], server: { host: '127.0.0.1', port, strictPort: true, watch: { ignored: ['**/artifacts/**', '**/storage/**', '**/docs/**', '**/src/server/**', '**/src/generated/**'] } }, logLevel: 'error' })
+  if (!production) await server.listen()
   await writeFile(path.join(output, 'fixture.json'), JSON.stringify({ origin, organizationId: fixture.org.id, email: fixture.owner.email }), { mode: 0o600 })
   console.log(`Isolated interface server: ${origin}`)
   const firefoxHome = path.join(temporary, 'firefox-app-data'); await mkdir(firefoxHome, { recursive: true, mode: 0o700 })
@@ -124,10 +134,23 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
           await context.addCookies([{ name: 'staffly_refresh', value: raw, domain: '127.0.0.1', path: '/api/auth', httpOnly: true, sameSite: 'Lax' }])
           const ownerPage = await context.newPage(), anonPage = await anon.newPage()
           for (const page of [ownerPage, anonPage]) {
+            // Record categories only. Console text and URLs can include private data.
+            page.on('console', message => {
+              if (message.type() !== 'error') return
+              const kind = /Failed to load resource|access control checks|NetworkError/.test(message.text()) ? 'network' : 'application'
+              const counts = results.consoleErrors ??= {}
+              const key = [name, preset, new URL(page.url()).pathname.replace(/[0-9a-f-]{36}/gi, ':id'), kind].join(' ')
+              counts[key] = (counts[key] ?? 0) + 1
+            })
             page.on('pageerror', error => results.errors.push({ browser: name, preset, route: new URL(page.url()).pathname, error: error.message }))
             page.on('response', response => { if (response.status() >= 500 && response.url().includes('/api/')) results.errors.push({ browser: name, preset, route: new URL(page.url()).pathname, status: response.status(), api: new URL(response.url()).pathname }) })
           }
           try {
+            if (options.memory === 'true' && name === 'chrome' && preset === 'desktop') {
+              const { memoryCycle } = await import('./memory-cycle.mjs')
+              results.memory = await memoryCycle(ownerPage, origin + '/app/organizations/' + fixture.org.id, settle, Number(options['memory-cycles'] ?? 30))
+              await save()
+            }
             if (options.crawl === 'true') {
               const { inspectPublicLinks } = await import('./public-links.mjs')
               const scan = await inspectPublicLinks(anonPage, origin, settle)
@@ -143,6 +166,14 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
               const entry = { browser: name, preset, name: routeName, route: route.replaceAll(fixture.org.id, ':organization').replaceAll(fixture.draft.id, ':draft'), violations: [] }
               try {
                 await page.goto(origin + route, { waitUntil: 'domcontentloaded' }); await settle(page)
+                if (routeName.startsWith('legacy-')) {
+                  await page.waitForURL(origin + '/app')
+                  await page.getByRole('heading', { name: 'Ваши организации', exact: true }).waitFor()
+                }
+                if (routeName === 'timesheet') {
+                  await page.getByRole('heading', { name: 'Табель рабочего времени', exact: true }).first().waitFor()
+                  assert.equal(new URL(page.url()).pathname, route)
+                }
                 assert.equal(await page.locator('html').getAttribute('data-theme'), theme, 'The requested theme did not initialize')
                 if (comparing) {
                   if (routeName === 'documents') {
@@ -161,7 +192,7 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                 if (options.responsive === 'true') {
                   entry.widths = []
                   try {
-                    for (const size of [320, 360, 390, 430, 600, 720, 760, 761, 768, 800, 801, 1024, 1100, 1101, 1280, 1440, 1920]) {
+                    for (const size of [320, 360, 390, 430, 600, 720, 760, 761, 768, 800, 801, 1024, 1100, 1101, 1280, 1440, 1920, 2560]) {
                       await page.setViewportSize({ width: size, height })
                       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
                       const geometry = await pageGeometry(page)
@@ -184,7 +215,7 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                         return problems
                       })
                       entry.widths.push({ width: size, scrollWidth: geometry.scrollWidth, overflow: geometry.overflow, smallFields: geometry.smallFields, issues })
-                      if (geometry.scrollWidth > size + 2 || geometry.smallFields.length || geometry.themeOverlapsForm) {
+                      if (issues.length || geometry.scrollWidth > size + 2 || geometry.smallFields.length || geometry.themeOverlapsForm) {
                         results.errors.push({ browser: name, preset, scenario: routeName, width: size, error: 'Responsive layout regression' })
                         await page.screenshot({ path: path.join(output, name + '-' + preset + '-' + routeName + '-' + size + '.png') })
                       }

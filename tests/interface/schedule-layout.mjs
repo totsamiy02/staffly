@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 export async function checkScheduleLayout(page, label) {
   const initial = page.viewportSize()
   try {
-    for (const width of [320,360,390,480,600,768,820,1024,1280,1440,1600,1920]) {
+    for (const width of [320,360,390,480,600,768,820,1024,1280,1440,1600,1920,2560]) {
       await page.setViewportSize({width,height:width < 600 ? 740 : 960})
       // ResizeObserver measures the active tab, then React commits the indicator.
       // Verify alignment rather than assuming a fixed number of animation frames.

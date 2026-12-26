@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtemp, mkdir, writeFile, realpath, rm, access } from 'node:fs/promises'
 import net from 'node:net'
@@ -150,10 +150,10 @@ async function monitor(phase, work) {
   console.log(JSON.stringify(phase))
 }
 const fixtures = []
-async function seed() {
+async function seed(large = false) {
   const { createBusinessOrganization: createOrganization } = await import('../support/business-organization.ts')
   for (let group = 0; group < 11; group++) {
-    const count = group === 0 ? 100 : 10
+    const count = group === 0 ? (large ? 300 : 100) : 10
     const users = Array.from({ length: count }, (_, i) => ({ id: randomUUID(), email: `load-${group}-${i}@example.test`,
       firstName: `Сотрудник ${i}`, emailVerifiedAt: new Date(), emailNotificationsEnabled: false }))
     await prisma.user.createMany({ data: users })
@@ -172,12 +172,37 @@ async function seed() {
     await prisma.organizationRequest.createMany({ data: members.map(member => ({ organizationId: org.id, locationId: org.locationId,
       createdByMemberId: member.id, authorMemberId: member.id, requestTypeId: requestType.id, typeNameSnapshot: 'Отпуск', systemCodeSnapshot: 'VACATION',
       startDate: new Date('2038-12-01'), endDate: new Date('2038-12-03'), status: 'PENDING' })) })
+    if (large && group === 0) {
+      const { writeObject, storageRoot } = await import('../../src/server/storage/local-file-storage.ts')
+      assert.equal(storageRoot, storage)
+      const files = []
+      for (let index = 0; index < 2000; index++) {
+        const contents = Buffer.from(String(index).padEnd(1024, '.'))
+        const objectKey = 'fixture/' + index + '.txt'
+        await writeObject(objectKey, contents)
+        files.push({ id: randomUUID(), objectKey, mimeType: 'text/plain', size: contents.length,
+          checksumSha256: createHash('sha256').update(contents).digest('hex'),
+          purpose: 'DOCUMENT', organizationId: org.id, uploadedByUserId: users[0].id })
+      }
+      await prisma.storedFile.createMany({ data: files })
+      await prisma.document.createMany({ data: files.map((file, index) => ({
+        organizationId: org.id, locationId: org.locationId, storedFileId: file.id, visibility: 'ORGANIZATION',
+        displayName: 'Регламент подразделения ' + index, fileName: index + '.txt', uploadedByMemberId: owner.id,
+      })) })
+      for (let month = 0; month < 6; month++) {
+        await prisma.organizationRequest.createMany({ data: members.map(member => ({
+          organizationId: org.id, locationId: org.locationId, createdByMemberId: member.id, authorMemberId: member.id,
+          requestTypeId: requestType.id, typeNameSnapshot: 'Отпуск', systemCodeSnapshot: 'VACATION',
+          startDate: new Date(Date.UTC(2037, month, 1)), endDate: new Date(Date.UTC(2037, month, 3)), status: 'REJECTED',
+        })) })
+      }
+    }
     const clients = await Promise.all(users.map(async (user, i) => ({ userId: user.id, orgId: org.id, locationId: org.locationId,
       requestTypeId: requestType.id, token: await new SignJWT({ sid: sessions[i].id }).setProtectedHeader({ alg: 'HS256' })
         .setSubject(user.id).setIssuedAt().setExpirationTime('1h').sign(new TextEncoder().encode(secret)) })))
     fixtures.push(clients)
   }
-  results.fixtures = { users: 200, organizations: 11, membersInLargeOrganization: 100, shifts: 2000, initialRequests: 200 }
+  results.fixtures = large ? { users: 400, organizations: 11, membersInLargeOrganization: 300, shifts: 4000, initialRequests: 2200, documents: 2000 } : { users: 200, organizations: 11, membersInLargeOrganization: 100, shifts: 2000, initialRequests: 200 }
   await admin.query('ANALYZE')
 }
 function workdayReads(client) {
@@ -393,8 +418,8 @@ try {
     results.scale = await runScale({ prisma, env, root, temporary, output, options, registerCleanup: stop => extraCleanup.push(stop),
       saveReport: async scale => { results.scale = scale; await writeReport(output, results) } })
   } else if (options.profile === 'workday') {
-    await seed()
-    const team = fixtures[0]
+    await seed(options.large === 'true')
+    const team = fixtures[0].slice(0, 100)
     assert.equal(new Set(team.map(client => client.userId)).size, 100)
     assert.equal(new Set(team.map(client => client.orgId)).size, 1)
     await httpPhase('100-staff-mixed-workday', team, 100, { mixed: true, writes: 100 })
@@ -414,6 +439,48 @@ try {
     await httpPhase('100-simultaneous-writes-one-ip', single, 100, { writes: 100, burst: true })
     await serviceBurst('100-write-service-burst-one-organization', single)
     await serviceBurst('100-write-service-burst-ten-organizations', multiple)
+  }
+  if (options.restore === 'true') {
+    await stopApi()
+    const { createDatabaseBackup } = await import('../../scripts/database-backup.ts')
+    const { checkDatabaseRestore } = await import('../../scripts/database-restore-check.ts')
+    const { readFile } = await import('node:fs/promises')
+    const backupId = randomUUID()
+    const file = path.join(temporary, `staffly-${backupId}.dump`)
+    await createDatabaseBackup({ databaseUrl: env.DATABASE_URL, file, pgBin: bin })
+    const { sha256 } = JSON.parse(await readFile(file + '.retention.json', 'utf8'))
+    await admin.query('CREATE DATABASE staffly_restore')
+    const targetUrl = new URL('/staffly_restore', env.DATABASE_URL).href
+    const restoreOptions = { targetUrl, directory: temporary, backupId, sha256, pgBin: bin }
+    const restored = await checkDatabaseRestore(restoreOptions)
+    const copy = new pg.Client({ connectionString: targetUrl })
+    await copy.connect()
+    try {
+      const sql = 'SELECT * FROM public.requests ORDER BY id'
+      const original = await admin.query(sql)
+      assert(original.rowCount > 0)
+      assert.deepEqual((await copy.query(sql)).rows, original.rows)
+      let matchingFiles = 0
+      if (results.fixtures?.documents) {
+        const { cp, rename } = await import('node:fs/promises')
+        const { readObject, storageRoot } = await import('../../src/server/storage/local-file-storage.ts')
+        assert.equal(storageRoot, storage)
+        const backup = path.join(temporary, 'files-backup')
+        await cp(storage, backup, { recursive: true, force: false, errorOnExist: true })
+        await rename(storage, path.join(temporary, 'original-files'))
+        await cp(backup, storage, { recursive: true, force: false, errorOnExist: true })
+        const files = await copy.query('SELECT object_key, size, checksum_sha256 FROM stored_files WHERE purged_at IS NULL')
+        assert.equal(files.rowCount, results.fixtures.documents)
+        for (const file of files.rows) {
+          const content = await readObject(file.object_key)
+          assert.equal(content.length, file.size)
+          assert.equal(createHash('sha256').update(content).digest('hex'), file.checksum_sha256)
+          matchingFiles++
+        }
+      }
+      results.restore = { ...restored, matchingRequests: original.rowCount, matchingFiles }
+    } finally { await copy.end() }
+    await assert.rejects(checkDatabaseRestore(restoreOptions), /target database is not empty/)
   }
   results.finishedAt = new Date().toISOString()
   results.status = 'completed'
