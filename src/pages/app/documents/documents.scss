@@ -226,7 +226,9 @@
   .document-system-folder__name { flex:1; min-width:0; }
   &.document-system-folder:not(:has(.document-actions-menu)) .document-folder-open {
     position:relative;
-    &::after { position:absolute; right:-36px; width:12px; text-align:center; }
+    grid-column: 1 / -1;
+    padding-right: 48px;
+    &::after { position:absolute; right:12px; width:12px; text-align:center; }
   }
 }
 

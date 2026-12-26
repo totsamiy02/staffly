@@ -1,16 +1,17 @@
 import { definitionOf } from '../../app/requests/workflow.ts'
-import { permissionRecipients,requirePermission } from '../organizations/access/access.ts'
+import { permissionRecipients, permissionRecipientsFromContext, requirePermission } from '../organizations/access/access.ts'
 import { locationWhere,scopedLocationId } from '../organizations/location-context.ts'
 import { requireLocationManager } from '../organizations/location-service.ts'
 import { absencePeriodBody,assertAbsencePeriod } from '../schedule/absence-service.ts'
 import { lockRequest } from './request-lock.ts'
 import { markRequestNoticesRead,notifyStage,publishRequestNotices } from './request-notifications.ts'
-import { ensureReviewers } from './reviewers.ts'
+import { ensureReviewers, loadReviewerContext, requireReviewers, reviewersFromContext } from './reviewers.ts'
 import { validateAnswers } from './workflow-validation.ts'
 
 import type { RequestStatus } from '../../generated/prisma/client.ts'
 import { ApiError } from '../api-error.ts'
 import { prisma } from '../db.ts'
+import { positiveInteger } from '../runtime.ts'
 import { getMembership } from '../organizations/access/permissions.ts'
 import { activeTarget } from '../schedule/service.ts'
 import { zonedDateTimeToUtc } from '../schedule/timezone.ts'
@@ -18,7 +19,40 @@ import { lockShift } from './shift-conflicts.ts'
 
 import { dateValue,memberName,validateTypeFields,type CreateInput } from './request-input.ts'
 
+// Queue bursts before acquiring connections. Keep pool capacity for concurrent
+// reads and for the checks performed by other operations during submission.
+const submissionLimit = Math.max(1, Math.floor(positiveInteger('DB_POOL_MAX', 10, 100) * 0.7))
+const waiting = new Set<() => void>()
+let activeSubmissions = 0
+
 export async function createRequest(userId: string, organizationId: string, input: CreateInput) {
+  if (activeSubmissions < submissionLimit) {
+    activeSubmissions++
+  } else {
+    await new Promise<void>((resolve, reject) => {
+      const admit = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      const timer = setTimeout(() => {
+        waiting.delete(admit)
+        reject(new ApiError(503, 'DATABASE_BUSY', 'Сервис занят. Повторите попытку позже.'))
+      }, 10000)
+      waiting.add(admit)
+    })
+  }
+  try {
+    return await createAdmittedRequest(userId, organizationId, input)
+  } finally {
+    const next = waiting.values().next().value
+    if (next) {
+      waiting.delete(next)
+      next()
+    } else activeSubmissions--
+  }
+}
+
+async function createAdmittedRequest(userId: string, organizationId: string, input: CreateInput) {
   const author = await getMembership(userId, organizationId)
   let actor = author
   if(input.subjectMemberId && input.subjectMemberId !== author.id){requirePermission(author,'requests.onBehalf');const target=await prisma.organizationMember.findFirst({where:{id:input.subjectMemberId,organizationId,leftAt:null,locationMemberships:{some:{locationId:author.locationId,leftAt:null}}}});if(!target)throw new ApiError(404,'MEMBER_NOT_FOUND','Сотрудник недоступен в этой точке.');actor=await getMembership(target.userId,organizationId)}
@@ -82,12 +116,15 @@ export async function createRequest(userId: string, organizationId: string, inpu
     const request = await tx.organizationRequest.create({ data: { organizationId, locationId: actor.locationId, createdByMemberId: actor.id, authorMemberId:author.id, submissionKey:input.submissionKey, formSnapshot:{...definition,dateMode:type.dateMode,requiresComment:type.requiresComment,allowsAttachments:type.allowsAttachments,version:type.version}, answers, status:input.draft?"DRAFT":"PENDING", dueAt:input.draft?null:new Date(Date.now()+definition.deadlineDays*86400000), requestTypeId: type.id, typeNameSnapshot: type.name, systemCodeSnapshot: type.systemCode, startDate, endDate, comment: input.comment?.trim() || null, relatedShiftId: input.relatedShiftId || null, originalStartAt: shift?.scheduledStartAt, originalEndAt: shift?.scheduledEndAt, proposedStartAt, proposedEndAt, ...(type.systemCode === 'STAFFING' ? { staffingPositionId: position?.id, staffingPositionName: position?.name ?? input.staffingPositionName } : {}) } })
     await tx.requestEvent.create({ data: { requestId: request.id, actorMemberId: actor.id, type: 'CREATED' } })
     if(input.draft)return request
-    if(!type.systemCode || type.systemCode==='VACATION')await notifyStage(tx,request,await ensureReviewers(tx,request))
+    const audience = await loadReviewerContext(tx, organizationId)
+    if (!type.systemCode || type.systemCode === 'VACATION') {
+      await notifyStage(tx, request, requireReviewers(reviewersFromContext(audience, request)))
+    }
     if (type.systemCode === 'STAFFING') {
       const recipients = await tx.organizationMember.findMany({ where: { organizationId, leftAt: null, user: { deletedAt: null }, locationMemberships: { some: { leftAt: null, locationId: { not: actor.locationId }, location: { archivedAt: null } }, none: { locationId: actor.locationId, leftAt: null } } }, select: { userId: true } })
       if (recipients.length) await publishRequestNotices(tx, recipients.map(member => ({ organizationId, userId: member.userId, requestId: request.id, type: 'REQUEST_CREATED', title: 'Нужен сотрудник на подмену', message: `${actor.location.name} · ${position?.name ?? input.staffingPositionName}` })))
     }
-    const reviewers = await permissionRecipients(tx, organizationId, 'requests.resolve', actor.locationId)
+    const reviewers = permissionRecipientsFromContext(audience, 'requests.resolve', actor.locationId)
     if (reviewers.length) await publishRequestNotices(tx, reviewers.map((reviewer) => ({ userId: reviewer.userId, organizationId, requestId: request.id, type: 'REQUEST_CREATED' as const, title: 'Новая заявка', message: `${memberName(actorUser)} · ${type.name}` })))
     return request
   })

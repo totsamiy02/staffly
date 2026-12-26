@@ -128,6 +128,12 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
             page.on('response', response => { if (response.status() >= 500 && response.url().includes('/api/')) results.errors.push({ browser: name, preset, route: new URL(page.url()).pathname, status: response.status(), api: new URL(response.url()).pathname }) })
           }
           try {
+            if (options.crawl === 'true') {
+              const { inspectPublicLinks } = await import('./public-links.mjs')
+              const scan = await inspectPublicLinks(anonPage, origin, settle)
+              results.checks.push({ browser: name, preset, name: 'public-links', ...scan, passed: !scan.failures.length })
+              await save()
+            }
             if(options['profile-menu']==='true'){
               try { const {profileMenuScenarios}=await import('./profile-menu.mjs');await profileMenuScenarios({page:ownerPage,origin,fixture,browser:name,preset,results,output}) }
               catch(error){results.errors.push({browser:name,preset,scenario:'shared-profile-menu',error:error.message});await ownerPage.screenshot({path:path.join(output,`${name}-${preset}-profile-menu-failure.png`)})}

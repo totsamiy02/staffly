@@ -1,3 +1,4 @@
+import { isSupportIncident } from '../../app/support/incident-status.ts'
 import { randomUUID } from 'node:crypto'
 import type { Request, RequestHandler } from 'express'
 import { safeApiError, safeError } from '../security/safe-error.ts'
@@ -40,7 +41,7 @@ export const supportResponses:RequestHandler=(request,response,next)=>{
       const data=body&&typeof body==='object'&&!Array.isArray(body)?body as Record<string,unknown>:{}
       const id=identifier(data.errorId)??securityCorrelationId()??randomUUID()
       captureRequestFailure(response.locals.supportError??{name:'ApiError'},request,response.statusCode,id,response.locals.operationsOrganizationId,data.code)
-      if (response.statusCode >= 500) {
+      if (isSupportIncident(response.statusCode, data.code)) {
         response.set('X-Support-Code',id)
         return json({...data,errorId:id})
       }

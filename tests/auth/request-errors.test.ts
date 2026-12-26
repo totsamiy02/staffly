@@ -124,3 +124,15 @@ it('distinguishes silent background subscription checks from interactive mutatio
     else Reflect.deleteProperty(globalThis, 'window')
   }
 })
+
+it('keeps the support code for a missing API route and omits it for a missing resource', async () => {
+  for (const code of ['API_NOT_FOUND', 'DOCUMENT_NOT_FOUND']) {
+    const response = Response.json({ code, errorId }, { status: 404 })
+    await assert.rejects(readJson(response), (failure: RequestFailure) => {
+      const expected = code === 'API_NOT_FOUND' ? errorId : undefined
+      assert.equal(requestErrorDetails(failure).errorId, expected)
+      assert.equal(requestErrorDetails(failure.message).errorId, expected)
+      return true
+    })
+  }
+})

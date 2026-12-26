@@ -77,6 +77,9 @@ describe('Platform administrator boundary and monitoring',()=>{
    },
    sendManagementCode: async (email, code) => { codes.set(email, code) },
   }))
+  app.get('/api/missing-route', (_request, response) => {
+    response.status(404).json({ code: 'API_NOT_FOUND', message: 'Запрошенный адрес не найден.' })
+  })
   app.use('/api',profileRouter);app.use('/api',storageRouter);app.use('/api/support',createSupportRouter());app.get('/api/support-probe/:id',(_q,_s)=>{throw new ApiError(409,'CONCURRENT_UPDATE','Test conflict')})
   app.get('/api/admin-read-test', requireAuth, adminRead('READ_TEST', async request => {
     const { sessionId } = (request as AuthenticatedRequest).auth!
@@ -316,6 +319,19 @@ describe('Platform administrator boundary and monitoring',()=>{
   }
   const none=await(await browser.request('/api/admin/operations/jobs?search=absent-'+randomUUID())).json();assert.equal(none.total,0);assert.equal(none.summary.length,0)
   await prisma.emailDelivery.delete({where:{id:old.id}})
+ })
+ it('finds a missing API route by the exact support code returned to the browser', async () => {
+  const browser = await account()
+  await browser.ready()
+  const response = await browser.request('/api/missing-route')
+  assert.equal(response.status, 404)
+  const { errorId } = await response.json()
+  assert.ok(errorId)
+  assert.equal(response.headers.get('x-support-code'), errorId)
+  await publishOperationsSnapshot({ role: 'api', ready: () => true })
+  const result = await (await browser.request('/api/admin/operations/support?search=' + errorId)).json()
+  assert.equal(result.total, 1)
+  assert.equal(result.items[0].eventCode, 'API_NOT_FOUND')
  })
  it('keeps expected 4xx observable internally without showing a public support reference',async()=>{
   const browser=await account();await browser.ready()

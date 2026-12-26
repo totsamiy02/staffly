@@ -62,9 +62,16 @@ export async function listRequests(userId: string, organizationId: string, scope
 
 export async function getRequest(userId: string, organizationId: string, requestId: string): Promise<RequestDetail> {
   const { actor, item } = await requestForAccess(userId, organizationId, requestId)
-  if (hasPermission(actor, 'requests.view')) {
-    const read = await prisma.requestRead.upsert({ where: { requestId_memberId: { requestId, memberId: actor.id } }, create: { requestId, memberId: actor.id }, update: {} })
-    if (!item.reads.some((entry) => entry.memberId === actor.id)) item.reads.push(read)
+  if (hasPermission(actor, 'requests.view') && !item.reads.some(entry => entry.memberId === actor.id)) {
+    // Concurrent first reads must keep the original timestamp. An empty Prisma
+    // update can issue a separate SELECT and INSERT and race another tab.
+    const [read] = await prisma.$queryRaw<Array<{ requestId: string; memberId: string; readAt: Date }>>`
+      INSERT INTO request_reads (request_id, member_id)
+      VALUES (${requestId}::uuid, ${actor.id}::uuid)
+      ON CONFLICT (request_id, member_id) DO UPDATE SET read_at = request_reads.read_at
+      RETURNING request_id AS "requestId", member_id AS "memberId", read_at AS "readAt"
+    `
+    item.reads.push(read)
   }
   const staffingResponses = item.systemCodeSnapshot === 'STAFFING' && hasPermission(actor, 'requests.view') ? (await prisma.organizationRequest.findMany({ where: { organizationId, staffingRequestId: item.id }, include: requestInclude, orderBy: { createdAt: 'asc' } })).map(response => publicRequest(response, actor.id, actor)) : []
   const resolveKey=item.systemCodeSnapshot==='VACATION'?'vacations.resolve':['STAFFING','STAFFING_RESPONSE'].includes(item.systemCodeSnapshot??'')?'staffing.resolve':'requests.resolve'

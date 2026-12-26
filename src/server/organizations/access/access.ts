@@ -72,7 +72,12 @@ export async function auditAccess(db: DB, actor: { id: string; organizationId: s
   await recordSecurityEvent(db, { action: 'ACCESS_CHANGED', userId: member.userId, organizationId: actor.organizationId, resourceType: 'ACCESS', resourceId: entry.id })
 }
 export async function loadPermissionMembers(db: DB, organizationId: string) {
-  const members = await db.organizationMember.findMany({ where: { organizationId, leftAt: null, user: { deletedAt: null }, organization: { deletedAt: null,OR:[{serviceState:'ACTIVE'},{serviceUntil:{lte:new Date()}}] } }, include: { _count: {select:{locationMemberships:true}}, locationMemberships: { where: { leftAt: null } }, accessAssignments: true } })
+  const members = await db.organizationMember.findMany({ where: { organizationId, leftAt: null, user: { deletedAt: null }, organization: { deletedAt: null,OR:[{serviceState:'ACTIVE'},{serviceUntil:{lte:new Date()}}] } }, select: {
+    id: true, organizationId: true, userId: true, role: true, accessConfigured: true, accessRoleId: true,
+    _count: { select: { locationMemberships: true } },
+    locationMemberships: { where: { leftAt: null }, select: { locationId: true, role: true } },
+    accessAssignments: { select: { locationId: true, roleId: true } },
+  } })
   const roles = await ensureAccessRoles(db, organizationId), locations = await db.organizationLocation.findMany({ where: { organizationId, archivedAt: null }, select: { id: true } })
   const locationIds = locations.map(l => l.id)
   return { organizationId, roles, members: members.map(member => ({ ...member, ...resolveAccess(member, roles, locationIds) })) }

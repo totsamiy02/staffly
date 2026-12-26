@@ -36,7 +36,7 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
   await prisma.organization.update({ where: { id: org.id }, data: { coverageEnabled: true, discussionEnabled: true } })
   const position = await prisma.organizationPosition.create({ data: { organizationId: org.id, name: 'Оператор упаковки' } })
 
-  await check('planning: selected-day shifts scroll from the cards and from the keyboard', async () => {
+  await check('planning: selected-day shifts paginate and scroll with mouse and keyboard', async () => {
     const day = today.slice(0, 7) + '-16'
     const staff = people
     const { zonedDateTimeToUtc } = await import('../../src/server/schedule/timezone.ts')
@@ -51,7 +51,28 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
     const preview = page.getByRole('complementary', exact('Смены выбранного дня'))
     const scroll = preview.getByRole('region', exact('Список смен и отсутствий'))
     const cards = scroll.locator('.schedule-preview-shift')
-    await expect(cards).toHaveCount(staff.length)
+    const pager = preview.getByRole('navigation', exact('Смены выбранного дня'))
+    const next = button(pager, 'Далее'), back = button(pager, 'Назад')
+    const names = cards.locator('.schedule-preview-person strong')
+    const seen = []
+    const pages = Math.ceil(staff.length / 5)
+    await expect(back).toBeDisabled()
+    for (let index = 0; index < pages; index++) {
+      await expect(pager).toContainText(`${index + 1} / ${pages}`)
+      await expect(cards).toHaveCount(Math.min(5, staff.length - index * 5))
+      seen.push(...await names.allTextContents())
+      if (index + 1 < pages) {
+        if (index % 2) await next.press('Enter')
+        else await next.click()
+      }
+    }
+    await expect(next).toBeDisabled()
+    assert.equal(new Set(seen).size, staff.length)
+    for (let index = 1; index < pages; index++) await back.click()
+    await expect(names).toHaveText(seen.slice(0, 5))
+    const viewport = page.viewportSize()
+    await page.setViewportSize({ width: 320, height: 480 })
+    await expect(cards.first()).toBeVisible()
     assert(await scroll.evaluate(element => element.scrollHeight > element.clientHeight), 'The fixture must overflow the day preview')
     await cards.first().hover({ position: { x: 12, y: 12 } })
     await page.mouse.wheel(0, 340)
@@ -60,6 +81,7 @@ export async function checkPlanningWorkflows({ page, origin, fixture, points, pr
     await page.keyboard.press('End')
     await expect(cards.last()).toBeInViewport()
     await record('day-preview-scrolled')
+    await page.setViewportSize(viewport)
   })
 
   await check('planning: demand protects unsaved edits during navigation and saves overnight staffing', async () => {

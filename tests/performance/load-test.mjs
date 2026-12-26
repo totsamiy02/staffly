@@ -22,7 +22,7 @@ const options = Object.fromEntries(process.argv.slice(2).map(arg => {
   assert(option, 'Test options must use --name=value')
   return option.slice(1)
 }))
-const profiles = ['load', 'admin', 'attention', 'member-bulk', 'shift-batch', 'availability', 'self-exit', 'vacation-balances',
+const profiles = ['load', 'workday', 'admin', 'attention', 'member-bulk', 'shift-batch', 'availability', 'self-exit', 'vacation-balances',
   'timesheet', 'organization-profile', 'personnel', 'workspace', 'interface', 'frontend', 'scale']
 assert(options.profile === undefined || profiles.includes(options.profile), `Unknown test profile: ${options.profile}`)
 assert(options.tests || (options['test-file'] === undefined && options.coverage === undefined),
@@ -180,7 +180,19 @@ async function seed() {
   results.fixtures = { users: 200, organizations: 11, membersInLargeOrganization: 100, shifts: 2000, initialRequests: 200 }
   await admin.query('ANALYZE')
 }
-async function httpPhase(name, clients, concurrency, { thinkMs = 750, writes = 0, burst = false } = {}) {
+function workdayReads(client) {
+  const base = '/organizations/' + client.orgId
+  return {
+    schedule: base + '/schedule?from=2038-11-01&to=2038-11-08&locationId=' + client.locationId,
+    requests: base + '/requests/mine?page=1&pageSize=20',
+    notifications: '/notifications?organizationId=' + client.orgId + '&limit=20',
+    events: base + '/events?pointId=' + client.locationId,
+    documents: base + '/documents?pointId=' + client.locationId,
+    preferences: '/profile/email-preferences?organizationId=' + client.orgId,
+  }
+}
+
+async function httpPhase(name, clients, concurrency, { thinkMs = 750, writes = 0, burst = false, mixed = false } = {}) {
   const url = await startApi(), records = [], phase = { name, kind: 'HTTP', virtualUsers: concurrency, thinkMs, plannedWrites: writes, burst }
   const probe = clients[0]
   for (const endpoint of [`/organizations/${probe.orgId}/requests/mine?pageSize=20`, `/notifications?organizationId=${probe.orgId}`, `/organizations/${probe.orgId}/schedule?from=2038-11-01&to=2038-11-08&locationId=${probe.locationId}`]) {
@@ -195,15 +207,15 @@ async function httpPhase(name, clients, concurrency, { thinkMs = 750, writes = 0
     const start = performance.now(), deadline = start + seconds * 1000
     await Promise.all(Array.from({ length: concurrency }, async (_, index) => {
       const client = clients[index % clients.length]
+      const reads = workdayReads(client)
+      const actions = mixed ? Object.keys(reads) : ['schedule', 'requests', 'notifications']
       let round = 0
       if (!burst) await delay((index * 37) % 750)
       do {
         const write = round === 0 && index < writes
-        const operation = write ? 'create-request' : ['schedule', 'requests', 'notifications'][round % 3]
+        const operation = write ? 'create-request' : actions[(round + (mixed ? index : 0)) % actions.length]
         round++
-        const endpoint = operation === 'schedule' ? `/organizations/${client.orgId}/schedule?from=2038-11-01&to=2038-11-08&locationId=${client.locationId}`
-          : operation === 'requests' || write ? `/organizations/${client.orgId}/requests${write ? '' : '/mine?page=1&pageSize=20'}`
-            : `/notifications?organizationId=${client.orgId}&limit=20`
+        const endpoint = write ? '/organizations/' + client.orgId + '/requests' : reads[operation]
         const started = performance.now()
         try {
           const response = await fetch(url + '/api' + endpoint, { method: write ? 'POST' : 'GET',
@@ -214,7 +226,7 @@ async function httpPhase(name, clients, concurrency, { thinkMs = 750, writes = 0
           const body = text ? JSON.parse(text) : {}
           records.push({ operation, status: response.status, ms: performance.now() - started, bytes: Buffer.byteLength(text), code: body.code })
           if (write && response.status === 201) created.push(body.request.id)
-        } catch (error) { records.push({ operation, status: 'transport-error', ms: performance.now() - started, code: error.message }) }
+        } catch (error) { records.push({ operation, status: 'transport-error', ms: performance.now() - started, code: error.cause?.code ?? error.message }) }
         if (burst) break
         await delay(thinkMs + (index * 13 + round * 17) % 251)
       } while (performance.now() < deadline)
@@ -235,6 +247,12 @@ async function httpPhase(name, clients, concurrency, { thinkMs = 750, writes = 0
     phase.latency = samples(records.map(r => r.ms))
     phase.successLatency = samples(records.filter(r => r.status === 200 || r.status === 201).map(r => r.ms))
     phase.statuses = Object.fromEntries([...new Set(records.map(r => r.status))].map(status => [status, records.filter(r => r.status === status).length]))
+    phase.errorCounts = {}
+    for (const record of records) {
+      if (record.status === 200 || record.status === 201) continue
+      const reason = record.code || String(record.status)
+      phase.errorCounts[reason] = (phase.errorCounts[reason] ?? 0) + 1
+    }
     phase.operations = Object.fromEntries([...new Set(records.map(r => r.operation))].map(operation => {
       const matching = records.filter(r => r.operation === operation)
       return [operation, { ...samples(matching.map(r => r.ms)), meanBytes: Math.round(matching.reduce((n, r) => n + (r.bytes ?? 0), 0) / matching.length) }]
@@ -374,6 +392,17 @@ try {
     const { runScale } = await import('./scale-scenarios.mjs')
     results.scale = await runScale({ prisma, env, root, temporary, output, options, registerCleanup: stop => extraCleanup.push(stop),
       saveReport: async scale => { results.scale = scale; await writeReport(output, results) } })
+  } else if (options.profile === 'workday') {
+    await seed()
+    const team = fixtures[0]
+    assert.equal(new Set(team.map(client => client.userId)).size, 100)
+    assert.equal(new Set(team.map(client => client.orgId)).size, 1)
+    await httpPhase('100-staff-mixed-workday', team, 100, { mixed: true, writes: 100 })
+    const phase = results.phases.at(-1)
+    assert.equal(phase.persistedWrites, 100)
+    assert.deepEqual(phase.errorCounts, {})
+    for (const operation of Object.keys(workdayReads(team[0]))) assert(phase.operations[operation]?.count > 0, operation)
+    await httpPhase('100-simultaneous-writes-one-ip', team, 100, { writes: 100, burst: true })
   } else if (options.tests !== 'only') {
     console.log('Seeding 200 synthetic users, 11 organizations and 2,000 shifts…')
     await seed()

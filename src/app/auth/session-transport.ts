@@ -1,3 +1,4 @@
+import { isSupportIncident } from '../support/incident-status.ts'
 import { reportClientFailure } from '../support/client-diagnostics.ts'
 import { guardRequest, invalidResponseError, supportIdPattern, type RequestFailure } from './request-errors.ts'
 export { connectionError } from './request-errors.ts'
@@ -24,7 +25,7 @@ export async function readJson<T>(response: Response, { notifySubscription = fal
   if (!response.ok) {
     const fallback = response.status === 401 ? 'Сессия завершена. Войдите в аккаунт снова.' : response.status === 403 ? 'Недостаточно прав для этого действия.' : response.status === 404 ? 'Запрошенные данные не найдены.' : response.status === 429 ? 'Слишком много запросов. Подождите немного и повторите попытку.' : response.status >= 500 ? 'Сервис временно недоступен. Попробуйте немного позже.' : 'Не удалось выполнить запрос.'
     const reference=data.errorId??response.headers.get('x-support-code')
-    const errorId = response.status >= 500
+    const errorId = isSupportIncident(response.status, data.code)
       ? typeof reference === 'string' && supportIdPattern.test(reference) ? reference : reportClientFailure('INVALID_RESPONSE')
       : undefined
     const code = typeof data.code === 'string' && /^[A-Z][A-Z0-9_]{0,79}$/.test(data.code) ? data.code : undefined

@@ -38,6 +38,23 @@ after(async()=>{
   await prisma.$disconnect()
 })
 describe('request refactor: processes, roles, files and accounting',()=>{
+  it('records one first read when several tabs open the same request concurrently', async () => {
+    const request = await prisma.organizationRequest.create({ data: {
+      organizationId: org, locationId: point, createdByMemberId: employeeMember,
+      requestTypeId: vacation, typeNameSnapshot: 'Отпуск', systemCodeSnapshot: 'VACATION', status: 'PENDING',
+    } })
+    try {
+      const reads = await Promise.allSettled(Array.from({ length: 12 }, () => getRequest(owner, org, request.id)))
+      for (const result of reads) if (result.status === 'rejected') throw result.reason
+      const where = { requestId: request.id }
+      const first = await prisma.requestRead.findMany({ where })
+      assert.equal(first.length, 1)
+      await getRequest(owner, org, request.id)
+      assert.deepEqual(await prisma.requestRead.findMany({ where }), first)
+    } finally {
+      await prisma.organizationRequest.delete({ where: { id: request.id } })
+    }
+  })
   it('commits only one of two simultaneous approvals and one overlapping assignment', async () => {
     const type = (await listRequestTypes(employee, org)).find(item => item.systemCode === 'OTHER')!
     const request = await createRequest(employee, org, { requestTypeId: type.id, comment: 'Одновременная проверка' })
