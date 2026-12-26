@@ -248,6 +248,29 @@ export async function runInterface({ prisma, env, root, temporary, output, optio
                 const tall = await page.evaluate(() => document.documentElement.scrollHeight * devicePixelRatio > 28000)
                 await page.screenshot({ path: path.join(output, shot), fullPage: !tall, animations: 'disabled' }); results.screenshots.push(shot)
                 if (tall) { entry.tiledScreenshot = true; for (const [part, fraction] of [['middle', .5], ['bottom', 1]]) { await page.evaluate(f => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * f), fraction); const tile = `${name}-${preset}-${routeName}-${part}.png`; await page.screenshot({ path: path.join(output, tile), animations: 'disabled' }); results.screenshots.push(tile) } await page.evaluate(() => window.scrollTo(0, 0)) }
+                if (routeName === 'dashboard') {
+                  const calendar = page.locator('.dashboard-calendar')
+                  const today = calendar.locator('[aria-current="date"][aria-pressed="true"]')
+                  await today.waitFor()
+                  await calendar.getByRole('button', { name: 'Следующий месяц' }).click()
+                  await calendar.getByRole('button', { name: 'Предыдущий месяц' }).click()
+                  await today.waitFor()
+                  // The fixture creates nine shifts on the 12th of the UTC month.
+                  const shift = await prisma.workShift.findFirstOrThrow({ where: { organizationId: fixture.org.id } })
+                  const month = shift.scheduledStartAt.toISOString().slice(0, 7)
+                  const localMonth = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date()).slice(0, 7)
+                  if (localMonth !== month) await calendar.getByRole('button', { name: 'Предыдущий месяц' }).click()
+                  await calendar.locator('.dashboard-calendar__grid button:not(.is-outside)').filter({ hasText: /^12$/ }).click()
+                  const pager = calendar.getByRole('navigation', { name: 'Смены за день' })
+                  await pager.waitFor()
+                  const rows = calendar.locator('.dashboard-shift')
+                  assert.equal(await rows.count(), 5)
+                  await pager.getByText('Далее').click()
+                  assert.equal(await rows.count(), 4)
+                  await pager.getByText('Назад').click()
+                  assert.equal(await rows.count(), 5)
+                  results.checks.push({ browser: name, preset, name: 'dashboard-calendar-paging', passed: true })
+                }
                 if (routeName === 'controls') await keyboardControls(page, results, name, preset)
               } catch (error) { entry.error = error.message; await page.screenshot({ path: path.join(output, `${name}-${preset}-${routeName}-failure.png`), fullPage: true }).catch(() => {}) }
               results.pages.push(entry)

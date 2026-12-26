@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useEmailPreferences } from '../../../../app/notifications/email-preferences-query.ts'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
 import { emailCategories } from '../../../../app/notifications/email-preferences.ts'
+import Select from '../../../../component/ui/select/select.tsx'
 import ModuleIcon from '../../../../component/ui/module-icon.tsx'
 import AsyncPanel from '../../../../component/ui/async-panel.tsx'
 import DocumentDialog from '../../../../component/ui/modal/document-dialog.tsx'
@@ -16,11 +17,23 @@ const groups = [{ key: 'schedule', title: 'Расписание', description: '
 
 export default function EmailNotificationSettings() {
   const { user } = useAuth()
+  const defaults = useEmailPreferences()
+  const [organizationId, setOrganizationId] = useState('')
+  return <>
+    <Select aria-label="Организация для уведомлений" value={organizationId} onChange={event => setOrganizationId(event.target.value)}>
+      <option value="">Общие настройки</option>
+      {defaults.query.data?.organizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
+    </Select>
+    <EmailScope key={organizationId} organizationId={organizationId} email={user?.email} />
+  </>
+}
+
+function EmailScope({ organizationId, email }: { organizationId: string; email?: string }) {
   const [confirm, setConfirm] = useState(false)
-  const { query, mutation } = useEmailPreferences(() => setConfirm(false))
+  const { query, mutation } = useEmailPreferences(() => setConfirm(false), organizationId)
   const settings = query.data, busy = mutation.isPending
   return <div className="email-settings">
-    <div className="email-settings__recipient"><div><small>Адрес вашей учётной записи</small><strong>{user?.email}</strong></div><p>Единые настройки для всех ваших организаций</p></div>
+    <div className="email-settings__recipient"><div><small>Адрес вашей учётной записи</small><strong>{email}</strong></div><p>{organizationId ? settings?.masterEnabled === false ? 'Включите рабочие письма в общих настройках.' : 'Только для выбранной организации' : 'Общий выключатель для всех организаций. Категории действуют по умолчанию.'}</p></div>
     <AsyncPanel pending={query.isPending} minHeight={300} label="Загружаем настройки уведомлений">
       {query.isError && !settings ? <div className="email-settings__feedback is-error" role="alert"><p>Не удалось загрузить настройки.</p><button className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div> : settings && <>
         <section className="email-settings__master"><div><h3>Рабочие уведомления на почту</h3><p>Выберите, какие письма получать</p></div><Switch checked={settings.enabled} disabled={busy} label="Рабочие уведомления на почту" onChange={() => settings.enabled ? setConfirm(true) : mutation.mutate({ enabled: true })} /></section>

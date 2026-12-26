@@ -76,11 +76,10 @@ export default function MemberPersonnel({ organizationId, memberId, locationId, 
   return (
     <section className="member-profile-block member-personnel" aria-label="Кадровые сведения">
       <header className="member-personnel__heading">
-        <span className="member-personnel__icon"><AccessIcon name="briefcase" /></span>
-        <div><h3>Кадровые сведения</h3><p>Профиль сотрудника в организации</p></div>
+        <div><h3>Кадровые сведения</h3></div>
         {canEdit && (
           <button className="app-secondary" onClick={() => setEditing(data.capabilities.edit ? 'personnel' : 'contacts')}>
-            <AccessIcon name="edit" />
+
             {data.capabilities.edit ? 'Изменить сведения' : 'Изменить мои рабочие контакты'}
           </button>
         )}
@@ -96,25 +95,22 @@ export default function MemberPersonnel({ organizationId, memberId, locationId, 
         </div>
       ) : (
         <div className="member-personnel__empty">
-          <span><AccessIcon name="briefcase" /></span>
           <div>
             <strong>Карточка пока не заполнена</strong>
-            <p>{data.capabilities.edit
-              ? 'Добавьте кадровое имя, номер и рабочие контакты.'
-              : 'Кадровые данные заполнит уполномоченный сотрудник. Вы можете добавить свои рабочие контакты.'}</p>
+
           </div>
         </div>
       )}
       {own && (
         <Link className="member-personnel__account-link" to="/app/settings">
-          <AccessIcon name="info" /><span>Личные данные и контакты аккаунта</span><AccessIcon name="chevron" />
+          <span>Личные данные и контакты аккаунта</span><AccessIcon name="chevron" />
         </Link>
       )}
       {data.capabilities.history && (
         <div className="member-personnel__history">
           <button className="member-personnel__history-toggle" aria-expanded={!!historyPage}
             onClick={() => setHistoryPage(historyPage ? undefined : 1)}>
-            <AccessIcon name="history" /><span>История кадровых изменений</span><AccessIcon name="chevron" />
+            <span>История кадровых изменений</span><AccessIcon name="chevron" />
           </button>
           {historyPage && (
             <div className="member-personnel-history">
@@ -218,7 +214,7 @@ function PersonnelEditor({ record, mode, endpoint, scope, onClose, onSaved }: Pe
             <p className="member-personnel-form__intro">Изменения сохранятся только в этой организации.</p>
             {mode === 'personnel' && (
               <fieldset className="member-personnel-form__section" disabled={busy}>
-                <legend><AccessIcon name="briefcase" />Данные сотрудника</legend>
+                <legend>Данные сотрудника</legend>
                 <div className="member-personnel-form__grid">
                   {(['personnelLastName', 'personnelFirstName', 'personnelMiddleName', 'personnelNumber'] as const).map(renderField)}
                 </div>
@@ -226,7 +222,7 @@ function PersonnelEditor({ record, mode, endpoint, scope, onClose, onSaved }: Pe
               </fieldset>
             )}
             <fieldset className="member-personnel-form__section" disabled={busy}>
-              <legend><AccessIcon name="info" />Рабочие контакты</legend>
+              <legend>Рабочие контакты</legend>
               <div className="member-personnel-form__grid">{renderField('workEmail')}{renderField('workPhone')}</div>
               <p>Личная почта и телефон аккаунта остаются в настройках профиля.</p>
             </fieldset>

@@ -121,6 +121,12 @@ export default function StatisticsPage({ organization }: { organization: Organiz
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
           <input type="search" aria-label="Поиск сотрудника" placeholder="Имя, фамилия или почта" autoComplete="off" maxLength={200} value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} />
         </label>
+        <div className="statistics-sort">
+          <Select aria-label="Сортировка" value={sort} onChange={event => changeSort(event.target.value as SortKey)}>
+            {columns.map(column => <option key={column.key} value={column.key}>{column.label}</option>)}
+          </Select>
+          <button type="button" className="app-secondary" aria-label={direction === 'asc' ? 'По убыванию' : 'По возрастанию'} onClick={() => changeSort(sort)}>{direction === 'asc' ? '↑' : '↓'}</button>
+        </div>
         <span aria-live="polite">Сотрудников: {pagination?.total ?? '—'}</span>
       </div>
       <AsyncPanel pending={statistics.isLoading} identity={`${month}:${allTime}:${memberState}:${sort}:${direction}:${page}:${debouncedSearch}`} minHeight={350}>

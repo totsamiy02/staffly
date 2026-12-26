@@ -17,29 +17,6 @@
     }
     h2 { font-size: 22px; line-height: 1.3; letter-spacing: -.4px; margin: 14px 0 0; }
   }
-  .subscription-gate__preview {
-    position: relative;
-    overflow: hidden;
-    height: clamp(110px, 22dvh, 156px);
-    margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 22px;
-    background: radial-gradient(ellipse at 30% 90%, #c7e9d9, transparent 65%), linear-gradient(120deg, #f0f8f6, #e7e5f7);
-    > div {
-      margin: 26px 13% 0;
-      background: white; color: #343840; transform: rotate(-3deg);
-      box-shadow: 0 6px 20px #234e4430; border-radius: 11px;
-      padding: 14px 6%; font-size: 11px;
-      strong { color: #18764d; }
-      > span { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 4px; padding: 6px 0; border-bottom: 1px solid #eee; }
-    }
-    > b {
-      position: absolute; left: 3%; top: 42%;
-      display: grid; place-items: center;
-      width: 12%; aspect-ratio: 1; background: linear-gradient(145deg,#2aa879,#096043);
-      box-shadow: 0 7px 14px #11563735; border-radius: 10px;
-      color: white; font-size: 24px; transform: rotate(-8deg);
-    }
-    ~ button { top: calc(12px - var(--inset)); right: calc(12px - var(--inset)); }
-  }
   .subscription-gate__caption {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
     padding-right: 32px; font-size: 13px; color: var(--theme-muted, #666);
@@ -63,3 +40,24 @@
     .subscription-gate__limits dt { font-size: 11px; }
   }
 }
+
+.feature-preview {
+  width: min(100%, 440px);
+  margin: 0 auto 18px;
+  padding: 22px 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(125deg, #d9eee9, #ece4fa);
+  > div {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    overflow: hidden;
+    border-radius: 8px;
+    background: white;
+    color: #363442;
+    font-size: clamp(10px, 2.7vw, 12px);
+    box-shadow: 0 4px 12px #28264014;
+  }
+  span { padding: 7px 5px; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
+  span:nth-child(-n+3) { background: #f6f5fb; color: #584787; font-weight: 650; }
+}
+.subscription-gate header .feature-preview { width: auto; margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 18px; padding: 35px 9% 18px; }

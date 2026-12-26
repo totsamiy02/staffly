@@ -8,8 +8,8 @@
 .staffly-segmented--underline {
  scrollbar-width:none;
  &::-webkit-scrollbar { display:none; }
- width:100%; gap:22px; padding:0; margin:0; border:0; border-bottom:1px solid var(--theme-border,#e6e7ea); border-radius:0; background:transparent;
- >button, >a { min-height:42px; padding:10px 2px; border-radius:0; font-size:13px; }
+ width:fit-content; max-width:100%; gap:12px; padding:0; margin:0; border:0; border-bottom:1px solid var(--theme-border,#e6e7ea); border-radius:0; background:transparent;
+ >button, >a { min-height:42px; padding:10px 12px; border-radius:8px 8px 0 0; &:focus:not(:focus-visible) { outline:none; } font-size:13px; }
  .staffly-segmented__indicator { top:0; bottom:auto; height:2px !important; border-radius:0; background:var(--theme-solid,#151515); box-shadow:none; }
 }
 @media(max-width:480px) { .staffly-segmented--underline { gap:16px; >button, >a { padding:10px 2px; font-size:12px; } } }
@@ -91,4 +91,12 @@ nav.staffly-segmented[data-dense]:has(> [data-compact-label]) {
     > span { display:none; }
     &::before { content:attr(data-compact-label); }
   }
+}
+
+
+.staffly-segmented > button:has(.plan-lock), .staffly-tab-options button:has(.plan-lock) {
+  background: color-mix(in srgb, var(--theme-accent,#76559a) 10%, transparent);
+  color: var(--theme-accent,#70518d);
+  border-radius: 8px;
+  .plan-lock { color: inherit; }
 }

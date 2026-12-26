@@ -1,3 +1,4 @@
+.statistics-sort { display: none; }
 .schedule-page.statistics-page {
   .statistics-toolbar {
     display: flex;
@@ -87,7 +88,10 @@
     .statistics-search { width: 100%; > input { min-height: 44px; } }
     .statistics-table { overflow: visible; }
     .statistics-table__head { display: none; }
-    .statistics-table__row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 16px; }
+    .statistics-sort { display: flex; width: 100%; gap: 8px; }
+    .statistics-sort .staffly-select { flex: 1; min-width: 0; }
+    .statistics-sort button.app-secondary { width: 44px; font-size: 18px; }
+    .statistics-table__row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; align-items: start; }
     .statistics-table__row > span { min-height: 0; padding: 0; }
     .statistics-table__row > span.statistics-employee { grid-column: 1 / -1; }
     .statistics-table__row > span[data-label]::before { content: attr(data-label); color: var(--theme-muted, #64616c); font-size: 11px; }

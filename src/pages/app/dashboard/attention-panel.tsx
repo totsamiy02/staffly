@@ -37,6 +37,6 @@ function AttentionQueue({ organizationId, pointId }: { organizationId: string; p
       </article>)}
     </div>
     {data && data.pagination.pages > 1 && <nav className="attention-panel__pagination" aria-label="Страницы очереди"><span>{data.pagination.total} действий · {page} / {data.pagination.pages}</span><button disabled={page === 1 || query.isFetching} onClick={() => setPage(page - 1)}>Назад</button><button disabled={page >= data.pagination.pages || query.isFetching} onClick={() => setPage(page + 1)}>Далее</button></nav>}
-    {settings && <ReminderSettings onClose={() => setSettings(false)} />}
+    {settings && <ReminderSettings organizationId={organizationId} onClose={() => setSettings(false)} />}
   </section>;
 }

@@ -1,3 +1,4 @@
+import PagedList from '../../../../component/ui/paged-list.tsx'
 import { lazy, Suspense, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOrganizationMembers } from '../../../../app/organizations/queries.ts'
@@ -82,13 +83,13 @@ export default function TimesheetDay(props: Props) {
         </> : <>
           {absences.map(a=><p key={a.id}>{absenceNames[a.type] ?? 'Отсутствие'} · {displayDate(a.start)} — {displayDate(a.end)}</p>)}
           {!shifts.length && <p>Смена не назначена. Ночные смены показаны в день начала.</p>}
-          {shifts.map(s=><article key={s.id}>
+          <PagedList items={shifts} label="Смены в табеле">{rows => rows.map(s=><article key={s.id}>
             <strong>{shiftTimeRange(s.scheduledStart,s.scheduledEnd,snapshot.timezone)} · {s.position || 'Без должности'}</strong>
             <p>{s.attendance === 'NO_SHOW' ? 'Сотрудник не вышел' : attendanceNames[s.attendance]} · факт {s.attendance==='UNCONFIRMED'?'—':formatDuration(s.actualMinutes)}</p>
             {s.actualStart && s.actualEnd && <p>{shiftTimeRange(s.actualStart,s.actualEnd,snapshot.timezone)}</p>}
             {open && capabilities.actual && correction?.canOpen(organization.locationId) && <button className="app-secondary" onClick={()=>{onClose();correction.open(s.id,organization.locationId!)}}>Исправить время</button>}
             {open && capabilities.cancel && <button className="app-secondary" onClick={()=>setCancel(s)}>Удалить ошибочную смену</button>}
-          </article>)}
+          </article>)}</PagedList>
           {open && capabilities.create && !member.former && !absences.length && <button className="app-primary" onClick={()=>setAdding(true)}>Добавить смену вручную</button>}
         </>}
       </div>

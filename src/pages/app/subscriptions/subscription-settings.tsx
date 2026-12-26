@@ -33,12 +33,12 @@ export default function SubscriptionSettings({ organization }: { organization: O
     <p>Тариф выбирает владелец организации. Команда и Бизнес подключаются на месяц и продлеваются вручную. Банковские реквизиты не требуются, списания и автопродление не выполняются.</p>
     {!query.data.canManage&&<p>Подключить или продлить тариф может только владелец организации.</p>}
     <PlanCards current={sub.effectivePlan==='FREE'&&(sub.phase!=='free'||sub.supportAccess||sub.scheduled)?undefined:sub.effectivePlan} onChoose={query.data.canManage?choose:undefined} busy={select.isPending}/>
-    {selection&&<AnimatedOverlay variant="modal" dismissible={!select.isPending} onClose={()=>setSelection(null)}>{close=><DocumentDialog title={selection.plan==='FREE'?'Выбрать Бесплатный тариф?':selection.renewUntil?'Продлить тариф без оплаты?':'Подключить тариф без оплаты?'} eyebrow="Тариф организации" onClose={close} busy={select.isPending}>
-      <p>Для «{organization.name}» — <strong>{plans[selection.plan].name}</strong>.</p>
-      <p>{plans[selection.plan].members} участников · {plans[selection.plan].locations} точек · {plans[selection.plan].storageLabel} хранилища.</p>
+    {selection&&<AnimatedOverlay variant="modal" dismissible={!select.isPending} onClose={()=>setSelection(null)}>{close=><DocumentDialog className="plan-confirm" title={selection.plan==='FREE'?'Выбрать Бесплатный тариф?':selection.renewUntil?'Продлить тариф без оплаты?':'Подключить тариф без оплаты?'} eyebrow="Тариф организации" onClose={close} busy={select.isPending}>
+      <div className="plan-summary"><strong>{organization.name} · {plans[selection.plan].name}</strong>
+      <p>{plans[selection.plan].members} участников · {plans[selection.plan].locations} точек · {plans[selection.plan].storageLabel} хранилища.</p></div>
       <p>{selection.plan==='FREE'?'Бесплатный тариф действует без срока окончания.':selection.renewUntil?`Доступ будет продлён до ${selection.renewUntil}.`:'Доступ включится сразу на один месяц. Продление — вручную.'} Карта не требуется, деньги не списываются.</p>
       {selection.replaces&&<p>Выбор заменит временное назначение администратора и отложенное изменение тарифа.</p>}
-      <p>При переходе на меньший тариф текущие участники, точки и файлы должны укладываться в его лимиты. Данные не удаляются.</p>
+      <p>Для снижения тарифа нужно уложиться в новые лимиты. Данные сохранятся.</p>
       {select.error&&<div role="alert"><RequestErrorMessage error={select.error}/><button type="button" className="app-secondary" disabled={select.isPending} onClick={()=>{setSelection(null);void refresh()}}>Обновить условия</button></div>}
       <footer><button className="app-secondary" disabled={select.isPending} onClick={close}>Отмена</button><button className="app-primary" disabled={select.isPending} onClick={()=>{if(!select.isPending)select.mutate()}}>{select.isPending?'Подключаем…':'Подтвердить без оплаты'}</button></footer>
     </DocumentDialog>}</AnimatedOverlay>}

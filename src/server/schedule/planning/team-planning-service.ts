@@ -1,3 +1,4 @@
+import { receivesMail } from '../../mail/mail-scope.ts'
 import { checkAvailabilityAssignments, availabilityPeriodKey } from '../availability/checks.ts'
 import type { AvailabilityWarning } from '../../../shared/availability.ts'
 import {checkOpeningHours} from '../opening-hours.ts'
@@ -459,7 +460,7 @@ export async function actOnDraft(userId:string,organizationId:string,id:string,i
       const memberIds = [...new Set([...effects.map(e => e.changed.memberId), ...effects.flatMap(e => e.previousAssignment ? [e.previousAssignment.shift.memberId] : [])])]
       for (const memberId of memberIds) {
         const member = await tx.organizationMember.findUnique({ where: { id: memberId }, include: { user: true } })
-        if (member && member.user.emailNotificationsEnabled && (member.user.emailNotificationCategories as Record<string, unknown>)?.publishedSchedule === true) {
+        if (member && receivesMail(member.user, organizationId, 'publishedSchedule')) {
           await enqueueEmail(tx, { userId: member.userId, organizationId, sourceKind: 'SCHEDULE', sourceId: d.id, sourceKey: `schedule:${d.id}:${memberId}`, category: 'publishedSchedule' })
           const notificationIds = effects.flatMap(e => [e.notification?.id, e.previousAssignment?.notification.id]).filter((value): value is string => !!value)
           await tx.emailDelivery.updateMany({ where: { userId: member.userId, sourceId: { in: notificationIds }, category: 'shiftChanges', status: 'PENDING' }, data: { status: 'SKIPPED' } })

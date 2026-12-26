@@ -66,7 +66,7 @@ router.get('/profile', async (request, response) => {
 })
 
 router.get('/profile/email-preferences', async (request, response) => {
-  response.json(await getEmailPreferences(auth(request).userId))
+  response.json(await getEmailPreferences(auth(request).userId, z.uuid().optional().parse(request.query.organizationId)))
 })
 router.patch('/profile/email-preferences', async (request, response) => {
   response.json(await saveEmailPreferences(auth(request).userId, emailPreferencesBody.parse(request.body)))

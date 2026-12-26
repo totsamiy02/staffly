@@ -16,7 +16,9 @@ export async function scheduleEmailReminders(now = new Date()) {
       FROM draft_recipients r JOIN schedule_drafts d ON d.id=r.draft_id JOIN organizations o ON o.id=r.organization_id
       JOIN organization_resource_budgets b ON b.organization_id=o.id JOIN organization_members m ON m.id=r.member_id JOIN users u ON u.id=m.user_id
       WHERE d.status='OPEN' AND d.deadline>${now}::timestamptz AND d.deadline<=${soon}::timestamptz AND o.deleted_at IS NULL AND public.platform_organization_available(o.id)
-      AND m.left_at IS NULL AND u.deleted_at IS NULL AND u.email_notifications_enabled AND u.email_notification_categories->'scheduleDiscussion'='true'::jsonb
+      AND m.left_at IS NULL AND u.deleted_at IS NULL AND u.email_notifications_enabled AND COALESCE(u.email_notification_categories->'organizations'->(o.id::text)->'enabled','true'::jsonb)='true'::jsonb
+      AND COALESCE(u.email_notification_categories->'organizations'->(o.id::text)->'categories'->'scheduleDiscussion',
+                   u.email_notification_categories->'scheduleDiscussion')='true'::jsonb
       AND b.pending_emails<b.email_queue_limit AND (r.response IS NULL OR r.responded_revision IS DISTINCT FROM r.required_revision)
       AND NOT EXISTS(SELECT 1 FROM email_deliveries e WHERE e.source_key='draft-reminder:'||d.id::text||':'||m.id::text||':'||to_char(d.deadline AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
     ) SELECT "draftId","memberId" FROM eligible WHERE turn<=25 ORDER BY turn,"draftId","memberId" LIMIT 250`
@@ -32,7 +34,9 @@ export async function scheduleEmailReminders(now = new Date()) {
       FROM vacation_campaigns c JOIN organizations o ON o.id=c.organization_id JOIN organization_resource_budgets b ON b.organization_id=o.id
       JOIN organization_members m ON m.organization_id=o.id AND m.id=ANY(c.member_ids) JOIN users u ON u.id=m.user_id
       WHERE c.closed_at IS NULL AND c.due_at>${now}::timestamptz AND c.due_at<=${soon}::timestamptz AND o.deleted_at IS NULL AND public.platform_organization_available(o.id)
-      AND m.left_at IS NULL AND u.deleted_at IS NULL AND u.email_notifications_enabled AND u.email_notification_categories->'vacationCollection'='true'::jsonb
+      AND m.left_at IS NULL AND u.deleted_at IS NULL AND u.email_notifications_enabled AND COALESCE(u.email_notification_categories->'organizations'->(o.id::text)->'enabled','true'::jsonb)='true'::jsonb
+      AND COALESCE(u.email_notification_categories->'organizations'->(o.id::text)->'categories'->'vacationCollection',
+                   u.email_notification_categories->'vacationCollection')='true'::jsonb
       AND b.pending_emails<b.email_queue_limit
       AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.campaign_id=c.id AND r.created_by_member_id=m.id)
       AND NOT EXISTS(SELECT 1 FROM email_deliveries e WHERE e.source_key='vacation-reminder:'||c.id::text||':'||m.id::text||':'||to_char(c.due_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))

@@ -39,16 +39,6 @@
   .shift-offer-list.shift-offer-list--rows:empty { display: none; }
   > .staffly-segmented { margin:0; max-width:100%; min-width:0; }
   .app-back { margin: 0; justify-self: start; font-size: 13px; padding: 8px 0; }
-  .offer-pages {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--theme-muted, #666);
-  }
-  .offer-pages .staffly-select { width: 180px; }
   .shift-offer-card--detail {
     padding: 18px 20px;
     border: 1px solid var(--theme-border, #e5e7ed);
@@ -101,4 +91,24 @@
  .vacation-calendar .vacation-day-people {display:flex;flex-wrap:wrap;justify-content:center;gap:3px;}
  .vacation-calendar .vacation-day-overlap {position:absolute;right:3px;top:6px;padding:2px;font-size:10px;>span {display:none;}}
  .vacation-calendar .planning-month__grid>.staffly-action-surface {min-height:88px;padding:5px 2px;}
+}
+
+
+@container planning-month (max-width: 600px) {
+  .vacation-calendar .planning-month__grid > .staffly-action-surface {
+    min-height: 42px;
+    height: auto;
+    padding: 4px 1px;
+    .vacation-day-people:not(:empty) {
+      display: block;
+      width: 6px;
+      height: 6px;
+      margin: 3px auto;
+      border-radius: 50%;
+      background: #438565;
+      > * { display: none; }
+      &:has(.is-pending:only-child) { background: var(--theme-muted,#666); }
+    }
+    .vacation-day-overlap { position: static; font-size: 10px; }
+  }
 }

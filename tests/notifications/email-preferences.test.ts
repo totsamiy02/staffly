@@ -353,3 +353,18 @@ describe('personal email choices and delivery', {concurrency:false},()=>{
   })
 
 })
+
+it('isolates category settings and pending mail by organization', async () => {
+  const defaults = await configure(owner, { shiftChanges: true })
+  const queue = (organizationId: string) => enqueueEmail(prisma, {
+    organizationId, userId: owner, category: 'shiftChanges', sourceKey: randomUUID(), sourceKind: 'NOTIFICATION',
+  })
+  await queue(org)
+  await queue(other)
+  await saveEmailPreferences(owner, { organizationId: org, revision: defaults.revision, categories: { shiftChanges: false } })
+  await queue(org)
+  assert.equal((await getEmailPreferences(owner, other)).categories.shiftChanges, true)
+  assert.equal(await prisma.emailDelivery.count({ where: { organizationId: org, status: 'PENDING' } }), 0)
+  assert.equal(await prisma.emailDelivery.count({ where: { organizationId: other, status: 'PENDING' } }), 1)
+  await assert.rejects(getEmailPreferences(employee, other), code('EMAIL_ORGANIZATION_UNAVAILABLE'))
+})

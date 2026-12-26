@@ -52,9 +52,9 @@ export default function FormSafetyProvider({ children }: { children: ReactNode }
     const current = pending; pendingRef.current = null; setPending(null); current.resolve(choice)
   }
   const canDraft = pending && !pending.guards.some(item => item.busy) && pending.guards.every(item => !item.dirty || !!item.saveDraft)
-  return <Context.Provider value={{ guards, confirm, notify }}>{children}{pending && <AnimatedOverlay variant="modal" onClose={() => choose('stay')}>{close => <DialogFrame className="confirmation-dialog" title="Есть несохранённые изменения" eyebrow="Изменения формы" onClose={close}>
-    <div className="confirmation-dialog__content"><p>{pending.guards.some(item => item.busy) ? 'Запрос ещё выполняется. Если уйти сейчас, операция может завершиться на сервере. Лучше дождаться результата.' : 'Изменения ещё не отправлены на сервер. При выходе без сохранения они будут удалены.'}</p>
-    {canDraft && <p>Можно оставить черновик на 24 часа в этой вкладке браузера. Он будет удалён при выходе из аккаунта.</p>}
+  return <Context.Provider value={{ guards, confirm, notify }}>{children}{pending && <AnimatedOverlay variant="modal" onClose={() => choose('stay')}>{close => <DialogFrame className="confirmation-dialog draft-confirm" title="Есть несохранённые изменения" onClose={close}>
+    <div className="confirmation-dialog__content"><p>{pending.guards.some(item => item.busy) ? 'Запрос ещё выполняется. Если уйти сейчас, операция может завершиться на сервере. Лучше дождаться результата.' : 'При выходе без сохранения изменения пропадут.'}</p>
+    {canDraft && <p>Черновик хранится в этой вкладке до 24 часов или до выхода из аккаунта.</p>}
     {error && <p className="form-inline-error" role="alert">{error}</p>}
     </div><footer><button className="app-secondary" type="button" onClick={() => choose('stay')}>Продолжить редактирование</button><button className="app-secondary" type="button" onClick={() => choose('discard')}>Выйти без сохранения</button>{canDraft && <button className="app-primary" type="button" onClick={() => choose('draft')}>Сохранить черновик и выйти</button>}</footer>
   </DialogFrame>}</AnimatedOverlay>}</Context.Provider>

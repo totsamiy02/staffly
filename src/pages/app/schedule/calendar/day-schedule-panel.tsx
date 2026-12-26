@@ -1,3 +1,4 @@
+import PagedList from '../../../../component/ui/paged-list.tsx'
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { calculateWorkTime, workTimeStateNames } from '../../../../shared/work-time.ts'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -70,7 +71,7 @@ export default function DaySchedulePanel({ date, timezone, locationName, locatio
       {scheduleReady && (activeTab === 'coverage' ? coverage : <>
         {query && <p className="day-schedule-panel__results" role="status">Найдено: {visibleShifts.length + visibleAbsences.length} из {shifts.length + absences.length}</p>}
         {!visibleShifts.length && !visibleAbsences.length && <div className="day-schedule-panel__empty"><strong>{query ? 'Никого не нашли' : 'Свободный день'}</strong><p>{query ? 'Попробуйте другое имя или должность.' : 'На эту дату смен и отсутствий нет.'}</p>{query && <button type="button" className="app-secondary" onClick={() => setSearch('')}>Сбросить поиск</button>}</div>}
-        {visibleShifts.map(shift => {
+        <PagedList key={date + query} label="Смены за день" items={visibleShifts}>{rows => rows.map(shift => {
           const state = shiftState(shift)
           const start = zonedDateAndTime(shift.scheduledStartAt, timezone)
           const end = zonedDateAndTime(shift.scheduledEndAt, timezone)
@@ -101,8 +102,8 @@ export default function DaySchedulePanel({ date, timezone, locationName, locatio
             {shift.cancellationReason && <p className="day-schedule-card__note">Причина отмены: {shift.cancellationReason}</p>}
             <div className="day-schedule-card__actions">{renderShiftActions(shift)}</div>
           </article>
-        })}
-        {visibleAbsences.length > 0 && <section className="day-schedule-panel__absences" aria-label="Отсутствия"><h3>Отсутствия · {visibleAbsences.length}</h3>{visibleAbsences.map(absence => <article className="day-schedule-absence" key={absence.id}><div className="day-schedule-card__person"><MemberAvatar memberId={absence.memberId} locationId={locationId} name={absence.memberName} url={absence.memberAvatarUrl} className="app-avatar day-schedule-card__avatar" /><div><MemberProfileLink memberId={absence.memberId} locationId={locationId}><strong>{absence.memberName}</strong></MemberProfileLink><p>{absenceNames[absence.type]}</p></div></div><small>{displayDate(absence.startDate)} — {displayDate(absence.endDate)}</small>{canOpenAbsence(absence) && <button type="button" className="app-secondary" onClick={() => onAbsence(absence)}>Открыть отсутствие</button>}</article>)}</section>}
+        })}</PagedList>
+        {visibleAbsences.length > 0 && <section className="day-schedule-panel__absences" aria-label="Отсутствия"><h3>Отсутствия · {visibleAbsences.length}</h3><PagedList items={visibleAbsences} key={date + query} label="Отсутствия за день">{rows => rows.map(absence => <article className="day-schedule-absence" key={absence.id}><div className="day-schedule-card__person"><MemberAvatar memberId={absence.memberId} locationId={locationId} name={absence.memberName} url={absence.memberAvatarUrl} className="app-avatar day-schedule-card__avatar" /><div><MemberProfileLink memberId={absence.memberId} locationId={locationId}><strong>{absence.memberName}</strong></MemberProfileLink><p>{absenceNames[absence.type]}</p></div></div><small>{displayDate(absence.startDate)} — {displayDate(absence.endDate)}</small>{canOpenAbsence(absence) && <button type="button" className="app-secondary" onClick={() => onAbsence(absence)}>Открыть отсутствие</button>}</article>)}</PagedList></section>}
       </>)}
     </div>
     {actions && <footer className="day-schedule-panel__footer">{actions}</footer>}

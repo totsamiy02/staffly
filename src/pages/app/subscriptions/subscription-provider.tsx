@@ -1,3 +1,4 @@
+import FeaturePreview from './feature-preview.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSubscriptionDetails } from '../../../app/subscriptions/queries.ts'
@@ -16,17 +17,6 @@ const benefits: Record<PlanFeature, string> = {
   planning: 'Сравнивайте потребность в сотрудниках с графиком и обсуждайте изменения до публикации.',
   timesheets: 'Сверяйте фактические часы со сменами и фиксируйте табель за период.',
   vacationBalances: 'Следите за остатками дней отпуска у каждого сотрудника.',
-}
-
-function ReportPreview() {
-  return <div className="subscription-gate__preview" aria-hidden="true">
-    <div><strong>Отчёт по сменам · Пример</strong>
-      <span>Сотрудник<span>Смены</span><span>Часы</span></span>
-      <span>Орлова А.<span>12</span><span>96</span></span>
-      <span>Белов И.<span>10</span><span>80</span></span>
-    </div>
-    <b>X</b>
-  </div>
 }
 
 type SubscriptionRefusal = PlanNotice & { organizationId: string; interactive?: boolean }
@@ -93,7 +83,7 @@ export default function SubscriptionProvider({ organization, children }: {
           {close => (
             <DocumentDialog title={title} className="subscription-gate" onClose={close} headerContent={
               <header>
-                {reports && <ReportPreview />}
+                <FeaturePreview {...notice} />
                 <button type="button" aria-label="Закрыть" onClick={close}>×</button>
                 <div className="subscription-gate__caption">
                   {target && <strong>Тариф «{target.name}»</strong>}

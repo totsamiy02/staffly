@@ -5,7 +5,8 @@ import { recordSecurityEvent } from '../security/journal.ts'
 import { randomUUID } from 'node:crypto'
 import type { Prisma, EmailDelivery } from '../../generated/prisma/client.ts'
 import { prisma } from '../db.ts'
-import { normalizeEmailCategories, type EmailCategory } from '../../app/notifications/email-preferences.ts'
+import { receivesMail } from './mail-scope.ts'
+import type { EmailCategory } from '../../app/notifications/email-preferences.ts'
 import { renderEmail, sendPreparedMail, type EmailContent } from './transport.ts'
 import { emailDeliveryPaused, EmailDeliveryPausedError } from './delivery-control.ts'
 import { retryExpiredTransaction } from '../background-task.ts'
@@ -14,7 +15,7 @@ export async function enqueueEmail(tx: Prisma.TransactionClient | typeof prisma,
   if (data.recipientEmail && (data.sourceKind !== 'MANDATORY' || data.category)) throw new Error('A fixed recipient is only allowed for mandatory security mail')
   if (data.category) {
     const user = await tx.user.findUnique({ where: { id: data.userId }, select: { deletedAt: true, emailNotificationsEnabled: true, emailNotificationCategories: true } })
-    if (!user || user.deletedAt || !user.emailNotificationsEnabled || !normalizeEmailCategories(user.emailNotificationCategories)[data.category]) return
+    if (!user || user.deletedAt || !receivesMail(user, data.organizationId, data.category)) return
   }
   const created = await tx.emailDelivery.createMany({ data: [{ userId: data.userId, organizationId: data.organizationId, sourceKey: data.sourceKey, sourceKind: data.sourceKind, sourceId: data.sourceId, category: data.category, recipientEmail: data.recipientEmail, ...(data.content ? { payload: data.content as unknown as Prisma.InputJsonValue } : {}) }], skipDuplicates: true })
   if (created.count && data.availableAt) await tx.$executeRaw`UPDATE email_deliveries SET available_at=${data.availableAt.toISOString()}::timestamptz WHERE source_key=${data.sourceKey}`
@@ -85,7 +86,7 @@ export async function processEmailDeliveries(options: { now?: Date; send?: typeo
       try {
         // Settings and access are rechecked on every attempt, not just when the event was queued.
         const user = await prisma.user.findUnique({ where: { id: job.userId }, select: { email:true,deletedAt:true,emailVerifiedAt:true,emailNotificationsEnabled:true,emailNotificationCategories:true,securityVersion:true } })
-        if (!user || user.deletedAt || !user.emailVerifiedAt || job.category && (!user.emailNotificationsEnabled || !normalizeEmailCategories(user.emailNotificationCategories)[job.category as EmailCategory])) { await finish(job, 'SKIPPED'); continue }
+        if (!user || user.deletedAt || !user.emailVerifiedAt || job.category && !receivesMail(user, job.organizationId, job.category as EmailCategory)) { await finish(job, 'SKIPPED'); continue }
         const { buildDeliveryContent } = await import('./email-content.ts')
         const content = await retryExpiredTransaction('Email content', () => buildDeliveryContent(job, now))
         if (!content) { await finish(job, 'SKIPPED'); continue }

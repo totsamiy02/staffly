@@ -117,7 +117,10 @@ export async function runAttention({ prisma, env, root, output, temporary, start
             await expect(dialog.getByRole('checkbox', { name: /Заявки и задачи/ })).toBeChecked(); await screenshot('reminders');
             await dialog.getByRole('checkbox', { name: /Заявки и задачи/ }).uncheck(); await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
             await expect(dialog).toHaveCount(0);
-            const stored = await prisma.user.findUniqueOrThrow({ where: { id: owner.id } }); assert.equal(stored.emailNotificationCategories.shiftChanges, true); assert.equal(stored.emailNotificationCategories.actionDigest, false);
+            const stored = await prisma.user.findUniqueOrThrow({ where: { id: owner.id } }); assert.equal(stored.emailNotificationCategories.shiftChanges, true); assert.equal(stored.emailNotificationCategories.actionDigest, true);
+            const scoped = stored.emailNotificationCategories.organizations[org.id]
+            assert.equal(scoped.categories.actionDigest, false)
+            assert.equal(scoped.categories.shiftChanges, true)
             await panel.getByRole('button', { name: 'Настроить напоминания' }).click(); await dialog.getByRole('checkbox', { name: /Заявки и задачи/ }).check(); await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click(); await expect(dialog).toHaveCount(0);
           });
           await check('existing task card and completion update the queue', async () => {
