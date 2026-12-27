@@ -1,0 +1,252 @@
+#flow.orgs {
+  padding: 10px 16px 24px;
+  position: relative;
+}
+#flow.orgs .line {
+  margin: 0 0 24px;
+  gap: 8px;
+}
+#flow.orgs .brand {
+  margin-right: auto;
+  font-size: 21px;
+}
+#flow.orgs .brand img {
+  width: 33px;
+  height: 33px;
+}
+#flow.orgs .line button {
+  justify-content: center;
+  min-height: 44px;
+  width: 44px;
+  position: relative;
+  color: var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+}
+#flow.orgs .line .avatar,
+#flow .face {
+  background: var(--tint);
+  color: var(--a);
+  font-weight: 680;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+}
+#flow .overline {
+  font-size: 13px;
+  font-weight: 510;
+  color: var(--sub);
+  margin-bottom: 4px;
+}
+#flow .headingOrg,
+#flow .orgrow,
+#flow .me,
+#flow .sheetHeading,
+#flow .inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#flow .headingOrg {
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+#flow .headingOrg h1 {
+  font-size: clamp(23px, 7vw, 29px);
+  margin: 0;
+  letter-spacing: -1.1px;
+}
+#flow .sect {
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 550;
+  margin: 19px 0 8px 7px;
+}
+#flow .orglogo,
+#flow .face {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  background: var(--tint);
+  color: var(--a);
+  font-weight: 650;
+  font-size: 20px;
+  flex: none;
+  border-radius: 14px;
+}
+#flow .orglogo.blue {
+  background: #deebf8;
+  color: #375578;
+}
+#flow .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 3px;
+}
+#flow .tags b {
+  background: var(--bg);
+  color: var(--sub);
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-weight: 550;
+  font-size: 12px;
+}
+#flow .tags .plan {
+  background: linear-gradient(115deg, #eee1fc, #fbe5da);
+  color: #664474;
+}
+#flow .emptyOrg {
+  padding: 26px 18px 17px;
+  text-align: center;
+  margin: 15px 0 12px;
+}
+#flow .emptyOrg .orglogo {
+  margin: 0 auto 13px;
+}
+#flow .emptyOrg small {
+  font-size: 14px;
+  margin: 7px 0 17px;
+}
+#flow .sheetHeading {
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 19px;
+}
+#flow .sheetHeading button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+#flow .me {
+  margin: 10px 4px 18px;
+}
+#flow .face {
+  border-radius: 50%;
+  width: 52px;
+  height: 52px;
+}
+#flow .me span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#flow .orgPanel .option,
+#flow .orgPanel .switch {
+  margin: 0;
+  min-height: 52px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#flow .orgPanel .option + .option,
+#flow .orgPanel .switch + .switch {
+  border-top: 1px solid var(--hair);
+  border-radius: 0;
+}
+#flow .orgPanel .group {
+  overflow: hidden;
+}
+#flow .orgPanel .danger {
+  color: var(--red);
+  justify-content: center;
+}
+#flow .switch input {
+  appearance: none;
+  width: 47px;
+  height: 28px;
+  background: var(--hair);
+  padding: 3px;
+  border-radius: 99px;
+  margin-left: auto;
+}
+#flow .switch input:before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #1112;
+}
+#flow .switch input:checked {
+  background: #8561a3;
+}
+#flow .switch input:checked:before {
+  transform: translateX(19px);
+}
+#flow.orgs .line button:focus-visible {
+  outline-offset: 0;
+}
+#flow .headingOrg,
+#flow .orgrow,
+#flow .me,
+#flow .sheetHeading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#flow .headingOrg button {
+  width: 44px;
+  height: 44px;
+}
+#flow .orgrow,
+#flow .emptyOrg {
+  background: var(--card);
+  border-radius: 19px;
+  margin: 6px 0;
+}
+#flow .orgrow {
+  padding: 16px;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+#flow .orgrow small,
+#flow .emptyOrg small,
+#flow .me small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+#flow .tags .role-badge {
+  background: var(--bg);
+  color: var(--sub);
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-weight: 550;
+  font-size: 12px;
+}
+#flow .orgPanel {
+  background: var(--bg);
+  color: var(--ink);
+  border: 0;
+  border-radius: 26px 26px 0 0;
+  padding: 0;
+  width: min(100%, 480px);
+  max-width: 100%;
+  margin: auto auto 0;
+  max-height: 85dvh;
+}
+#flow .orgPanel::backdrop {
+  background: #15101d55;
+}
+#flow .panelContent {
+  padding: 10px 16px calc(22px + env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+#flow .panelContent:before {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 5px;
+  border-radius: 8px;
+  background: var(--hair);
+  margin: 0 auto 6px;
+}

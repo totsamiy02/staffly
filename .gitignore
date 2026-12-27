@@ -57,3 +57,4 @@ docs
 *.dump
 *.backup
 *.sql.gz
+/dist-android/

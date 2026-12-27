@@ -28,3 +28,6 @@ dist
 !src/server/.env.example
 .DS_Store
 *.log
+
+android
+dist-android

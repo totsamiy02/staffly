@@ -1,0 +1,70 @@
+import { useEffect, useState, useCallback } from 'react'
+import { createRoot } from 'react-dom/client'
+import Auth from './Auth'
+import Organizations from './Organizations'
+import { Brand } from './controls'
+import { perform, messageOf, codeOf, type Identity } from '../platform/android'
+import './auth.css'
+import './organizations.css'
+
+document.documentElement.dataset.theme =
+  localStorage.getItem('appearance') ??
+  (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+
+export function MobileApp() {
+  const [user, setUser] = useState<Identity | null>()
+  const [notice, setNotice] = useState<string>()
+  const [failure, setFailure] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const exit = useCallback((message: string) => {
+    setNotice(message)
+    setUser(null)
+  }, [])
+  useEffect(() => {
+    perform('restore')
+      .then((result) => setUser(result.user ?? null))
+      .catch((e) => {
+        if (codeOf(e) === '401') exit('Войдите снова.')
+        else setFailure(messageOf(e))
+      })
+  }, [attempt, exit])
+  if (user === undefined)
+    return (
+      <main id="flow">
+        <Brand />
+        {failure ? (
+          <>
+            <p role="alert">{failure}</p>
+            <button
+              className="main"
+              onClick={() => {
+                setFailure('')
+                setAttempt((x) => x + 1)
+              }}
+            >
+              Повторить
+            </button>
+            <button
+              className="link"
+              onClick={() => {
+                void perform('logout').then(
+                  () => exit(''),
+                  () => exit('Сеанс удалён на телефоне.'),
+                )
+              }}
+            >
+              Выйти на этом устройстве
+            </button>
+          </>
+        ) : (
+          <p role="status">Проверяем сеанс…</p>
+        )}
+      </main>
+    )
+  return user ? (
+    <Organizations user={user} onExit={exit} />
+  ) : (
+    <Auth login={notice !== undefined} notice={notice ?? ''} onSuccess={setUser} />
+  )
+}
+createRoot(document.getElementById('root')!).render(<MobileApp />)

@@ -1,3 +1,4 @@
+import { mobilePrefix } from './mobile-session.ts'
 import { createHash, createHmac } from 'node:crypto'
 import { prisma } from '../db.ts'
 import { sessionTransaction } from './session-transaction.ts'
@@ -7,7 +8,8 @@ export const REFRESH_RETRY_MS = 30_000
 export const refreshHash = (token: string) => createHash('sha256').update(token).digest('hex')
 // A retry can reproduce its successor without storing a usable token in the DB.
 function successor(token: string, sessionId: string) {
-  return createHmac('sha384', process.env.JWT_SECRET!).update('staffly-refresh-v1\0').update(sessionId).update('\0').update(token).digest('base64url')
+  const prefix = token.startsWith(mobilePrefix) ? mobilePrefix : ''
+  return prefix + createHmac('sha384', process.env.JWT_SECRET!).update('staffly-refresh-v1\0').update(sessionId).update('\0').update(token).digest('base64url')
 }
 
 export async function rotateRefreshToken(rawToken: string, browserToken: unknown) {
@@ -23,6 +25,8 @@ export async function rotateRefreshToken(rawToken: string, browserToken: unknown
     const session = await tx.authSession.findUnique({ where: { id: identity.id }, include: { user: true } })
     const now = new Date()
     if (!session || session.revokedAt || session.idleExpiresAt <= now || session.absoluteExpiresAt <= now || session.user.deletedAt || !session.user.emailVerifiedAt) return null
+    if (rawToken.startsWith(mobilePrefix) &&
+        (typeof browserToken !== 'string' || session.browserTokenHash !== refreshHash(browserToken))) return null
     if (session.refreshTokenHash === hash) {
       const token = successor(rawToken, session.id)
       await tx.refreshTokenUse.create({ data: { tokenHash: hash, sessionId: session.id, consumedAt: now, expiresAt: session.absoluteExpiresAt } })
@@ -50,7 +54,7 @@ export async function rotateRefreshToken(rawToken: string, browserToken: unknown
   }, { isolationLevel: 'ReadCommitted' }))
 }
 
-export async function revokeRefreshToken(rawToken: string) {
+export async function revokeRefreshToken(rawToken: string, deviceToken?: string) {
   const hash = refreshHash(rawToken)
   return sessionTransaction(() => prisma.$transaction(async tx => {
     const current = await tx.authSession.findUnique({ where: { refreshTokenHash: hash }, select: { id: true, userId: true } })
@@ -62,7 +66,7 @@ export async function revokeRefreshToken(rawToken: string) {
     // A login may have replaced this grant while we waited. The initial token
     // lookup is only an identity hint, never authority to revoke the new grant.
     const session = await tx.authSession.findUnique({ where: { id: identity.id } })
-    if (!session) return false
+    if (!session || (rawToken.startsWith(mobilePrefix) && (!deviceToken || refreshHash(deviceToken) !== session.browserTokenHash))) return false
     if (session.refreshTokenHash !== hash && (await tx.refreshTokenUse.findUnique({ where: { tokenHash: hash } }))?.sessionId !== session.id) return false
     if (!session.revokedAt) await tx.authSession.update({ where: { id: session.id }, data: { revokedAt: new Date(), lastActiveAt: null } })
     await recordSecurityEvent(tx, { action: 'SESSION_REVOKED', userId: session.userId, sessionId: session.id, resourceType: 'SESSION', resourceId: session.id })

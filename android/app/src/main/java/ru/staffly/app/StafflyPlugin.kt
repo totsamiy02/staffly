@@ -1,0 +1,169 @@
+package ru.staffly.app
+
+import android.content.Intent
+import android.net.Uri
+import android.util.Base64
+import java.security.SecureRandom
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.Executors
+
+@CapacitorPlugin(name = "Staffly")
+class StafflyPlugin : Plugin() {
+    // All operations share this queue. Two requests cannot race a token rotation or logout.
+    private val queue = Executors.newSingleThreadExecutor()
+    private val vault by lazy { SessionVault(context) }
+    private val api = StafflyApi()
+    private var access: String? = null
+
+    private var browserLogin: Pair<PluginCall, String>? = null
+    private var pending: String? = null
+
+    private fun authenticate(path: String, data: JSONObject) =
+        accept(api.request("auth/mobile/$path", data))
+
+    private fun accept(session: JSONObject): JSONObject {
+        pending = null
+        vault.save(session)
+        access = session.getString("accessToken")
+        return JSONObject().put("user", session.getJSONObject("user"))
+    }
+
+    private fun refresh(): JSONObject {
+        val grant = vault.read() ?: throw ApiFailure(401, "Войдите в аккаунт.")
+        return try {
+            authenticate("refresh", grant)
+        } catch (error: ApiFailure) {
+            if (error.status == 401) {
+                access = null
+                vault.clear()
+            }
+            throw error
+        }
+    }
+
+    private fun authorized(path: String): JSONObject {
+        val token = access
+        if (token != null) {
+            try {
+                return api.request(path, access = token)
+            } catch (error: ApiFailure) {
+                if (error.status != 401) throw error
+            }
+        }
+        refresh()
+        return api.request(path, access = access)
+    }
+
+    private fun logout(): JSONObject {
+        val grant = vault.read()
+        access = null
+        vault.clear()
+        if (grant != null) api.request("auth/mobile/logout", grant)
+        return JSONObject()
+    }
+
+    private fun document(name: String): JSONObject {
+        val path = when (name) {
+            "privacy" -> "/privacy-policy"
+            "consent" -> "/personal-data-consent"
+            "terms" -> "/terms"
+            else -> throw ApiFailure(400, "Неизвестный документ.")
+        }
+        val url = Uri.parse(BuildConfig.SITE_ORIGIN + path)
+        context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return JSONObject()
+    }
+
+    private fun encoded(bytes: ByteArray) =
+        Base64.encodeToString(bytes, Base64.NO_PADDING or Base64.URL_SAFE or Base64.NO_WRAP)
+
+    private fun startBrowser(call: PluginCall) {
+        if (!api.request("auth/yandex/status").getBoolean("enabled")) {
+            throw ApiFailure(503, "Вход через Яндекс не настроен.")
+        }
+        val verifier = encoded(ByteArray(32).also { SecureRandom().nextBytes(it) })
+        val challenge = encoded(yandexProof(verifier))
+        // The provider callback and this start URL must share the same browser cookie origin.
+        val start = BuildConfig.SITE_ORIGIN.replace("127.0.0.1", "localhost") +
+            "/api/auth/yandex/android/start?challenge=" + challenge
+        browserLogin?.first?.reject("Вход отменён.", "CANCELLED")
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(start)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        browserLogin = Pair(call, verifier)
+    }
+
+    override fun handleOnNewIntent(intent: Intent) {
+        val link = intent.data ?: return
+        if (link.scheme != "ru.staffly.app" || link.host != "oauth" || link.path != "/finish") return
+        queue.execute {
+            val (call, verifier) = browserLogin ?: return@execute
+            browserLogin = null
+            respond(call) {
+                val code = link.getQueryParameter("code") ?: throw ApiFailure(400, "Вход отменён.")
+                val proof = JSONObject().put("code", code).put("verifier", verifier)
+                val result = api.request("auth/yandex/android/exchange", proof)
+                if (result.has("pending")) {
+                    pending = result.getString("pending")
+                    JSONObject().put("email", result.getString("email")).put("mode", result.getString("mode"))
+                } else accept(result)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun perform(call: PluginCall) {
+        val action = call.getString("action")
+        val payload = call.getObject("payload") ?: JSObject()
+        queue.execute {
+            respond(call) {
+                when (action) {
+                    "yandex" -> { startBrowser(call); null }
+                    "cancelYandex" -> {
+                        browserLogin?.first?.reject("Вход отменён.", "CANCELLED")
+                        browserLogin = null
+                        pending = null
+                        JSONObject()
+                    }
+                    "completeYandex" -> {
+                        val secret = pending ?: throw ApiFailure(400, "Начните вход заново.")
+                        accept(api.request("auth/yandex/android/complete", payload, pending = secret))
+                    }
+                    "restore" -> if (vault.read() == null) JSONObject() else refresh()
+                    "versions" -> api.request("public/registration-documents")
+                    "register", "resend-verification", "forgot-password", "reset-password" ->
+                        api.request("auth/$action", payload)
+                    "verify-email", "login" -> authenticate(action, payload)
+                    "organizations" -> authorized("organizations")
+                    "notifications" -> authorized("notifications")
+                    "sessions" -> authorized("auth/sessions")
+                    "logout" -> logout()
+                    "document" -> document(payload.optString("name"))
+                    else -> throw ApiFailure(400, "Неизвестная команда.")
+                }
+            }
+        }
+    }
+
+    private fun respond(call: PluginCall, operation: () -> JSONObject?) {
+        try {
+            val result = operation() ?: return
+            call.resolve(JSObject.fromJSONObject(result))
+        } catch (error: ApiFailure) {
+            call.reject(error.message ?: "Ошибка запроса", error.status.toString())
+        } catch (_: IOException) {
+            call.reject("Нет соединения с сервером Staffly. Повторите попытку.", "NETWORK")
+        } catch (_: Exception) {
+            call.reject("Не удалось выполнить операцию. Попробуйте ещё раз.", "CLIENT")
+        }
+    }
+
+    override fun handleOnDestroy() {
+        queue.shutdown()
+        super.handleOnDestroy()
+    }
+}

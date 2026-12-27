@@ -1,0 +1,392 @@
+:root {
+  --bg: #f6f5f8;
+  --card: white;
+  --ink: #19181e;
+  --sub: #686472;
+  --hair: #e4e1e9;
+  --a: #76539b;
+  --tint: #eee7f6;
+  --solid: #19181d;
+  --on: #fff;
+  --red: #ad304d;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #151518;
+  --card: #222228;
+  --ink: #f0eff3;
+  --sub: #b0abb9;
+  --hair: #3c3944;
+  --a: #c4addc;
+  --tint: #332c40;
+  --solid: #eeebf3;
+  --on: #25212c;
+  --red: #ff9daf;
+}
+#flow,
+#flow * {
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  letter-spacing: -0.25px;
+}
+#flow {
+  font-size: 16px;
+  line-height: 1.35;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 16px 19px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-width: 480px;
+  margin: auto;
+  text-align: left;
+}
+#flow button,
+#flow input {
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  color: var(--a);
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+#flow button:focus-visible,
+#flow input:focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: 2px;
+}
+#flow button:disabled {
+  color: var(--sub);
+  cursor: default;
+}
+#flow .line,
+#flow .brand,
+#flow .cell,
+#flow .pair,
+#flow .check,
+#flow .link,
+#flow .divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#flow .line {
+  justify-content: space-between;
+  min-height: 44px;
+  margin-bottom: 28px;
+}
+#flow .brand {
+  font-size: 23px;
+  font-weight: 720;
+  letter-spacing: -1px;
+  gap: 8px;
+}
+#flow .brand img {
+  width: 37px;
+  height: 37px;
+  border-radius: 12px;
+}
+#flow .line button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  font-weight: 550;
+  font-size: 15px;
+}
+#flow .line small,
+#flow .caption {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+#flow h1 {
+  font-size: 31px;
+  line-height: 1.1;
+  letter-spacing: -1.3px;
+  font-weight: 730;
+  margin: 0 0 9px;
+}
+#flow .lead {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--sub);
+  margin: 0 0 22px;
+  overflow-wrap: anywhere;
+}
+#flow .group {
+  background: var(--card);
+  border-radius: 18px;
+  margin: 0 0 12px;
+}
+#flow .cell {
+  padding: 0 14px;
+  min-height: 56px;
+  color: var(--sub);
+  position: relative;
+  gap: 11px;
+}
+#flow .cell + .cell:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 46px;
+  height: 1px;
+  background: var(--hair);
+}
+#flow .cell:focus-within {
+  box-shadow: inset 0 0 0 2px var(--a);
+  border-radius: 16px;
+}
+#flow .cell input {
+  outline: none;
+  flex: 1;
+  cursor: text;
+  color: var(--ink);
+  width: 100%;
+  height: 48px;
+  font-size: 16px;
+}
+#flow input::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+#flow svg {
+  flex: none;
+  vertical-align: middle;
+}
+#flow .cell button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  margin-right: -7px;
+}
+#flow .check {
+  font-size: 14px;
+  line-height: 1.45;
+  min-height: 44px;
+  gap: 10px;
+}
+#flow .check input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  appearance: none;
+  background: var(--card);
+  border: 1.5px solid var(--hair);
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+}
+#flow .check input:checked {
+  background: var(--a);
+  border-color: var(--a);
+}
+#flow .check input:checked:after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  border: solid var(--card);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+#flow .check button {
+  text-align: left;
+  font-weight: 550;
+}
+#flow .main,
+#flow .ya,
+#flow .option {
+  background: var(--solid);
+  color: var(--on);
+  border-radius: 16px;
+  min-height: 51px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 15px 0 0;
+  padding: 9px;
+}
+#flow .ya,
+#flow .option {
+  background: var(--card);
+  color: var(--ink);
+  margin: 0;
+}
+#flow .ya b {
+  font: 500 18px Arial;
+  border-radius: 50%;
+  background: #e73217;
+  color: white;
+  width: 24px;
+  line-height: 24px;
+  text-align: center;
+}
+#flow .divider {
+  font-size: 13px;
+  color: var(--sub);
+  margin: 18px 0;
+  gap: 14px;
+}
+#flow .divider:before,
+#flow .divider:after {
+  content: '';
+  height: 1px;
+  background: var(--hair);
+  flex: 1;
+}
+#flow .pair {
+  justify-content: center;
+  font-size: 15px;
+  color: var(--sub);
+  gap: 5px;
+  margin: 14px 0;
+}
+#flow .pair button,
+#flow .link {
+  min-height: 44px;
+  font-weight: 600;
+}
+#flow .link {
+  font-size: 15px;
+  margin-left: auto;
+}
+#flow .bottom {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding-top: 16px;
+  font-size: 13px;
+}
+#flow .bottom button {
+  color: var(--sub);
+  min-height: 42px;
+}
+#flow .pin {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+}
+#flow .pin i {
+  font:
+    600 23px/55px -apple-system,
+    Arial;
+  text-align: center;
+  background: var(--card);
+  border-radius: 13px;
+  height: 55px;
+}
+#flow .pin:focus-within i.active {
+  box-shadow: inset 0 0 0 2px var(--a);
+}
+#flow .pin input {
+  cursor: text;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+#flow .resend {
+  font-size: 14px;
+  min-height: 45px;
+  margin: 2px 0 16px;
+}
+#flow .error {
+  color: var(--red);
+  font-size: 14px;
+  margin-top: 8px;
+}
+#flow .error:empty {
+  display: none;
+}
+#flow .option {
+  justify-content: flex-start;
+  padding: 15px;
+  gap: 12px;
+  margin: 0 0 10px;
+  text-align: left;
+  font-size: 15px;
+}
+#flow .option svg {
+  color: var(--a);
+}
+#flow .option svg:last-child {
+  margin-left: auto;
+}
+#flow .option small {
+  display: block;
+  color: var(--sub);
+  margin-top: 4px;
+  font-weight: 400;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #flow {
+    animation: appear 0.18s ease-out;
+  }
+  #flow button {
+    transition: transform 0.16s;
+  }
+  #flow button:active {
+    transform: scale(0.97);
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.5;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+#flow {
+  min-height: 100vh;
+  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+#flow .main:disabled {
+  opacity: 0.68;
+  color: var(--on);
+}
+#flow .lead {
+  margin-top: 0;
+}
+#flow .check span,
+#flow .error {
+  overflow-wrap: anywhere;
+}
+#flow .check input:disabled {
+  opacity: 0.55;
+}
+#flow .pin i {
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 55px;
+}
+#flow .cell input:focus-visible {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,3 +1,4 @@
+import { mobileCredentials, mobileOnly, mobilePrefix, webRefresh } from './auth/mobile-session.ts'
 import { registrationEvidence, registrationVersionFields } from './privacy/registration.ts'
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto'
 import type { NextFunction, Request, Response } from 'express'
@@ -107,8 +108,9 @@ async function accessToken(userId: string, sessionId: string) {
 }
 
 export async function createSession(user: User, request: Request, response: Response) {
-  const rawToken = newToken()
-  const previousToken = request.cookies?.[COOKIE_NAME]
+  const android = response.locals?.android === true
+  const rawToken = (android ? mobilePrefix : '') + newToken()
+  const previousToken = webRefresh(request.cookies?.[COOKIE_NAME])
   const browserCookie = request.cookies?.[BROWSER_COOKIE_NAME]
   const browserToken = typeof browserCookie === 'string' && /^[A-Za-z0-9_-]{64}$/.test(browserCookie) ? browserCookie : newToken()
   const browserTokenHash = digest(browserToken)
@@ -136,6 +138,10 @@ export async function createSession(user: User, request: Request, response: Resp
     await recordSecurityEvent(tx, { action: 'LOGIN', userId: account.id, sessionId: session.id, resourceType: 'SESSION', resourceId: session.id })
     return { session, account }
   }, { isolationLevel: 'ReadCommitted' })))
+  if (android) {
+    return { user: publicUser(account), accessToken: await accessToken(account.id, session.id),
+      refreshToken: rawToken, deviceToken: browserToken }
+  }
   setRefreshCookie(response, rawToken)
   response.cookie(BROWSER_COOKIE_NAME, browserToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: COOKIE_PATH, maxAge: 365 * 24 * 60 * 60 * 1000 })
   return { user: publicUser(account), accessToken: await accessToken(account.id, session.id) }
@@ -188,6 +194,8 @@ export function createAuthRouter({ sendCode = deliverSecurityCode }: { sendCode?
   const router = Router()
   router.use(securityContext, authLimiter, (_request, response, next) => { response.set('Cache-Control', 'no-store'); next() })
 
+  router.post(['/mobile/login', '/mobile/verify-email', '/mobile/refresh', '/mobile/logout'], mobileOnly)
+
   router.post('/register', accountLimiter, async (request, response) => {
     const parsed = registerBody.safeParse(request.body)
     if (!parsed.success) { response.status(400).json({ message: 'Проверьте данные регистрации.', errors: z.flattenError(parsed.error).fieldErrors }); return }
@@ -232,7 +240,7 @@ export function createAuthRouter({ sendCode = deliverSecurityCode }: { sendCode?
     response.status(202).json({ message: sentMessage })
   })
 
-  router.post('/verify-email', accountLimiter, async (request, response) => {
+  router.post(['/verify-email', '/mobile/verify-email'], accountLimiter, async (request, response) => {
     const parsed = verifyBody.safeParse(request.body)
     if (!parsed.success) { response.status(400).json({ message: parsed.error.issues.find(issue => issue.path.includes('password'))?.message ?? 'Укажите код, новый пароль и согласия.' }); return }
     await reserveAuthAttempt('verification-code', parsed.data.email, 10)
@@ -262,7 +270,7 @@ export function createAuthRouter({ sendCode = deliverSecurityCode }: { sendCode?
   router.use('/yandex', createYandexRouter({ createSession, requireAuth, verifyPassword: verifyLoginPassword }))
   router.use('/email-change', createEmailChangeRouter({ requireAuth, verifyPassword: verifyLoginPassword, clearRefreshCookie }))
 
-  router.post('/login', loginLimiter, accountLimiter, async (request, response) => {
+  router.post(['/login', '/mobile/login'], loginLimiter, accountLimiter, async (request, response) => {
     const parsed = loginBody.safeParse(request.body)
     if (!parsed.success) { response.status(400).json({ message: invalidCredentials }); return }
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email } })
@@ -273,21 +281,25 @@ export function createAuthRouter({ sendCode = deliverSecurityCode }: { sendCode?
     response.json(await createSession(user, request, response))
   })
 
-  router.post('/refresh', refreshLimiter, async (request, response) => {
-    const rawToken = request.cookies?.[COOKIE_NAME]
+  router.post(['/refresh', '/mobile/refresh'], refreshLimiter, async (request, response) => {
+    const mobile = response.locals.android
+    const grant = mobile ? mobileCredentials(request) : null
+    const rawToken = mobile ? grant?.refreshToken : webRefresh(request.cookies?.[COOKIE_NAME])
     if (typeof rawToken !== 'string' || rawToken.length > 256) { response.status(401).json({ message: 'Сессия завершена.' }); return }
-    const rotated = await rotateRefreshToken(rawToken, request.cookies?.[BROWSER_COOKIE_NAME])
+    const rotated = await rotateRefreshToken(rawToken, grant?.deviceToken ?? request.cookies?.[BROWSER_COOKIE_NAME])
     if (!rotated) {
       response.status(401).json({ message: 'Сессия завершена.' }); return
     }
     const { session, token } = rotated
-    setRefreshCookie(response, token)
-    response.json({ user: publicUser(session.user), accessToken: await accessToken(session.userId, session.id) })
+    if (!mobile) setRefreshCookie(response, token)
+    response.json({ ...(grant && { refreshToken: token, deviceToken: grant.deviceToken }), user: publicUser(session.user), accessToken: await accessToken(session.userId, session.id) })
   })
 
-  router.post('/logout', async (request, response) => {
-    const rawToken = request.cookies?.[COOKIE_NAME]
-    if (typeof rawToken === 'string' && rawToken.length <= 256 && await revokeRefreshToken(rawToken)) clearRefreshCookie(response)
+  router.post(['/logout', '/mobile/logout'], async (request, response) => {
+    const mobile = response.locals.android
+    const grant = mobile ? mobileCredentials(request) : null
+    const rawToken = mobile ? grant?.refreshToken : webRefresh(request.cookies?.[COOKIE_NAME])
+    if (rawToken && await revokeRefreshToken(rawToken, grant?.deviceToken) && !mobile) clearRefreshCookie(response)
     response.status(204).end()
   })
 
@@ -300,7 +312,7 @@ export function createAuthRouter({ sendCode = deliverSecurityCode }: { sendCode?
   function deviceDetails(userAgent: string | null) {
     const value = userAgent ?? ''
     const device = /iPhone/i.test(value) ? 'iPhone' : /iPad/i.test(value) ? 'iPad' : /Android/i.test(value) ? 'Android' : /Macintosh|Mac OS X/i.test(value) ? 'Mac' : /Windows/i.test(value) ? 'Windows' : /Linux/i.test(value) ? 'Linux' : 'Неизвестное устройство'
-    const browser = /Edg\/|EdgiOS\/|EdgA\//i.test(value) ? 'Microsoft Edge' : /OPR\//i.test(value) ? 'Opera' : /Chrome\/|CriOS\//i.test(value) ? 'Google Chrome' : /Firefox\/|FxiOS\//i.test(value) ? 'Firefox' : /Safari\//i.test(value) ? 'Safari' : 'Браузер'
+    const browser = /^StafflyAndroid\//.test(value) ? 'Staffly' : /Edg\/|EdgiOS\/|EdgA\//i.test(value) ? 'Microsoft Edge' : /OPR\//i.test(value) ? 'Opera' : /Chrome\/|CriOS\//i.test(value) ? 'Google Chrome' : /Firefox\/|FxiOS\//i.test(value) ? 'Firefox' : /Safari\//i.test(value) ? 'Safari' : 'Браузер'
     const kind = /iPhone|iPad|Android|Mobile/i.test(value) ? 'mobile' : 'desktop'
     return { device, browser, kind }
   }

@@ -1,0 +1,99 @@
+import { execFileSync } from 'node:child_process'
+import { writeFileSync, mkdirSync } from 'node:fs'
+import { _android } from 'playwright'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { prisma } from '../../src/server/db.ts'
+import { testServer } from './server.ts'
+
+test('Installed debug APK on a dedicated test emulator', async (t) => {
+  const [device, ...others] = await _android.devices({ omitDriverInstall: true })
+  assert(device && !others.length && device.serial().startsWith('emulator-'))
+  const adb = (...args: string[]) =>
+    execFileSync('adb', ['-s', device.serial(), ...args], { maxBuffer: 12e6 })
+  const pkg = 'ru.staffly.app.debug'
+  const { mail, base, close } = await testServer()
+  const original = adb('reverse', '--list')
+    .toString()
+    .match(/ tcp:3001 (\S+)/)?.[1]
+  t.after(async () => {
+    close()
+    if (original) adb('reverse', 'tcp:3001', original)
+    else adb('reverse', '--remove', 'tcp:3001')
+    await device.close()
+    await prisma.$disconnect()
+  })
+  adb('reverse', 'tcp:3001', 'tcp:' + new URL(base).port)
+  async function launch() {
+    adb('shell', 'am', 'force-stop', pkg)
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    adb('shell', 'am', 'start', '-W', '-n', pkg + '/ru.staffly.app.MainActivity')
+    const page = await (await device.webView({ pkg }, { timeout: 15000 })).page()
+    page.setDefaultTimeout(7500)
+    return page
+  }
+  let page = await launch()
+  const email = 'demo@example.test'
+  const password = 'Mobile test ONLY 853!'
+  const snap = async (name: string) => {
+    await page.waitForTimeout(500)
+    mkdirSync('artifacts/android', { recursive: true })
+    writeFileSync('artifacts/android/' + name + '.png', adb('exec-out', 'screencap', '-p'))
+  }
+  try {
+    await page.locator('input[type=email]').waitFor()
+    if ((await page.locator('.pair button').innerText()) === 'Регистрация')
+      await page.locator('.pair button').click()
+    await page.locator('#terms:enabled').waitFor()
+    await snap('register')
+    await page.locator('input[type=email]').fill(email)
+    await page.check('#terms')
+    await page.check('#consent')
+    await page.click('[type=submit]')
+    await page.locator('[name=code]').waitFor()
+    await snap('verify')
+    await page.fill('[name=code]', mail.get(email)!)
+    await page.fill('[name=password]', password)
+    await page.fill('[name=confirmPassword]', password)
+    await page.click('[type=submit]')
+    await page.getByText('Ваши организации').waitFor()
+    await snap('empty')
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } })
+    await prisma.organization.create({
+      data: {
+        name: 'Маяк',
+        timezone: 'Europe/Moscow',
+        createdByUserId: user.id,
+        members: { create: { userId: user.id, role: 'OWNER' } },
+      },
+    })
+    await page.click('[aria-label="Обновить список"]')
+    await page.getByText('Маяк').waitFor()
+    await snap('organizations')
+    page = await launch()
+    await page.getByText('Маяк').waitFor()
+    await page.click('[aria-label="Настройки аккаунта"]')
+    await snap('settings')
+    await page.getByText('Устройства', { exact: true }).click()
+    await page.getByText('Android · Staffly · Сейчас').waitFor()
+    await page.click('[aria-label="Назад"]')
+    await page.getByText('Выйти из аккаунта', { exact: true }).click()
+    await page.getByText('Выйти', { exact: true }).click()
+    await page.getByText('Забыли пароль?').waitFor()
+    await snap('login')
+    await page.fill('[name=email]', email)
+    await page.fill('[name=password]', password + 'x')
+    await page.click('[type=submit]')
+    await page.getByRole('alert').waitFor()
+    await page.fill('[name=password]', password)
+    await page.click('[type=submit]')
+    await page.getByText('Маяк').waitFor()
+    await page.click('[aria-label="Настройки аккаунта"]')
+    await page.getByText('Выйти из аккаунта', { exact: true }).click()
+    await page.getByText('Выйти', { exact: true }).click()
+    await page.getByText('Забыли пароль?').waitFor()
+  } catch (e) {
+    if (!page.isClosed()) console.log(await page.locator('body').innerText())
+    throw e
+  }
+})

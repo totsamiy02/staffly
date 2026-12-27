@@ -4,7 +4,7 @@ on:
   pull_request:
   merge_group:
   push:
-    branches: [main, diploma-work]
+    branches: [main, diploma-work, 'feature/android-*']
     tags: ['v*']
   workflow_dispatch:
 
@@ -36,6 +36,29 @@ jobs:
       - run: node node_modules/typescript/bin/tsc -p tsconfig.test.json --pretty false
       - name: Validate migration history
         run: npm run ci:migrations
+
+  android:
+    name: Android APK, JVM and UI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Build debug APK and run JVM tests
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
+          npm run android:build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:android:ui
 
   server:
     name: Empty database and server tests
@@ -282,12 +305,13 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [quality, server, browser, layout, security, personnel, production]
+    needs: [quality, android, server, browser, layout, security, personnel, production]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Require every mandatory job to succeed
         env:
+          ANDROID: ${{ needs.android.result }}
           QUALITY: ${{ needs.quality.result }}
           SERVER: ${{ needs.server.result }}
           SECURITY: ${{ needs.security.result }}
@@ -297,6 +321,7 @@ jobs:
           PRODUCTION: ${{ needs.production.result }}
         run: |
           set -euo pipefail
+          test "$ANDROID" = success
           test "$QUALITY" = success
           test "$SERVER" = success
           test "$SECURITY" = success

@@ -45,12 +45,12 @@ function follow(file) {
   reached.add(file)
   for(const entry of graph.get(file) ?? []) follow(entry)
 }
-for(const file of [...files.filter(f=>!f.startsWith('src/')), 'src/main.tsx','src/server/index.ts','src/server/worker.ts','src/server/file-processing/server.ts']) follow(file)
+for(const file of [...files.filter(f=>!f.startsWith('src/')), 'src/main.tsx','src/mobile/main.tsx','src/server/index.ts','src/server/worker.ts','src/server/file-processing/server.ts']) follow(file)
 const scripts = Object.values(manifest.scripts).join(' ').split(/\s+/)
 console.log(JSON.stringify({
   files:files.length,
   unreachable:files.filter(f=>!reached.has(f)&&!f.endsWith('.d.ts')),
   identicalComponents:[...components.values()].filter(group=>group.length>1),
   unreferencedPackages:Object.keys({...manifest.dependencies,...manifest.devDependencies}).filter(name=>
-    !packages.has(name) && !scripts.includes(name) && !name.startsWith('@types/') && !['tsx','sass-embedded'].includes(name))
+    !packages.has(name) && !scripts.includes(name) && !name.startsWith('@types/') && !['tsx','sass-embedded','@capacitor/android'].includes(name))
 },null,2))

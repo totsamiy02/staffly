@@ -1,3 +1,5 @@
+import { androidCallback, androidChallenge, androidExchange } from './android-yandex.ts'
+import { mobileOnly } from './mobile-session.ts'
 import { registrationEvidence, registrationVersionFields } from '../privacy/registration.ts'
 import { recordSecurityEvent } from '../security/journal.ts'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
@@ -41,8 +43,10 @@ function browserAttempt(request: Request) {
   const match = typeof request.cookies?.[cookieName] === 'string' ? /^([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/i.exec(request.cookies[cookieName]) : null
   return match && z.string().uuid().safeParse(match[1]).success ? { id: match[1], browserHash: fingerprint(match[2]) } : null
 }
-async function pending(request: Request) {
-  const browser = browserAttempt(request)
+async function pending(request: Request, android = false) {
+  const grant = android ? request.get('x-staffly-pending')?.match(/^([a-f0-9-]{36})\.([A-Za-z0-9_-]{43})$/) : null
+  const browser = grant && z.string().uuid().safeParse(grant[1]).success
+    ? { id: grant[1], browserHash: fingerprint(grant[2]) } : browserAttempt(request)
   if (!browser) throw expired()
   const record = await prisma.oAuthAttempt.findFirst({ where: { ...browser, purpose: 'LOGIN', userId: null, stage: 'PENDING', expiresAt: { gt: new Date() }, attempts: { lt: 5 } } })
   if (!record) throw expired()
@@ -109,10 +113,10 @@ export function createYandexRouter(dependencies: Dependencies) {
   router.use((_request, response, next) => { response.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); next() })
   router.get('/status', (_request, response) => { response.json({ enabled: Boolean(config()) }) })
 
-  async function start(request: AuthenticatedRequest, response: Response, purpose: Purpose) {
+  async function start(request: AuthenticatedRequest, response: Response, purpose: Purpose, challenge?: string) {
     const settings = config()
     if (!settings) throw new ApiError(503, 'YANDEX_DISABLED', 'Вход через Яндекс пока недоступен.')
-    const input = purpose === 'LINK' ? linkBody.parse(request.body) : startBody.parse(request.body)
+    const input = purpose === 'LINK' ? linkBody.parse(request.body) : startBody.parse(challenge ? {} : request.body)
     const account = purpose !== 'LOGIN' ? await prisma.user.findUniqueOrThrow({ where: { id: request.auth!.userId } }) : null
     if (account) {
       if (purpose === 'LINK') {
@@ -125,7 +129,7 @@ export function createYandexRouter(dependencies: Dependencies) {
     const old = browserAttempt(request)
     if (old) await prisma.oAuthAttempt.deleteMany({ where: old })
     const state = random(), verifier = random(), browserToken = random()
-    const data = { stateHash: fingerprint(state), browserHash: fingerprint(browserToken), codeVerifier: verifier, purpose, returnTo: account && purpose !== 'PASSWORD_SETUP' ? '/app/settings?section=security' : safeReturnTo(input.returnTo, account ? '/app/settings?section=security' : '/app'), ...(account ? { userId: account.id, sessionId: request.auth!.sessionId, securityVersion: account.securityVersion } : {}), expiresAt: new Date(Date.now() + lifetime) }
+    const data = { stateHash: fingerprint(state), browserHash: fingerprint(browserToken), codeVerifier: verifier, purpose: challenge ? 'ANDROID' : purpose, returnTo: challenge ?? (account && purpose !== 'PASSWORD_SETUP' ? '/app/settings?section=security' : safeReturnTo(input.returnTo, account ? '/app/settings?section=security' : '/app')), ...(account ? { userId: account.id, sessionId: request.auth!.sessionId, securityVersion: account.securityVersion } : {}), expiresAt: new Date(Date.now() + lifetime) }
     const record = account ? await prisma.$transaction(async tx => {
       const current = await lockAccount(tx, request.auth!)
       if (current.securityVersion !== account.securityVersion || current.passwordHash !== account.passwordHash) throw securityChanged()
@@ -133,8 +137,14 @@ export function createYandexRouter(dependencies: Dependencies) {
     }) : await prisma.oAuthAttempt.create({ data })
     clearCookie(response)
     response.cookie(cookieName, `${record.id}.${browserToken}`, { ...cookieOptions(), maxAge: lifetime })
-    response.json({ authorizationUrl: yandexAuthorizationUrl(settings, state, verifier, purpose !== 'LOGIN') })
+    const authorizationUrl = yandexAuthorizationUrl(settings, state, verifier, purpose !== 'LOGIN')
+    if (challenge) response.redirect(303, authorizationUrl)
+    else response.json({ authorizationUrl })
   }
+  router.get('/android/start', limiter, (req, res) =>
+    start(req, res, 'LOGIN', androidChallenge.parse(req.query.challenge)))
+  router.post('/android/exchange', mobileOnly, limiter, androidExchange(dependencies.createSession))
+  router.post('/android/complete', mobileOnly)
   router.post('/start', limiter, (request, response) => start(request, response, 'LOGIN'))
   router.post('/link', dependencies.requireAuth, credentialLimiter, limiter, (request, response) => start(request, response, 'LINK'))
   router.post('/password/start', dependencies.requireAuth, limiter, (request, response) => start(request, response, 'PASSWORD_SETUP'))
@@ -155,6 +165,12 @@ export function createYandexRouter(dependencies: Dependencies) {
       if (request.query.error) throw new ApiError(400, 'YANDEX_CANCELLED', 'Вход отменён.')
       const code = z.string().min(1).max(2048).parse(request.query.code)
       const profile = await (dependencies.exchange ?? exchangeYandexCode)(settings, code, record.codeVerifier)
+      if (record.purpose === 'ANDROID') {
+        const redirect = await androidCallback(record, profile)
+        clearCookie(response)
+        response.redirect(303, redirect)
+        return
+      }
       if (record.userId) {
         await assertLinkSession(record, request)
         if (record.purpose === 'LINK') {
@@ -193,6 +209,10 @@ export function createYandexRouter(dependencies: Dependencies) {
     } catch (error) {
       if (record && ownsAttempt) { await prisma.oAuthAttempt.deleteMany({ where: { id: record.id } }).catch(() => undefined); clearCookie(response) }
       await recordSecurityEvent(prisma, { action: record?.userId ? 'CONFIRMATION_FAILED' : 'LOGIN_FAILED', userId: record?.userId, outcome: 'DENIED', reasonCode: record?.userId ? 'INVALID_CONFIRMATION' : 'INVALID_CREDENTIALS' })
+      if (record?.purpose === 'ANDROID' && ownsAttempt) {
+        response.redirect(303, 'ru.staffly.app://oauth/finish?error=cancelled')
+        return
+      }
       const code = error instanceof ApiError ? error.code : 'YANDEX_FAILED'
       const marker = code === 'YANDEX_CANCELLED' ? 'cancelled' : code === 'YANDEX_ALREADY_LINKED' ? 'already-linked' : code === 'YANDEX_EMAIL_REQUIRED' ? 'email-required' : code === 'YANDEX_ACCOUNT_UNAVAILABLE' ? 'account-unavailable' : code === 'YANDEX_WRONG_ACCOUNT' ? 'wrong-account' : code === 'SECURITY_CHANGED' ? 'security-changed' : code === 'YANDEX_EXPIRED' ? 'expired' : 'failed'
       const target = record?.userId ? new URL('/app/settings?section=security', 'https://staffly.invalid') : new URL('/auth', 'https://staffly.invalid')
@@ -214,8 +234,8 @@ export function createYandexRouter(dependencies: Dependencies) {
     response.status(204).end()
   })
 
-  router.post('/complete', credentialLimiter, async (request, response) => {
-    const input = completeBody.parse(request.body), record = await pending(request), profile = profileBody.parse(record.profile)
+  router.post(['/complete', '/android/complete'], credentialLimiter, async (request, response) => {
+    const input = completeBody.parse(request.body), record = await pending(request, response.locals.android), profile = profileBody.parse(record.profile)
     if (!profile.email) throw expired()
     const existing = await prisma.user.findUnique({ where: { email: profile.email } })
     if (existing) {
@@ -253,7 +273,7 @@ export function createYandexRouter(dependencies: Dependencies) {
       catch { /* An optional avatar must never prevent sign-in. Upload remains available in settings. */ }
       result.user = await prisma.user.findUniqueOrThrow({ where: { id: result.user.id } })
     }
-    clearCookie(response)
+    if (!response.locals.android) clearCookie(response)
     const session = await dependencies.createSession(result.user, request, response)
     response.json({ ...(session as object), returnTo: safeReturnTo(record.returnTo) })
   })
