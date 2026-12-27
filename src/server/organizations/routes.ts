@@ -1,24 +1,34 @@
+import { attentionQuery, listAttention } from '../attention/service.ts'
+import {getMemberPersonnel,updateMemberPersonnel} from './member-personnel-service.ts'
+import {personnelBody} from '../../shared/member-personnel.ts'
+import { safeError } from '../security/safe-error.ts'
+import { auditSensitiveAccess } from '../security/journal.ts'
+import { securityHistory } from '../security/history-service.ts'
+import { organizationResources } from '../resources/quotas.ts'
+import { previewDeparture, confirmDeparture, departureCandidates, departureBody, departureScope } from './departure-service.ts'
+import { memberProfile } from './member-profile-service.ts'
+import { listFormerMembers } from './member-archive.ts'
+import { requirePermission } from './access/access.ts'
 import { mediaUrl } from '../storage/image-service.ts'
 import { prisma } from '../db.ts'
-import { getMembership, requireOrganizationRole } from './permissions.ts'
-import { scopedLocationId } from './location-context.ts'
-import { archiveLocation, requestLocationClosure, assignLocationMember, deleteTeam, listLocations, locationOverview, listTeams, locationMemberBody, removeLocationMember, saveLocation, saveTeam, teamBody, transferBody, transferMember } from './location-service.ts'
+import { getMembership } from './access/permissions.ts'
+import { archiveLocation, requestLocationClosure, assignLocationMember, deleteTeam, listLocations, locationOverview, listTeams, locationMemberBody, saveLocation, saveTeam, teamBody, transferBody, transferMember } from './location-service.ts'
 import { locationBody } from './schemas.ts'
 import { listNotificationHistory, readHistoryNotification, updateAllNotifications } from './notification-service.ts'
 import { Router, type Request } from 'express'
-import { rateLimit } from 'express-rate-limit'
+import { accountRateLimit } from '../security/rate-limit.ts'
 import { z } from 'zod'
 import { requireAuth, type AuthenticatedRequest } from '../auth.ts'
-import { deliverOrganizationCreated, deliverOrganizationInvitation, deliverSensitiveActionCode } from '../mail.ts'
+import { deliverOrganizationInvitation, deliverSensitiveActionCode } from '../mail/transport.ts'
 import { ApiError } from '../api-error.ts'
-import { changeMemberRole, createOrganization, getOrganization, listAccountNotifications, listMembers, listMembersPage, listOrganizations, readAccountNotification, removeMember, updateOrganization } from './organization-service.ts'
-import { acceptCodeInvitation, acceptEmailInvitation, createCodeInvitation, createEmailInvitation, listActiveOrganizationInvitations, listPendingInvitations, previewCodeInvitation, previewEmailInvitation, rejectEmailInvitation, revokeInvitation } from './invitation-service.ts'
+import { memberFieldVisible, changeMemberRole, createOrganization, getOrganization, listAccountNotifications, listMembers, listMembersPage, listOrganizations, readAccountNotification, updateOrganization } from './organization-service.ts'
+import { resendEmailInvitation, acceptCodeInvitation, acceptEmailInvitation, createCodeInvitation, createEmailInvitation, listActiveOrganizationInvitations, listPendingInvitations, previewCodeInvitation, previewEmailInvitation, rejectEmailInvitation, revokeInvitation } from './invitation-service.ts'
 import { confirmOrganizationDeletion, confirmOwnershipTransfer, requestOrganizationDeletion, requestOwnershipTransfer } from './sensitive-action-service.ts'
-import { createOrganizationBody, emailInvitationBody, inviteCodeBody, inviteParams, memberListQuery, memberParams, organizationIdParams, ownershipRequestBody, roleBody, sensitiveCodeBody, updateOrganizationBody } from './schemas.ts'
+import { createOrganizationBody, codeInvitationBody, emailInvitationBody, inviteCodeBody, inviteParams, memberListQuery, memberParams, organizationIdParams, ownershipRequestBody, roleBody, sensitiveCodeBody, updateOrganizationBody } from './schemas.ts'
 
 const router = Router()
-const sensitiveLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { code: 'TOO_MANY_REQUESTS', message: 'Слишком много запросов. Попробуйте позже.' } })
-const invitationLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { code: 'TOO_MANY_REQUESTS', message: 'Слишком много приглашений. Попробуйте позже.' } })
+const sensitiveLimiter = accountRateLimit('organization-sensitive', 10, 900000)
+const invitationLimiter = accountRateLimit('invitations', 30, 3600000)
 
 router.use(requireAuth)
 
@@ -31,8 +41,9 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 function auth(request: Request) { return (request as AuthenticatedRequest).auth! }
 
 router.get('/organizations', async (request, response) => response.json({ organizations: await listOrganizations(auth(request).userId) }))
+const notificationFilters = { organizationId: z.string().uuid().optional(), locationId: z.string().uuid().optional(), category: z.enum(['SCHEDULE', 'SHIFT', 'REQUEST', 'ABSENCE', 'ROLE', 'ORGANIZATION', 'DOCUMENT', 'EVENT', 'SUBSCRIPTION']).optional() }
 router.get('/notifications', async (request, response) => {
-  const options = parse(z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.string().max(512).optional(), unread: z.enum(['true', 'false']).optional(), organizationId: z.string().uuid().optional(), locationId: z.string().uuid().optional(), category: z.enum(['SHIFT', 'REQUEST', 'ABSENCE', 'ROLE', 'ORGANIZATION', 'DOCUMENT']).optional() }), request.query)
+  const options = parse(z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.string().max(512).optional(), unread: z.enum(['true', 'false']).optional(), ...notificationFilters }), request.query)
   response.json(await listNotificationHistory(auth(request).userId, auth(request).email, { ...options, unread: options.unread === 'true' }))
 })
 router.post('/notifications/:id/read', async (request, response) => {
@@ -43,7 +54,7 @@ router.post('/notifications/:id/read', async (request, response) => {
 })
 
 router.post('/notifications/read-all', async (request, response) => {
-  const options = parse(z.object({ organizationId: z.string().uuid().optional() }), request.body)
+  const options = parse(z.object(notificationFilters), request.body)
   await updateAllNotifications(auth(request).userId, auth(request).email, options)
   response.status(204).end()
 })
@@ -65,8 +76,12 @@ router.post('/organizations', async (request, response) => {
   const input = parse(createOrganizationBody, request.body)
   const current = auth(request)
   const organization = await createOrganization(current.userId, input)
-  void deliverOrganizationCreated(current.email, organization.name).catch((error) => console.error('Organization-created email failed:', error))
   response.status(201).json({ organization })
+})
+
+router.get('/organizations/:organizationId/attention', async (request, response) => {
+  const { organizationId } = parse(organizationIdParams, request.params)
+  response.json(await listAttention(auth(request).userId, organizationId, parse(attentionQuery, request.query)))
 })
 
 router.get('/organizations/:organizationId', async (request, response) => {
@@ -82,12 +97,40 @@ router.patch('/organizations/:organizationId', async (request, response) => {
 
 router.get('/organizations/:organizationId/members', async (request, response) => {
   const { organizationId } = parse(organizationIdParams, request.params)
+  if (request.query.state === 'former') {
+    const options = parse(z.object({ state:z.literal('former'),page:z.coerce.number().int().min(1).max(100000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(20),search:z.string().trim().max(100).optional(),pointId:z.uuid().optional(),departedFrom:z.iso.date().optional(),departedTo:z.iso.date().optional() }).refine(v=>!v.departedFrom||!v.departedTo||v.departedFrom<=v.departedTo,'Проверьте период исключения.'),request.query)
+    response.set('Cache-Control','private, no-store').json(await listFormerMembers(auth(request).userId,organizationId,options))
+    return
+  }
   const options = parse(memberListQuery, request.query)
-  if (options.page || options.pageSize || options.role || options.search || options.positionId || options.directory || options.pointId) {
+  if (options.accessRoleId || options.page || options.pageSize || options.role || options.search || options.positionId || options.directory || options.pointId) {
     response.json(await listMembersPage(auth(request).userId, organizationId, options))
     return
   }
   response.json({ members: await listMembers(auth(request).userId, organizationId) })
+})
+
+router.get('/organizations/:organizationId/security-history', async (request, response) => {
+  const { organizationId } = parse(organizationIdParams, request.params)
+  const { page } = parse(z.object({ page: z.coerce.number().int().min(1).max(100000).default(1) }), request.query)
+  response.set('Cache-Control', 'private, no-store').json(await securityHistory(auth(request).userId, organizationId, page))
+})
+
+router.get('/organizations/:organizationId/members/:memberId/profile', async (request, response) => {
+  const { organizationId, memberId } = parse(memberParams, request.params)
+  const options = parse(z.object({ month: z.string().regex(/^(20\d{2})-(0[1-9]|1[0-2])$/), page: z.coerce.number().int().min(1).max(100000).default(1), section: z.enum(['overview', 'time', 'documents', 'requests']).default('overview'), kind: z.enum(['personal', 'acknowledgements']).default('personal'), requestState: z.enum(['all', 'pending']).default('all'), summary: z.literal('compact').optional() }), request.query)
+  response.set('Cache-Control', 'private, no-store')
+  response.json(await auditSensitiveAccess({ action: 'MEMBER_PROFILE', userId: auth(request).userId, organizationId, resourceType: 'MEMBER', resourceId: memberId }, () => memberProfile(auth(request).userId, organizationId, memberId, options)))
+})
+
+router.get('/organizations/:organizationId/members/:memberId/personnel', async (request,response)=>{
+ const {organizationId,memberId}=parse(memberParams,request.params)
+ const {historyPage}=parse(z.object({historyPage:z.coerce.number().int().min(1).max(100000).optional()}),request.query)
+ response.set('Cache-Control','private, no-store').json(await auditSensitiveAccess({action:'MEMBER_PROFILE',userId:auth(request).userId,organizationId,resourceType:'MEMBER',resourceId:memberId},()=>getMemberPersonnel(auth(request).userId,organizationId,memberId,historyPage)))
+})
+router.patch('/organizations/:organizationId/members/:memberId/personnel', async (request,response)=>{
+ const {organizationId,memberId}=parse(memberParams,request.params)
+ response.set('Cache-Control','private, no-store').json(await updateMemberPersonnel(auth(request).userId,organizationId,memberId,parse(personnelBody,request.body)))
 })
 
 router.patch('/organizations/:organizationId/members/:memberId/role', async (request, response) => {
@@ -97,16 +140,27 @@ router.patch('/organizations/:organizationId/members/:memberId/role', async (req
   response.json({ member })
 })
 
-router.delete('/organizations/:organizationId/members/:memberId', async (request, response) => {
+router.get('/organizations/:organizationId/members/:memberId/departure', async (request, response) => {
   const { organizationId, memberId } = parse(memberParams, request.params)
-  await removeLocationMember(auth(request).userId, organizationId, scopedLocationId(organizationId)!, memberId)
-  response.status(204).end()
+  const { scope } = parse(z.object({ scope: departureScope }), request.query)
+  response.set('Cache-Control', 'private, no-store')
+  response.json(await previewDeparture(auth(request).userId, organizationId, memberId, scope))
 })
-
-router.delete('/organizations/:organizationId/members/:memberId/organization', async (request, response) => {
+router.get('/organizations/:organizationId/members/:memberId/departure/candidates', async (request, response) => {
   const { organizationId, memberId } = parse(memberParams, request.params)
-  const actor = await getMembership(auth(request).userId, organizationId); requireOrganizationRole(actor.organizationRole, ['OWNER'])
-  await removeMember(auth(request).userId, organizationId, memberId); response.status(204).end()
+  const options = parse(z.object({ scope: departureScope, shiftId: z.uuid(), search: z.string().trim().max(100).default(''), page: z.coerce.number().int().min(1).max(10000).default(1) }), request.query)
+  response.set('Cache-Control', 'private, no-store')
+  response.json(await departureCandidates(auth(request).userId, organizationId, memberId, options.scope, options.shiftId, options.search, options.page))
+})
+router.post('/organizations/:organizationId/members/:memberId/departure', async (request, response) => {
+  const { organizationId, memberId } = parse(memberParams, request.params)
+  response.json(await confirmDeparture(auth(request).userId, organizationId, memberId, parse(departureBody, request.body)))
+})
+// Old clients must review consequences before any destructive action.
+router.delete(['/organizations/:organizationId/members/:memberId', '/organizations/:organizationId/members/:memberId/organization'], async (request, _response) => {
+  const { organizationId } = parse(memberParams, request.params)
+  await getMembership(auth(request).userId, organizationId)
+  throw new ApiError(409, 'DEPARTURE_PREVIEW_REQUIRED', 'Откройте предпросмотр последствий исключения сотрудника.')
 })
 router.post('/organizations/:organizationId/invitations/email', invitationLimiter, async (request, response) => {
   const { organizationId } = parse(organizationIdParams, request.params)
@@ -114,12 +168,22 @@ router.post('/organizations/:organizationId/invitations/email', invitationLimite
   const result = await createEmailInvitation(auth(request).userId, organizationId, email)
   let emailDelivered = true
   try { await deliverOrganizationInvitation(email, result.organizationName, result.inviterName, result.token, result.invitation.expiresAt, result.logoUrl) }
-  catch (error) { emailDelivered = false; console.error('Organization invitation email failed:', error) }
+  catch (error) { emailDelivered = false; console.error('Organization invitation email failed:', safeError(error)) }
   response.status(201).json({ invitation: { id: result.invitation.id, email, expiresAt: result.invitation.expiresAt }, emailDelivered })
 })
+router.post('/organizations/:organizationId/invitations/:invitationId/resend', invitationLimiter, async (request, response) => {
+  const { organizationId, invitationId } = parse(organizationIdParams.extend({ invitationId: z.uuid() }), request.params)
+  const result = await resendEmailInvitation(auth(request).userId, organizationId, invitationId)
+  let emailDelivered = true
+  try { await deliverOrganizationInvitation(result.email, result.organizationName, result.inviterName, result.token, result.expiresAt) }
+  catch { emailDelivered = false }
+  response.json({ emailDelivered })
+})
+
 
 router.post('/organizations/:organizationId/invitations/code', invitationLimiter, async (request, response) => {
   const { organizationId } = parse(organizationIdParams, request.params)
+  parse(codeInvitationBody, request.body ?? {})
   const result = await createCodeInvitation(auth(request).userId, organizationId)
   response.status(201).json({ invitationId: result.invitation.id, code: result.code, expiresAt: result.invitation.expiresAt })
 })
@@ -143,6 +207,16 @@ router.post('/invitations/email/preview', async (request, response) => {
   response.json({ invitation: await previewEmailInvitation(auth(request).email, token) })
 })
 
+router.post('/invitations/code/preview', sensitiveLimiter, async (request, response) => {
+  const { code } = parse(inviteCodeBody, request.body)
+  response.json({ invitation: await previewCodeInvitation(auth(request).userId, code) })
+})
+
+router.post('/invitations/code/accept', sensitiveLimiter, async (request, response) => {
+  const { code } = parse(inviteCodeBody, request.body)
+  response.json(await acceptCodeInvitation(auth(request).userId, auth(request).email, code))
+})
+
 router.post('/invitations/:inviteId/accept', async (request, response) => {
   const { inviteId } = parse(inviteParams, request.params)
   response.json(await acceptEmailInvitation(auth(request).userId, auth(request).email, inviteId))
@@ -154,21 +228,11 @@ router.post('/invitations/:inviteId/reject', async (request, response) => {
   response.status(204).end()
 })
 
-router.post('/invitations/code/preview', sensitiveLimiter, async (request, response) => {
-  const { code } = parse(inviteCodeBody, request.body)
-  response.json({ invitation: await previewCodeInvitation(auth(request).userId, code) })
-})
-
-router.post('/invitations/code/accept', sensitiveLimiter, async (request, response) => {
-  const { code } = parse(inviteCodeBody, request.body)
-  response.json(await acceptCodeInvitation(auth(request).userId, auth(request).email, code))
-})
-
 router.post('/organizations/:organizationId/ownership-transfer/request', sensitiveLimiter, async (request, response) => {
   const { organizationId } = parse(organizationIdParams, request.params)
   const { targetMemberId } = parse(ownershipRequestBody, request.body)
   const result = await requestOwnershipTransfer(auth(request).userId, organizationId, targetMemberId)
-  await deliverSensitiveActionCode('ownership', auth(request).email, result.organizationName, result.code)
+  await deliverSensitiveActionCode('ownership', auth(request).email, result.organizationName, result.code, 'targetName' in result ? result.targetName : undefined)
   response.status(202).json({ message: 'Код подтверждения отправлен владельцу.' })
 })
 
@@ -224,10 +288,11 @@ router.post('/organizations/:organizationId/locations/:locationId/members', asyn
 })
 router.get('/organizations/:organizationId/all-members', async (request, response) => {
   const { organizationId } = parse(organizationIdParams, request.params)
-  await getMembership(auth(request).userId, organizationId)
+  const viewer = await getMembership(auth(request).userId, organizationId)
+  requirePermission(viewer, 'members.view')
   // The organization directory is public to its members, like point calendars.
-  const members = await prisma.organizationMember.findMany({ where: { organizationId, leftAt: null, user: { deletedAt: null } }, select: { id: true, user: { select: { email: true, firstName: true, lastName: true, middleName: true, avatarFileId: true } }, role: true, locationMemberships: { where: { leftAt: null, location: { archivedAt: null } }, select: { locationId: true, role: true } } } })
-  response.json({ members: members.map(m => ({ id: m.id, displayName: [m.user.lastName, m.user.firstName, m.user.middleName].filter(Boolean).join(' ') || m.user.email, email: m.user.email, avatarUrl: mediaUrl(m.user.avatarFileId), role: m.role, locations: m.locationMemberships })) })
+  const members = await prisma.organizationMember.findMany({ where: { organizationId, leftAt: null, user: { deletedAt: null }, ...(!viewer.owner ? {OR:[{locationMemberships:{some:{leftAt:null,locationId:{in:viewer.permissionLocations['members.view']}}}},{accessAssignments:{some:{locationId:{in:viewer.permissionLocations['members.view']}}}},{accessRoleId:{not:null}}]} : {}) }, select: { id: true, workEmail:true,accessConfigured:true, accessRoleId:true, accessAssignments:{select:{locationId:true}}, user: { select: { email: true, firstName: true, lastName: true, middleName: true, avatarFileId: true } }, role: true, locationMemberships: { where: { leftAt: null, location: { archivedAt: null } }, select: { locationId: true, role: true } } } })
+  response.json({ members: members.map(m => ({ id: m.id, displayName: [m.user.lastName, m.user.firstName, m.user.middleName].filter(Boolean).join(' ') || (memberFieldVisible(viewer,m,'members.contacts') ? m.user.email.split('@')[0]||'Участник организации' : 'Участник организации'), email: memberFieldVisible(viewer, m, 'members.contacts') ? m.workEmail??'' : '', avatarUrl: mediaUrl(m.user.avatarFileId), role: m.role, locations: m.locationMemberships })) })
 })
 router.get('/organizations/:organizationId/teams', async (request, response) => response.json({ teams: await listTeams(auth(request).userId, parse(organizationIdParams, request.params).organizationId) }))
 router.post('/organizations/:organizationId/teams', async (request, response) => response.status(201).json({ team: await saveTeam(auth(request).userId, parse(organizationIdParams, request.params).organizationId, null, parse(teamBody, request.body)) }))
@@ -243,7 +308,12 @@ router.post('/organizations/:organizationId/transfers', async (request, response
 router.get('/organizations/:organizationId/transfers', async (request, response) => {
   const { organizationId } = parse(organizationIdParams, request.params)
   const actor = await getMembership(auth(request).userId, organizationId)
-  requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
+  requirePermission(actor, 'members.assign')
   response.json({ transfers: await prisma.locationTransfer.findMany({ where: { organizationId, OR: [{ fromLocationId: actor.locationId }, { toLocationId: actor.locationId }] }, include: { member: { include: { user: { select: { firstName: true, lastName: true, email: true } } } }, fromLocation: { select: { name: true } }, toLocation: { select: { name: true } } }, orderBy: { createdAt: 'desc' }, take: 100 }) })
 })
+router.get('/organizations/:organizationId/resources', requireAuth, async (request, response) => {
+  const { organizationId } = organizationIdParams.parse(request.params)
+  response.set('Cache-Control','private, no-store').json(await organizationResources((request as AuthenticatedRequest).auth!.userId, organizationId))
+})
+
 export default router

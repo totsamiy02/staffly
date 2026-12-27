@@ -1,21 +1,26 @@
 import { liveQueryOptions } from '../live-query.ts'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../auth/auth-context.tsx'
-import type { RequestDetail, RequestList, RequestStatus, RequestType } from './types.ts'
-import type { OrganizationRole } from '../organizations/types.ts'
+import type { RequestDetail, RequestList, RequestStatus, RequestTypesResponse } from './types.ts'
+import type { OrganizationRole, OrganizationSummary } from '../organizations/types.ts'
 
-export function useRequestTypes(organizationId: string, includeInactive = false) {
+export function useRequestTypes(organizationId: string, includeInactive = false, enabled = true) {
   const { locationId, apiRequest } = useAuth()
-  return useQuery({ ...liveQueryOptions, queryKey: ['request-types', organizationId, includeInactive, locationId], queryFn: () => apiRequest<{ types: RequestType[] }>(`/organizations/${organizationId}/request-types${includeInactive ? '?includeInactive=true' : ''}`) })
+  return useQuery({ ...liveQueryOptions, enabled, queryKey: ['request-types', organizationId, includeInactive, locationId], queryFn: () => apiRequest<RequestTypesResponse>(`/organizations/${organizationId}/request-types${includeInactive ? '?includeInactive=true' : ''}`) })
 }
 
-export function useRequests(organizationId: string, scope: 'mine' | 'incoming' | 'history' | 'staffing', filters: { pointId?: string; page: number; status?: RequestStatus; typeId?: string; memberId?: string; role?: OrganizationRole; from?: string; to?: string; search?: string }) {
-  const { locationId, apiRequest } = useAuth()
+export function useRequests(organization: OrganizationSummary, scope: 'mine' | 'incoming' | 'history' | 'staffing', filters: { pointId?: string; page: number; status?: RequestStatus; typeId?: string; memberId?: string; role?: OrganizationRole; roleId?:string; from?: string; to?: string; search?: string }) {
+  const { locationId: requestedLocation, apiRequest } = useAuth()
+  const organizationId = organization.id
+  // The selected default may not have been written to tab storage yet.
+  const locationId = requestedLocation ?? organization.locationId
   const query = new URLSearchParams({ page: String(filters.page), pageSize: '20' })
+  if (locationId) query.set('locationId', locationId)
   if (filters.pointId) query.set('pointId', filters.pointId)
   if (filters.status) query.set('status', filters.status)
   if (filters.typeId) query.set('typeId', filters.typeId)
   if (filters.memberId) query.set('memberId', filters.memberId)
+  if(filters.roleId)query.set('roleId',filters.roleId)
   if (filters.role) query.set('role', filters.role)
   if (filters.from) query.set('from', filters.from)
   if (filters.to) query.set('to', filters.to)
@@ -25,5 +30,5 @@ export function useRequests(organizationId: string, scope: 'mine' | 'incoming' |
 
 export function useRequestDetail(organizationId: string, requestId: string | null) {
   const { locationId, apiRequest } = useAuth()
-  return useQuery({ ...liveQueryOptions, queryKey: ['request', organizationId, requestId, locationId], queryFn: () => apiRequest<RequestDetail>(`/organizations/${organizationId}/requests/${requestId}`), enabled: Boolean(requestId) })
+  return useQuery({ ...liveQueryOptions, queryKey: ['request', organizationId, requestId, locationId], queryFn: ({ signal }) => apiRequest<RequestDetail>(`/organizations/${organizationId}/requests/${requestId}?context=request`, { signal }), enabled: Boolean(requestId) })
 }

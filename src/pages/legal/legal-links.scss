@@ -1,0 +1,20 @@
+// Text links share a neutral treatment. Menus, buttons and cards supply their own affordance.
+:is(.staffly-text-link, .legal-document a:not(.app-primary), .pricing__footnote a,
+  .auth__legal a, .auth__check a,
+  .account-data-lifecycle a, a.profile-details__action,
+  .login-methods__notice a, .published-content a, .organization-public-card a,
+  .organization-info__value a, .organization-info__footer > a, .schedule-display-options a,
+  .absence-conflicts a, .request-builder-intro a, .vacation-collection a, .vacation-collection-help,
+  .request-file-row__name a, .notification-item__cta, .notification-panel__footer > a,
+  .notification-mail-settings, .guide-breadcrumbs a, .guide-article-foot a,
+  .guide-article-section h2 > a, .guide-quick-links a, .file-preview-prose a,
+  .password-reminder > a, .password-reminder-dialog__recovery, .member-profile-contacts a,
+  .member-personnel a) {
+  color: var(--theme-text-strong, #232127);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 3px;
+
+  &:hover { background-color: var(--theme-raised, #efedf1); }
+  &:focus-visible { outline: 2px solid var(--theme-focus, #76539b); outline-offset: 3px; }
+}
