@@ -1,16 +1,50 @@
 import { once } from 'node:events'
 import cookieParser from 'cookie-parser'
 import express from 'express'
-import { createAuthRouter } from '../../src/server/auth.ts'
+import { createYandexRouter } from '../../src/server/auth/yandex-routes.ts'
+import { createSession, requireAuth, verifyLoginPassword, createAuthRouter } from '../../src/server/auth.ts'
 import { ApiError } from '../../src/server/api-error.ts'
 import organizations from '../../src/server/organizations/routes.ts'
 import { publicContentRouter } from '../../src/server/public-content.ts'
 
-export async function testServer(port = 0) {
+export async function testServer(port = 0, providerEmail?: string) {
   if (process.env.ISOLATED_TEST_CLUSTER !== 'true') throw new Error('Disposable database required')
   const mail = new Map<string, string>()
   const app = express()
   app.use(express.json(), cookieParser())
+  if (providerEmail) {
+    // Keep every redirect inside the emulator. Only the provider is simulated.
+    app.use('/api/auth/yandex/android/start', (_req, res, next) => {
+      const location = res.location.bind(res)
+      res.location = (address: string) => {
+        const url = new URL(address)
+        if (url.origin !== 'https://oauth.yandex.ru') throw new Error('Unexpected provider')
+        return location('/api/auth/yandex/callback?code=local&state=' + url.searchParams.get('state'))
+      }
+      next()
+    })
+    app.use(
+      '/api/auth/yandex',
+      createYandexRouter({
+        createSession,
+        requireAuth,
+        verifyPassword: verifyLoginPassword,
+        config: () => ({
+          clientId: 'test',
+          clientSecret: 'test',
+          origin: 'http://localhost:5173',
+          redirectUri: 'http://localhost:5173/api/auth/yandex/callback',
+        }),
+        exchange: async () => ({
+          subject: 'emulator-test',
+          email: providerEmail,
+          firstName: null,
+          lastName: null,
+          avatarId: null,
+        }),
+      }),
+    )
+  }
   app.use('/api/public', publicContentRouter)
   app.use(
     '/api/auth',

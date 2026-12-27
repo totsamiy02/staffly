@@ -56,7 +56,7 @@
     "android:web": "tsc -p tsconfig.android.json && vite build --config vite.android.config.ts",
     "android:build": "node scripts/android.mjs build",
     "android:run": "node scripts/android.mjs run",
-    "test:android:api": "npm run test:isolated -- --test-file=tests/android/session.test.ts,tests/android/yandex.test.ts",
+    "test:android:api": "npm run test:isolated -- --test-file=tests/android/session.test.ts,tests/android/isolation.test.ts,tests/android/yandex.test.ts",
     "test:android:ui": "node tests/android/ui.mjs"
   },
   "dependencies": {

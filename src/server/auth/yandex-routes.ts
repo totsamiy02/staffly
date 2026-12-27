@@ -1,4 +1,5 @@
 import { androidCallback, androidChallenge, androidExchange } from './android-yandex.ts'
+import { sessionTransaction } from './session-transaction.ts'
 import { mobileOnly } from './mobile-session.ts'
 import { registrationEvidence, registrationVersionFields } from '../privacy/registration.ts'
 import { recordSecurityEvent } from '../security/journal.ts'
@@ -48,7 +49,7 @@ async function pending(request: Request, android = false) {
   const browser = grant && z.string().uuid().safeParse(grant[1]).success
     ? { id: grant[1], browserHash: fingerprint(grant[2]) } : browserAttempt(request)
   if (!browser) throw expired()
-  const record = await prisma.oAuthAttempt.findFirst({ where: { ...browser, purpose: 'LOGIN', userId: null, stage: 'PENDING', expiresAt: { gt: new Date() }, attempts: { lt: 5 } } })
+  const record = await prisma.oAuthAttempt.findFirst({ where: { ...browser, purpose: android ? 'ANDROID' : 'LOGIN', userId: null, stage: 'PENDING', expiresAt: { gt: new Date() }, attempts: { lt: 5 } } })
   if (!record) throw expired()
   return record
 }
@@ -137,7 +138,7 @@ export function createYandexRouter(dependencies: Dependencies) {
     }) : await prisma.oAuthAttempt.create({ data })
     clearCookie(response)
     response.cookie(cookieName, `${record.id}.${browserToken}`, { ...cookieOptions(), maxAge: lifetime })
-    const authorizationUrl = yandexAuthorizationUrl(settings, state, verifier, purpose !== 'LOGIN')
+    const authorizationUrl = yandexAuthorizationUrl(settings, state, verifier, Boolean(challenge) || purpose !== 'LOGIN')
     if (challenge) response.redirect(303, authorizationUrl)
     else response.json({ authorizationUrl })
   }
@@ -247,9 +248,9 @@ export function createYandexRouter(dependencies: Dependencies) {
     } else if (!input.consentData || !input.consentTerms) throw new ApiError(400, 'CONSENT_REQUIRED', 'Подтвердите согласие на обработку данных и ознакомление с соглашением.')
     let result: { user: User; created: boolean }
     try {
-      result = await prisma.$transaction(async tx => {
+      result = await sessionTransaction(() => prisma.$transaction(async tx => {
         await tx.$queryRaw`SELECT id FROM oauth_attempts WHERE id = ${record.id}::uuid FOR UPDATE`
-        const current = await tx.oAuthAttempt.findFirst({ where: { id: record.id, browserHash: record.browserHash, purpose: 'LOGIN', userId: null, stage: 'PENDING', expiresAt: { gt: new Date() }, attempts: { lt: 5 } } })
+        const current = await tx.oAuthAttempt.findFirst({ where: { id: record.id, browserHash: record.browserHash, purpose: record.purpose, userId: null, stage: 'PENDING', expiresAt: { gt: new Date() }, attempts: { lt: 5 } } })
         if (!current) throw expired()
         if (existing) await tx.$queryRaw`SELECT id FROM users WHERE id = ${existing.id}::uuid FOR UPDATE`
         const account = await tx.user.findUnique({ where: { email: profile.email! } })
@@ -263,7 +264,7 @@ export function createYandexRouter(dependencies: Dependencies) {
         if (account) { await invalidateSecurityChallenges(tx, user.id); await revokeOtherSessions(tx, user.id) }
         await queueAccountSecurityEvent(tx, user.id, 'YANDEX_LINKED')
         return { user, created: !account }
-      }, { isolationLevel: 'Serializable' })
+      }, { isolationLevel: 'Serializable' }))
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') throw conflict()
       throw error

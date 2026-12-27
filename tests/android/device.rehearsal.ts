@@ -4,6 +4,7 @@ import { _android } from 'playwright'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { prisma } from '../../src/server/db.ts'
+import { passwordHash } from '../../src/server/auth/passwords.ts'
 import { testServer } from './server.ts'
 
 test('Installed debug APK on a dedicated test emulator', async (t) => {
@@ -70,7 +71,13 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await page.click('[aria-label="Обновить список"]')
     await page.getByText('Маяк').waitFor()
     await snap('organizations')
+    // A failed refresh must preserve the encrypted session without displaying stale data.
+    adb('reverse', 'tcp:3001', 'tcp:1')
     page = await launch()
+    await page.getByRole('alert').waitFor({ timeout: 25000 })
+    assert.equal(await page.getByText('Маяк').count(), 0)
+    adb('reverse', 'tcp:3001', 'tcp:' + new URL(base).port)
+    await page.getByText('Повторить', { exact: true }).click()
     await page.getByText('Маяк').waitFor()
     await page.click('[aria-label="Настройки аккаунта"]')
     await snap('settings')
@@ -92,6 +99,30 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await page.getByText('Выйти из аккаунта', { exact: true }).click()
     await page.getByText('Выйти', { exact: true }).click()
     await page.getByText('Забыли пароль?').waitFor()
+    const secondEmail = 'second@example.test'
+    const second = await prisma.user.create({
+      data: { email: secondEmail, emailVerifiedAt: new Date(), passwordHash: await passwordHash(password) },
+    })
+    await prisma.organization.create({
+      data: {
+        name: 'Север',
+        timezone: 'Europe/Moscow',
+        createdByUserId: second.id,
+        members: { create: { userId: second.id, role: 'OWNER' } },
+      },
+    })
+    await page.fill('[name=email]', secondEmail)
+    await page.fill('[name=password]', password)
+    await page.click('[type=submit]')
+    await page.getByText('Север').waitFor()
+    assert.equal(await page.getByText('Маяк').count(), 0)
+    page = await launch()
+    await page.getByText('Север').waitFor()
+    assert.equal(await page.getByText('Маяк').count(), 0)
+    await prisma.authSession.updateMany({ where: { userId: second.id }, data: { revokedAt: new Date() } })
+    await page.click('[aria-label="Обновить список"]')
+    await page.getByText('Забыли пароль?').waitFor()
+    assert.equal(await page.getByText('Север').count(), 0)
   } catch (e) {
     if (!page.isClosed()) console.log(await page.locator('body').innerText())
     throw e

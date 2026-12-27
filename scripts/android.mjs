@@ -20,6 +20,7 @@ run('npm', ['run', 'android:web'])
 run('npx', ['cap', 'sync', 'android'])
 // Avoid iCloud duplicating Gradle intermediates while a task is writing them.
 const args = [':app:assembleDebug', ':app:testDebugUnitTest', '--max-workers=4']
+if (mode === 'provider') args.push(':app:assembleDebugAndroidTest')
 const cloud = process.platform === 'darwin' && process.cwd().includes('/Mobile Documents/')
 const id = createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16)
 const cache = join(homedir(), 'Library/Caches/Staffly', id)
@@ -35,4 +36,11 @@ if (mode === 'run') {
   for (const port of [3001, 5173]) run(adb, ['reverse', 'tcp:' + port, 'tcp:' + port])
   run(adb, ['install', '-r', join(output, 'app-debug.apk')])
   run(adb, ['shell', 'am', 'start', '-n', 'ru.staffly.app.debug/ru.staffly.app.MainActivity'])
+}
+
+if (mode === 'provider') {
+  const adb = join(sdk, 'platform-tools/adb')
+  const testDir = cloud ? join(cache, 'app') : 'android/app/build'
+  run(adb, ['-e', 'install', '-r', join(output, 'app-debug.apk')])
+  run(adb, ['-e', 'install', '-r', join(testDir, 'outputs/apk/androidTest/debug/app-debug-androidTest.apk')])
 }

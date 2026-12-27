@@ -51,16 +51,32 @@ export function androidExchange(
     if (identity) {
       const consumed = await prisma.oAuthAttempt.deleteMany({ where: { ...where, id: record.id } })
       if (!consumed.count) throw expired()
+      if (identity.user.deletedAt || !identity.user.emailVerifiedAt) {
+        throw new ApiError(403, 'YANDEX_ACCOUNT_UNAVAILABLE', 'Аккаунт недоступен.')
+      }
+      const updated = await prisma.authIdentity.updateMany({
+        where: { id: identity.id, userId: identity.user.id, provider: 'yandex', subject: profile.subject },
+        data: { lastLoginAt: new Date() },
+      })
+      if (!updated.count) throw expired()
       res.json(await createSession(identity.user, req, res))
       return
     }
     if (!profile.email) throw new ApiError(400, 'YANDEX_EMAIL_REQUIRED', 'Яндекс не передал почту.')
     const account = await prisma.user.findUnique({ where: { email: profile.email } })
+    if (account && (!account.emailVerifiedAt || account.deletedAt || !account.passwordHash)) {
+      await prisma.oAuthAttempt.deleteMany({ where: { ...where, id: record.id } })
+      throw new ApiError(
+        403,
+        'YANDEX_CONFIRM_ACCOUNT',
+        'Сначала войдите в Staffly прежним способом или завершите подтверждение почты.',
+      )
+    }
     const secret = randomBytes(32).toString('base64url')
     const claimed = await prisma.oAuthAttempt.updateMany({
       where: { ...where, id: record.id },
       data: {
-        purpose: 'LOGIN',
+        purpose: 'ANDROID',
         stage: 'PENDING',
         returnTo: '/app',
         browserHash: digest(secret),
