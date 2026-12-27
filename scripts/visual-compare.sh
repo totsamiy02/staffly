@@ -2,6 +2,13 @@
 # Run both revisions with the same Chrome, API, fixture and dependency versions.
 set -euo pipefail
 base=$(git rev-parse --verify --end-of-options "${1:-HEAD}^{commit}")
+# The pre-squash main predates public/ and the components imported by controls.tsx.
+# Only for this transition, reuse the exact baseline of the green diploma-work
+# run 52001609435. Full Chrome checkout includes that branch. Fail if unavailable.
+if [[ "$base" == ab49c30696aa7364fe7c04e8dde8e6056e91c7c2 ]]; then
+  echo "Legacy main $base lacks the visual harness dependencies; using the release baseline."
+  base=$(git rev-parse --verify '7131357f95df5e9ad934919416b7b12c47b990e0^{commit}')
+fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 git archive "$base" src public index.html | tar -xf - -C "$scratch"
