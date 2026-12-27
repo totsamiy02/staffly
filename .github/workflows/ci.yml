@@ -1,0 +1,327 @@
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main, diploma-work]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Build and lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run audit:code
+      - run: npm run build
+      - run: node node_modules/typescript/bin/tsc -p tsconfig.test.json --pretty false
+      - name: Validate migration history
+        run: npm run ci:migrations
+
+  server:
+    name: Empty database and server tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install PostgreSQL 18 binaries
+        run: bash scripts/ci/install-postgres.sh
+      - run: npx prisma generate
+      - name: Apply all migrations to a fresh cluster and run server tests
+        run: npm run test:isolated -- --pg-bin=/usr/lib/postgresql/18/bin --quiet=true
+      - name: Save test diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/tests/
+          retention-days: 7
+          if-no-files-found: warn
+
+  browser:
+    name: Admin ${{ matrix.suite }} / ${{ matrix.theme }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        suite: [monitoring, privacy, management, operations, workflow, polish, review-fixes, service]
+        theme: [light, dark]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Use the Ubuntu archive for WebKit system packages
+        if: matrix.suite == 'service'
+        run: bash scripts/ci/use-ubuntu-archive.sh
+      - run: bash scripts/ci/install-postgres.sh
+      - run: npx prisma generate
+      - name: Install Chromium
+        if: matrix.suite != 'service'
+        run: npx playwright install --with-deps chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Install browsers for service workflows
+        if: matrix.suite == 'service'
+        run: |
+          bash scripts/ci/install-webkit-dependencies.sh chromium firefox webkit
+          npx playwright install chromium firefox webkit
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Verify admin workflows on desktop and phone
+        run: node --import tsx tests/performance/load-test.mjs --profile=admin --admin-suite="$ADMIN_SUITE" --theme="$ADMIN_THEME" --browsers="$ADMIN_BROWSERS" --viewports=desktop,mobile --pg-bin=/usr/lib/postgresql/18/bin --quiet=true --output=artifacts/tests/admin-ui
+        env:
+          ADMIN_SUITE: ${{ matrix.suite }}
+          ADMIN_THEME: ${{ matrix.theme }}
+          ADMIN_BROWSERS: ${{ matrix.suite == 'service' && 'chrome,firefox,webkit' || 'chrome' }}
+          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Save browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: admin-ui-${{ matrix.suite }}-${{ matrix.theme }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/tests/admin-ui/
+          retention-days: 7
+          if-no-files-found: warn
+
+  layout:
+    name: Admin layout / ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.engine == 'webkit' && 35 || 25 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chrome
+            engine: chromium
+          - browser: firefox
+            engine: firefox
+          - browser: webkit
+            engine: webkit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ matrix.browser == 'chrome' && '0' || '1' }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Use the Ubuntu archive for WebKit system packages
+        if: matrix.engine == 'webkit'
+        run: bash scripts/ci/use-ubuntu-archive.sh
+      - run: bash scripts/ci/install-postgres.sh
+      - run: npx prisma generate
+      - run: |
+          if [[ "$PLAYWRIGHT_ENGINE" == webkit ]]; then
+            bash scripts/ci/install-webkit-dependencies.sh webkit
+            npx playwright install webkit
+          else
+            npx playwright install --with-deps "$PLAYWRIGHT_ENGINE"
+          fi
+        env:
+          PLAYWRIGHT_ENGINE: ${{ matrix.engine }}
+          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Verify fixed navigation and admin pages across viewport sizes
+        run: node --import tsx tests/performance/load-test.mjs --profile=admin --admin-suite=layout --browsers="$ADMIN_BROWSER" --viewports=desktop --pg-bin=/usr/lib/postgresql/18/bin --quiet=true --output=artifacts/tests/admin-layout
+        env:
+          ADMIN_BROWSER: ${{ matrix.browser }}
+          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Verify public pages, consent, keyboard access and shared profile menu
+        run: |
+          set -euo pipefail
+          for theme in light dark; do
+            npm run test:interface:public -- --loading="${{ matrix.browser == 'chrome' }}" --browsers="$ADMIN_BROWSER" --theme="$theme" --pg-bin=/usr/lib/postgresql/18/bin --output="artifacts/tests/public-interface/$theme"
+          done
+        env:
+          ADMIN_BROWSER: ${{ matrix.browser }}
+          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Validate stylesheet declarations and custom properties
+        if: matrix.browser == 'chrome'
+        run: npm run lint:styles
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Compare desktop and mobile screenshots with the base revision
+        if: matrix.browser == 'chrome'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            BASE_SHA=HEAD^
+          fi
+          npm run test:visual -- "$BASE_SHA" --pg-bin=/usr/lib/postgresql/18/bin
+      - name: Save layout diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: admin-layout-${{ matrix.browser }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            artifacts/tests/admin-layout/
+            artifacts/tests/public-interface/
+            artifacts/tests/visual-*/
+          retention-days: 7
+          if-no-files-found: warn
+
+  security:
+    name: Security
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+
+  personnel:
+    name: ${{ matrix.suite }} / ${{ matrix.theme }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [light, dark]
+        suite: [Personnel, Workspace]
+    env:
+      PERSONNEL_THEME: ${{ matrix.theme }}
+      PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/ci/install-postgres.sh
+      - run: npx prisma generate
+      - run: npx playwright install --with-deps chromium
+      - name: Verify owner, manager and employee lifecycle
+        if: matrix.suite == 'Personnel'
+        run: npm run test:personnel -- --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel
+      - name: Verify organization creation, profiles and error layout
+        if: matrix.suite == 'Personnel'
+        run: node --import tsx tests/performance/load-test.mjs --profile=organization-profile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/organization-profile
+      - name: Verify shared modals, request settings and document folders
+        if: matrix.suite == 'Workspace'
+        run: node --import tsx tests/performance/load-test.mjs --profile=workspace --checks="modal layouts,modal close protection,network error retains event,constructor protects,lifecycle:,system request folder,unified library" --browsers=chrome --viewports=desktop,mobile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/forms
+      - name: Verify forms, requests, events, planning, tabs, plans and scoped roles
+        if: matrix.suite == 'Workspace'
+        run: |
+          for checks in 'daily:' 'multitab:' 'forms:' 'request-submit:' 'planning:,shift-offers:' 'event-audience:' 'release-boundaries:'; do
+            node --import tsx tests/performance/load-test.mjs --profile=workspace --checks="$checks" --browsers=chrome --viewports=desktop,mobile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output="artifacts/tests/personnel/workspace-${checks%%:*}"
+          done
+      - name: Verify network failure recovery
+        if: matrix.suite == 'Workspace'
+        run: node --import tsx tests/performance/load-test.mjs --profile=workspace --checks="network failures:" --browsers=chrome --viewports=desktop,mobile --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/network
+      - name: Verify timesheet closure, corrections and accounting Excel
+        if: matrix.suite == 'Personnel'
+        run: npm run test:timesheet -- --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/timesheet
+      - name: Verify contextual bulk assignments and retries
+        if: matrix.suite == 'Personnel'
+        run: node --import tsx tests/performance/load-test.mjs --profile=member-bulk --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/member-bulk
+      - name: Verify multi-date shifts, individual times and atomic saves
+        if: matrix.suite == 'Personnel'
+        run: node --import tsx tests/performance/load-test.mjs --profile=shift-batch --theme="$PERSONNEL_THEME" --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/shift-batch
+      - name: Verify automatic vacation balances, permissions and request impact
+        if: matrix.suite == 'Personnel'
+        run: node --import tsx tests/performance/load-test.mjs --profile=vacation-balances --theme="$PERSONNEL_THEME" --browsers=chrome --viewports=desktop,mobile,narrow --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/vacation-balances
+      - name: Verify voluntary organization exit and remaining assignments
+        if: matrix.suite == 'Personnel'
+        run: node --import tsx tests/performance/load-test.mjs --profile=self-exit --theme="$PERSONNEL_THEME" --viewports=desktop,mobile,narrow --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/self-exit
+
+      - name: Verify employee availability and replacement selection
+        if: matrix.suite == 'Personnel'
+        run: node --import tsx tests/performance/load-test.mjs --profile=availability --theme="$PERSONNEL_THEME" --viewports=desktop,mobile,narrow --pg-bin=/usr/lib/postgresql/18/bin --output=artifacts/tests/personnel/availability
+
+      - name: Save personnel diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: personnel-${{ matrix.suite }}-${{ matrix.theme }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/tests/personnel/
+          retention-days: 7
+          if-no-files-found: error
+
+  production:
+    name: Production smoke
+    uses: ./.github/workflows/production.yml
+    permissions:
+      contents: read
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [quality, server, browser, layout, security, personnel, production]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every mandatory job to succeed
+        env:
+          QUALITY: ${{ needs.quality.result }}
+          SERVER: ${{ needs.server.result }}
+          SECURITY: ${{ needs.security.result }}
+          BROWSER: ${{ needs.browser.result }}
+          LAYOUT: ${{ needs.layout.result }}
+          PERSONNEL: ${{ needs.personnel.result }}
+          PRODUCTION: ${{ needs.production.result }}
+        run: |
+          set -euo pipefail
+          test "$QUALITY" = success
+          test "$SERVER" = success
+          test "$SECURITY" = success
+          test "$BROWSER" = success
+          test "$LAYOUT" = success
+          test "$PERSONNEL" = success
+          test "$PRODUCTION" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare release verification report after every gate passed
+        env:
+          APP_VERSION: ${{ github.sha }}
+          CI_REPOSITORY: ${{ github.repository }}
+          CI_RUN_ID: ${{ github.run_id }}
+          CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          node --input-type=module -e '
+            import {readdirSync,writeFileSync} from "node:fs";
+            const schemaVersion=readdirSync("prisma/migrations",{withFileTypes:true}).filter(v=>v.isDirectory()).map(v=>v.name).sort().at(-1);
+            writeFileSync("release-check.json",JSON.stringify({appVersion:process.env.APP_VERSION,schemaVersion,ci:{repository:process.env.CI_REPOSITORY,runId:Number(process.env.CI_RUN_ID),runAttempt:Number(process.env.CI_RUN_ATTEMPT)},checks:{build:true,types:true,lint:true,serverTests:true,browserTests:true,personnelTests:true,containerTests:true,migrations:true,secrets:true}},null,2)+"\n");
+          '
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-check-${{ github.sha }}
+          path: release-check.json
+          retention-days: 30
+          if-no-files-found: error

@@ -1,0 +1,11 @@
+{
+  "browser": "chrome",
+  "version": "159.0.8154.58",
+  "platform": "darwin",
+  "arch": "arm64",
+  "viewport": {
+    "width": 320,
+    "height": 740
+  },
+  "theme": "dark"
+}

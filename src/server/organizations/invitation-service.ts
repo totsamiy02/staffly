@@ -1,9 +1,14 @@
+import { assertOrganizationAvailable } from './service-state.ts'
+import { requireCapacity, requireLocationInPlan } from '../subscriptions/access.ts'
+import { ensureAccessRoles, requirePermission } from './access/access.ts'
+import { revokeMemberAccess } from './access/member-lifecycle.ts'
 import { locationWhere } from './location-context.ts'
 import { createHash, createCipheriv, createDecipheriv, randomBytes, randomInt } from 'node:crypto'
 import { prisma } from '../db.ts'
 import { mediaUrl } from '../storage/image-service.ts'
 import { ApiError } from '../api-error.ts'
-import { getMembership, requireOrganizationRole } from './permissions.ts'
+import { getMembership } from './access/permissions.ts'
+import { detachOpenTasks } from '../requests/task-assignment.ts'
 
 // Domain-separated key keeps invitation material encrypted across navigation/restarts.
 function codeKey() {
@@ -43,7 +48,8 @@ function rawInviteCode() {
 
 export async function createEmailInvitation(actorUserId: string, organizationId: string, invitedEmail: string) {
   const actor = await getMembership(actorUserId, organizationId)
-  requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
+  requirePermission(actor, 'members.invite')
+  await requireLocationInPlan(prisma, organizationId, actor.locationId)
   const actorUser = await prisma.user.findUniqueOrThrow({ where: { id: actorUserId } })
   if (actorUser.email === invitedEmail) throw new ApiError(400, 'CANNOT_INVITE_SELF', 'Нельзя пригласить самого себя.')
   const existingUser = await prisma.user.findUnique({ where: { email: invitedEmail } })
@@ -80,7 +86,8 @@ export async function createEmailInvitation(actorUserId: string, organizationId:
 
 export async function createCodeInvitation(actorUserId: string, organizationId: string) {
   const actor = await getMembership(actorUserId, organizationId)
-  requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
+  requirePermission(actor, 'members.invite')
+  await requireLocationInPlan(prisma, organizationId, actor.locationId)
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const code = rawInviteCode()
     try {
@@ -101,7 +108,7 @@ export async function createCodeInvitation(actorUserId: string, organizationId: 
 
 export async function listPendingInvitations(userEmail: string) {
   const invitations = await prisma.organizationInvite.findMany({
-    where: { type: 'EMAIL', invitedEmail: userEmail, ...activeInviteWhere(), organization: { deletedAt: null } },
+    where: { type: 'EMAIL', invitedEmail: userEmail, ...activeInviteWhere(), organization: { deletedAt: null,OR:[{serviceState:'ACTIVE'},{serviceUntil:{lte:new Date()}}] } },
     include: { organization: true, invitedBy: { select: { email: true, firstName: true, lastName: true, middleName: true } } },
     orderBy: { createdAt: 'desc' },
   })
@@ -115,9 +122,20 @@ export async function listPendingInvitations(userEmail: string) {
   }))
 }
 
+export async function resendEmailInvitation(userId: string, organizationId: string, invitationId: string) {
+  const actor = await getMembership(userId, organizationId)
+  requirePermission(actor, 'members.invite')
+  const invite = await prisma.organizationInvite.findFirst({ where: { id: invitationId, organizationId, ...locationWhere(organizationId), type: 'EMAIL', ...activeInviteWhere() }, include: { invitedBy: true } })
+  if (!invite?.invitedEmail) throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Действующее приглашение не найдено.')
+  const token = randomBytes(32).toString('base64url')
+  const changed = await prisma.organizationInvite.updateMany({ where: { id: invite.id, tokenHash: invite.tokenHash, ...activeInviteWhere() }, data: { tokenHash: digest(token) } })
+  if (!changed.count) throw new ApiError(409, 'INVITATION_CHANGED', 'Приглашение уже изменилось. Обновите список.')
+  return { token, email: invite.invitedEmail, organizationName: actor.organization.name, inviterName: inviterIdentity(invite.invitedBy), expiresAt: invite.expiresAt }
+}
+
 export async function listActiveOrganizationInvitations(actorUserId: string, organizationId: string) {
   const actor = await getMembership(actorUserId, organizationId)
-  requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
+  requirePermission(actor, 'members.invite')
   const invitations = await prisma.organizationInvite.findMany({
     where: { organizationId, ...locationWhere(organizationId), ...activeInviteWhere() },
     select: { id: true, type: true, invitedEmail: true, expiresAt: true, createdAt: true, codeCiphertext: true },
@@ -137,7 +155,7 @@ export async function previewCodeInvitation(userId: string, code: string) {
   const invite = await prisma.organizationInvite.findUnique({ where: { tokenHash: digest(code) }, include: { organization: true, invitedBy: { select: { email: true, firstName: true, lastName: true, middleName: true } } } })
   validateInvitation(invite, 'CODE')
   const membership = await prisma.organizationMember.findUnique({ where: { organizationId_userId: { organizationId: invite.organizationId, userId } } })
-  if (membership && !membership.leftAt) throw new ApiError(409, 'ALREADY_MEMBER', 'Вы уже состоите в этой организации.')
+  if (membership && !membership.leftAt && (!invite.locationId || await prisma.locationMember.findFirst({ where: { memberId: membership.id, locationId: invite.locationId, leftAt: null } }))) throw new ApiError(409, 'ALREADY_MEMBER', 'Вы уже состоите в этой организации.')
   return { organization: { id: invite.organization.id, name: invite.organization.name, logoUrl: mediaUrl(invite.organization.logoFileId) }, invitedBy: inviterIdentity(invite.invitedBy), expiresAt: invite.expiresAt }
 }
 
@@ -150,11 +168,12 @@ type ValidatableInvite = {
   acceptedAt: Date | null
   rejectedAt: Date | null
   revokedAt: Date | null
-  organization: { id: string; name: string; deletedAt: Date | null }
+  organization: { id: string; name: string; deletedAt: Date | null;serviceState:string;serviceUntil:Date|null }
 } | null
 
 function validateInvitation(invite: ValidatableInvite, type: 'EMAIL' | 'CODE'): asserts invite is Exclude<ValidatableInvite, null> {
   if (!invite || invite.type !== type) throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Приглашение не найдено.')
+  assertOrganizationAvailable(invite.organization)
   if (invite.organization.deletedAt) throw new ApiError(404, 'ORGANIZATION_NOT_FOUND', 'Организация не найдена.')
   if (invite.acceptedAt) throw new ApiError(409, 'INVITATION_ALREADY_USED', 'Приглашение уже использовано.')
   if (invite.rejectedAt) throw new ApiError(409, 'INVITATION_REJECTED', 'Приглашение отклонено.')
@@ -164,6 +183,9 @@ function validateInvitation(invite: ValidatableInvite, type: 'EMAIL' | 'CODE'): 
 
 async function acceptInvitation(userId: string, userEmail: string, lookup: { id: string } | { tokenHash: string }, expectedType: 'EMAIL' | 'CODE') {
   return prisma.$transaction(async (tx) => {
+    const scope = await tx.organizationInvite.findUnique({ where: lookup, select: { organizationId: true } })
+    if (!scope) throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Приглашение не найдено.')
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scope.organizationId}, 1))::text`
     const invite = await tx.organizationInvite.findUnique({ where: lookup, include: { organization: true, invitedBy: { select: { email: true, firstName: true, lastName: true, middleName: true } } } })
     validateInvitation(invite, expectedType)
     if (expectedType === 'EMAIL' && invite.invitedEmail !== userEmail) throw new ApiError(403, 'INVITATION_EMAIL_MISMATCH', 'Приглашение предназначено для другого аккаунта.')
@@ -175,11 +197,30 @@ async function acceptInvitation(userId: string, userEmail: string, lookup: { id:
     })
     if (!claimed.count) throw new ApiError(409, 'INVITATION_ALREADY_USED', 'Приглашение уже использовано.')
     if (invite.locationId && !await tx.organizationLocation.findFirst({ where: { id: invite.locationId, organizationId: invite.organizationId, archivedAt: null } })) throw new ApiError(410, 'LOCATION_CLOSED', 'Точка приглашения закрыта.')
-    const member = existing ? existing.leftAt ? await tx.organizationMember.update({ where: { id: existing.id }, data: { leftAt: null, role: 'MEMBER' } }) : existing : await tx.organizationMember.create({ data: { organizationId: invite.organizationId, userId, role: 'MEMBER' } })
+    if (!existing || existing.leftAt) await requireCapacity(tx, invite.organizationId, 'members')
+    // Older departures may have retained roles or placements. A fresh invitation
+    // must never reactivate these privileges, including across other points.
+    if (existing?.leftAt) {
+      await detachOpenTasks(tx, {
+        organizationId: invite.organizationId, memberId: existing.id, actorMemberId: existing.id,
+        comment: 'При повторном вступлении снято назначение из прошлого периода работы.',
+      })
+      await revokeMemberAccess(tx, invite.organizationId, existing.id, new Date())
+      await tx.memberPosition.deleteMany({ where: { memberId: existing.id } })
+    }
+    const member = existing ? existing.leftAt ? await tx.organizationMember.update({ where: { id: existing.id }, data: { leftAt: null, role: 'MEMBER', accessRoleId: null, accessConfigured: false } }) : existing : await tx.organizationMember.create({ data: { organizationId: invite.organizationId, userId, role: 'MEMBER' } })
     const locationId = invite.locationId ?? (await tx.organizationLocation.findFirstOrThrow({ where: { organizationId: invite.organizationId, archivedAt: null }, orderBy: { createdAt: 'asc' } })).id
+    await requireLocationInPlan(tx, invite.organizationId, locationId)
     await tx.locationMember.upsert({ where: { locationId_memberId: { locationId, memberId: member.id } }, create: { organizationId: invite.organizationId, locationId, memberId: member.id }, update: { leftAt: null, role: 'MEMBER' } })
+    if (member.accessConfigured) {
+      const roles = await ensureAccessRoles(tx, invite.organizationId)
+      const role = roles.find(item => item.systemCode === 'MEMBER')!
+      // Explicit access does not inherit LocationMember.role. Grant the invited
+      // point's standard role, preserving any role already chosen by the owner.
+      await tx.accessAssignment.upsert({ where: { memberId_locationId: { memberId: member.id, locationId } }, create: { organizationId: invite.organizationId, memberId: member.id, locationId, roleId: role.id }, update: {} })
+    }
     return { organizationId: invite.organizationId }
-  }, { isolationLevel: 'Serializable' })
+  }, { isolationLevel: 'ReadCommitted' })
 }
 
 export function acceptEmailInvitation(userId: string, userEmail: string, inviteId: string) {
@@ -200,7 +241,7 @@ export async function rejectEmailInvitation(userEmail: string, inviteId: string)
 
 export async function revokeInvitation(actorUserId: string, organizationId: string, inviteId: string) {
   const actor = await getMembership(actorUserId, organizationId)
-  requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
+  requirePermission(actor, 'members.invites.revoke')
   const revoked = await prisma.organizationInvite.updateMany({ where: { id: inviteId, organizationId, ...locationWhere(organizationId), acceptedAt: null, rejectedAt: null, revokedAt: null }, data: { revokedAt: new Date() } })
   if (!revoked.count) throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Активное приглашение не найдено.')
 }

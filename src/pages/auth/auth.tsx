@@ -1,11 +1,17 @@
+import { useRegistrationVersions } from './registration-versions.ts'
+import AuthConsents, { AuthPrivacyLink, RegistrationPrivacyNotice, YandexPrivacyNotice } from './auth-consents.tsx'
+import RequestErrorMessage from '../../component/ui/request-error-message.tsx'
 import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { authPost, useAuth } from '../../app/auth/auth-context.tsx'
-import { passwordRequirements, passwordValidationError } from '../../app/auth/password-policy.ts'
+import { authGet, authPost, useAuth } from '../../app/auth/auth-context.tsx'
+import { safeReturnTo } from '../../app/auth/return-to.ts'
+import { yandexMessage } from '../../app/auth/yandex.ts'
+import YandexButton from '../../component/ui/yandex-button.tsx'
 import './auth.scss'
 
 type Mode = 'login' | 'register'
-type Field = 'email' | 'password' | 'confirm'
+type Field = 'email' | 'password'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -38,23 +44,26 @@ function AuthPage() {
   const { login, user, loading } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const mode: Mode = searchParams.get('mode') === 'register' ? 'register' : 'login'
+  const versions = useRegistrationVersions(mode === 'register')
+  const [acceptedData, setAcceptedData] = useState('')
+  const [acceptedTerms, setAcceptedTerms] = useState('')
+  const consentData = Boolean(acceptedData && acceptedData === versions.data?.dataConsentVersion)
+  const consentTerms = Boolean(acceptedTerms && acceptedTerms === versions.data?.termsVersion)
   const requestedReturnTo = searchParams.get('returnTo')
-  const returnTo = requestedReturnTo?.startsWith('/app') ? requestedReturnTo : '/app'
+  const returnTo = safeReturnTo(requestedReturnTo)
+  const yandex = useQuery({ queryKey: ['yandex-status'], queryFn: () => authGet<{ enabled: boolean }>('yandex/status'), staleTime: 60_000, retry: false })
+  const [yandexBusy, setYandexBusy] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
-  const [consentData, setConsentData] = useState(false)
-  const [consentTerms, setConsentTerms] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [serverError, setServerError] = useState('')
+  const [serverError, setServerError] = useState(() => yandexMessage(searchParams.get('yandex')))
   const [notice, setNotice] = useState('')
-  const [visible, setVisible] = useState<Record<'password' | 'confirm', boolean>>({ password: false, confirm: false })
+  const [visible, setVisible] = useState<Record<'password', boolean>>({ password: false })
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({})
   const [attempted, setAttempted] = useState(false)
 
   const emailError = !email.trim() ? 'Укажите электронную почту.' : !emailPattern.test(email.trim()) ? 'Введите корректный адрес почты.' : ''
-  const passwordError = !password ? 'Укажите пароль.' : mode === 'register' ? passwordValidationError(password) : ''
-  const confirmError = !confirm ? 'Повторите пароль.' : confirm !== password ? 'Пароли не совпадают.' : ''
+  const passwordError = mode === 'login' && !password ? 'Укажите пароль.' : ''
 
   if (!loading && user) return <Navigate to={returnTo} replace />
 
@@ -62,6 +71,8 @@ function AuthPage() {
     setSearchParams({ mode: next, ...(requestedReturnTo ? { returnTo: requestedReturnTo } : {}) })
     setAttempted(false)
     setTouched({})
+    setAcceptedData('')
+    setAcceptedTerms('')
     setServerError('')
     setNotice('')
   }
@@ -69,14 +80,18 @@ function AuthPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setAttempted(true)
-    if (emailError || passwordError || (mode === 'register' && (confirmError || !consentData || !consentTerms))) return
+    if (emailError || passwordError) { event.currentTarget.querySelector<HTMLInputElement>(`input[name="${emailError ? 'email' : 'password'}"]`)?.focus(); return }
+    if (mode === 'register' && (!consentData || !consentTerms || !versions.data)) {
+      event.currentTarget.querySelector<HTMLInputElement>('.auth__consents input:not(:checked)')?.focus()
+      return
+    }
     setSubmitting(true)
     setServerError('')
     setNotice('')
     try {
       if (mode === 'register') {
-        await authPost('register', { email, password, confirmPassword: confirm, consentData, consentTerms })
-        navigate('/verify-email', { state: { email: email.trim().toLowerCase(), cooldownUntil: Date.now() + 60_000, returnTo } })
+        await authPost('register', { email })
+        navigate('/verify-email', { state: { email: email.trim().toLowerCase(), cooldownUntil: Date.now() + 60_000, returnTo, accepted: versions.data } })
       } else {
         await login(email, password)
         navigate(returnTo, { replace: true })
@@ -86,6 +101,14 @@ function AuthPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  async function startYandex() {
+    setYandexBusy(true); setServerError(''); setNotice('')
+    try {
+      const result = await authPost<{ authorizationUrl: string }>('yandex/start', { returnTo })
+      window.location.assign(result.authorizationUrl)
+    } catch (error) { setServerError(error instanceof Error ? error.message : 'Не удалось начать вход через Яндекс.'); setYandexBusy(false) }
   }
 
   async function resendVerification() {
@@ -112,12 +135,12 @@ function AuthPage() {
             aria-label={placeholder}
             aria-invalid={Boolean(showError)}
             aria-describedby={showError ? `${name}-error` : undefined}
-            autoComplete={isPassword ? 'off' : 'email'}
-            data-lpignore={isPassword ? 'true' : undefined}
-            data-1p-ignore={isPassword ? 'true' : undefined}
+            name={name}
+            autoComplete={isPassword ? 'current-password' : mode === 'login' ? 'username' : 'email'}
             spellCheck={false}
             type={isPassword ? visible[name] ? 'text' : 'password' : 'email'}
             placeholder={placeholder}
+            required
             value={value}
             onChange={(event) => setValue(event.target.value)}
             onBlur={() => setTouched((current) => ({ ...current, [name]: true }))}
@@ -128,7 +151,7 @@ function AuthPage() {
             </button>
           )}
         </div>
-        {showError && <p className="auth__error" id={`${name}-error`}>{error}</p>}
+        {showError && <p className="auth__error" id={`${name}-error`}><RequestErrorMessage error={error} /></p>}
       </div>
     )
   }
@@ -138,7 +161,7 @@ function AuthPage() {
       <div className="auth__panel">
         <Link className="auth__back" to="/" aria-label="На главную"><span>На главную</span></Link>
         <a className="auth__brand" href="/">Staffly</a>
-        <p className="auth__tagline">Управление командой становится проще</p>
+
 
         <div className="auth__tabs" role="group" aria-label="Выберите действие">
           <button type="button" className={mode === 'login' ? 'auth__tab auth__tab--active' : 'auth__tab'} aria-pressed={mode === 'login'} onClick={() => switchMode('login')}>Вход</button>
@@ -147,43 +170,48 @@ function AuthPage() {
 
         <div className="auth__content">
           <h1>{mode === 'login' ? 'С возвращением!' : 'Создайте аккаунт'}</h1>
-          <p className="auth__intro">{mode === 'login' ? 'Войдите в свой аккаунт, чтобы продолжить' : 'Начните использовать Staffly уже сегодня'}</p>
+          <p className="auth__intro">{mode === 'login' ? 'Войдите в свой аккаунт, чтобы продолжить' : 'Сначала подтвердим почту, затем вы создадите пароль'}</p>
 
-          <form noValidate autoComplete="off" onSubmit={submit}>
+          {mode === 'login' && yandex.data?.enabled && <div className="auth__social">
+            <YandexPrivacyNotice />
+            <YandexButton disabled={submitting || loading} busy={yandexBusy} onClick={() => { void startYandex() }} />
+            <div className="auth__divider"><span>или по электронной почте</span></div>
+          </div>}
+
+          <form noValidate onSubmit={submit}>
             <div className="auth__fields">
               {input('email', 'Электронная почта', email, setEmail, emailError)}
-              {input('password', 'Пароль', password, setPassword, passwordError)}
-              {mode === 'register' && <div className="auth__password-requirements">{passwordRequirements.map((requirement) => <span className={password && requirement.test(password) ? 'auth__password-rule auth__password-rule--valid' : 'auth__password-rule'} key={requirement.label}>{requirement.label}</span>)}</div>}
-              {mode === 'register' && input('confirm', 'Повторите пароль', confirm, setConfirm, confirmError)}
+              {mode === 'login' && input('password', 'Пароль', password, setPassword, passwordError)}
             </div>
 
-            {mode === 'login' ? (
+            {mode === 'register' && <>
+              <RegistrationPrivacyNotice />
+              <AuthConsents consentData={consentData} consentTerms={consentTerms} attempted={attempted}
+                onData={checked => setAcceptedData(checked ? versions.data?.dataConsentVersion ?? '' : '')}
+                onTerms={checked => setAcceptedTerms(checked ? versions.data?.termsVersion ?? '' : '')} />
+              {versions.isError && <p className="auth__error" role="alert">Не удалось загрузить документы. <button className="auth__text-button" type="button" onClick={() => void versions.refetch()}>Повторить</button></p>}
+            </>}
+
+            {mode === 'login' && (
               <div className="auth__options">
-                <button type="button" className="auth__forgot" onClick={() => navigate('/forgot-password')}>Забыли пароль?</button>
-              </div>
-            ) : (
-              <div className="auth__consents">
-                <label className="auth__check">
-                  <input type="checkbox" checked={consentData} onChange={(event) => setConsentData(event.target.checked)} />
-                  <span>Я согласен(на) с <a href="/personal-data-consent" target="_blank" rel="noopener noreferrer">обработкой персональных данных</a></span>
-                </label>
-                {attempted && !consentData && <p className="auth__error">Необходимо согласие на обработку данных.</p>}
-                <label className="auth__check">
-                  <input type="checkbox" checked={consentTerms} onChange={(event) => setConsentTerms(event.target.checked)} />
-                  <span>Я ознакомлен(на) с <a href="/terms" target="_blank" rel="noopener noreferrer">Пользовательским соглашением</a></span>
-                </label>
-                {attempted && !consentTerms && <p className="auth__error">Подтвердите ознакомление с соглашением.</p>}
+                <button type="button" className="auth__forgot" onClick={() => navigate('/forgot-password', { state: { email, returnTo } })}>Забыли пароль?</button>
               </div>
             )}
+            {mode === 'login' && !yandex.data?.enabled && <p className="auth__legal"><AuthPrivacyLink /></p>}
 
-            {serverError && <p className="auth__error" role="alert">{serverError}</p>}
-            {serverError.includes('Подтвердите email') && <><button className="auth__text-button" type="button" onClick={() => { void resendVerification() }} disabled={submitting}>Отправить код повторно</button><br /><Link className="auth__text-button" to="/verify-email" state={{ email: email.trim().toLowerCase() }}>Ввести код</Link></>}
+            {serverError && <p className="auth__error" role="alert"><RequestErrorMessage error={serverError} /></p>}
+            {serverError.includes('Подтвердите email') && <><button className="auth__text-button" type="button" onClick={() => { void resendVerification() }} disabled={submitting}>Отправить код повторно</button><br /><Link className="auth__text-button" to="/verify-email" state={{ email: email.trim().toLowerCase(), returnTo }}>Ввести код</Link></>}
             {notice && <p className="auth__notice" role="status">{notice}</p>}
-            <button className="auth__submit" type="submit" disabled={submitting}>{submitting ? 'Подождите…' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}</button>
+            <button className="auth__submit" type="submit" disabled={submitting || yandexBusy || mode === 'register' && !versions.data}>{submitting ? 'Подождите…' : mode === 'login' ? 'Войти' : 'Получить код'}</button>
           </form>
+          {mode === 'register' && yandex.data?.enabled && <div className="auth__social auth__social--register">
+            <div className="auth__divider"><span>или через Яндекс ID</span></div>
+            <YandexPrivacyNotice />
+            <YandexButton disabled={submitting || loading} busy={yandexBusy} onClick={() => { void startYandex() }} />
+          </div>}
         </div>
 
-        <p className="auth__closing">Вместе к эффективной команде</p>
+
       </div>
     </main>
   )

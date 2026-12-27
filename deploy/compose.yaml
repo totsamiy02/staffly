@@ -1,0 +1,222 @@
+name: staffly
+x-app: &app
+  build: {context: .., target: runtime}
+  image: ${APP_IMAGE:-staffly:local}
+  environment: &app-env
+    DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    ADMIN_DATABASE_URL: ${ADMIN_DATABASE_URL:-}
+    ADMIN_AUTH_SECRET: ${ADMIN_AUTH_SECRET:-}
+    LIVE_DATABASE_URL: ${LIVE_DATABASE_URL:-}
+    JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+    APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN}
+    LEGAL_OPERATOR_NAME: ${LEGAL_OPERATOR_NAME:-}
+    LEGAL_OPERATOR_INN: ${LEGAL_OPERATOR_INN:-}
+    LEGAL_OPERATOR_REGISTRATION_NUMBER: ${LEGAL_OPERATOR_REGISTRATION_NUMBER:-}
+    LEGAL_OPERATOR_ADDRESS: ${LEGAL_OPERATOR_ADDRESS:-}
+    LEGAL_PRIVACY_EMAIL: ${LEGAL_PRIVACY_EMAIL:-}
+    LEGAL_SUPPORT_EMAIL: ${LEGAL_SUPPORT_EMAIL:-}
+    APP_ENVIRONMENT: ${APP_ENVIRONMENT:-}
+    APP_VERSION: ${APP_VERSION:-}
+    APP_DEPLOYED_AT: ${APP_DEPLOYED_AT:-}
+    INVITE_CODE_SECRET: ${INVITE_CODE_SECRET:?Set INVITE_CODE_SECRET}
+    SMTP_HOST: ${SMTP_HOST:-smtp.yandex.ru}
+    SMTP_PORT: ${SMTP_PORT:-465}
+    SMTP_USER: ${SMTP_USER:?Set SMTP_USER}
+    SMTP_APP_PASSWORD: ${SMTP_APP_PASSWORD:?Set SMTP_APP_PASSWORD}
+    S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+    S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    S3_BUCKET: ${S3_BUCKET:-}
+    S3_REGION: ${S3_REGION:-us-east-1}
+    METRICS_TOKEN: ${METRICS_TOKEN:?Set METRICS_TOKEN}
+    YANDEX_CLIENT_ID: ${YANDEX_CLIENT_ID:-}
+    YANDEX_CLIENT_SECRET: ${YANDEX_CLIENT_SECRET:-}
+    YANDEX_REDIRECT_URI: ${YANDEX_REDIRECT_URI:-}
+    NODE_ENV: production
+    HOST: 0.0.0.0
+    PORT: '3001'
+    RUN_BACKGROUND_WORKERS: 'false'
+    API_WARMUP: 'true'
+    TRUST_PROXY: ${EDGE_INTERNAL_IP:-172.30.40.10}/32
+    STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+    LOCAL_STORAGE_SHARED: ${LOCAL_STORAGE_SHARED:-false}
+    LOCAL_STORAGE_ROOT: /var/lib/staffly/storage
+    FILE_PROCESSOR_SOCKET: /run/file-processor/processor.sock
+    S3_ENDPOINT: ${S3_ENDPOINT:-}
+    S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+    S3_ALLOW_INSECURE: 'false'
+    DATA_PURGE_ENABLED: 'false'
+    EMAIL_DELIVERY_PAUSED: ${EMAIL_DELIVERY_PAUSED:-false}
+    DB_POOL_MAX: '10'
+    DB_TIMEZONE: ${DB_TIMEZONE:?Set DB_TIMEZONE}
+    HTTP_SHUTDOWN_TIMEOUT_MS: '30000'
+    NODE_OPTIONS: --max-old-space-size=${API_HEAP_MIB:-768}
+  mem_limit: ${API_MEMORY_LIMIT:-1536m}
+  restart: unless-stopped
+  stop_grace_period: 45s
+  init: true
+  read_only: true
+  tmpfs: ['/tmp:size=512m,mode=1777']
+  ulimits:
+    nofile: {soft: 32768, hard: 32768}
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
+  healthcheck:
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 15s
+    timeout: 5s
+    start_period: 20s
+  depends_on:
+    postgres: {condition: service_healthy}
+  networks: [backend]
+services:
+  file-processor:
+    build: {context: .., target: file-processor}
+    image: ${FILE_PROCESSOR_IMAGE:-staffly-file-processor:local}
+    network_mode: none
+    read_only: true
+    volumes: ['file-processing-socket:/run/file-processor']
+    tmpfs: ['/tmp:size=64m,mode=1777']
+    mem_limit: 1536m
+    cpus: 1.5
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 40s
+    environment: {FILE_PROCESSOR_SOCKET: /run/file-processor/processor.sock}
+    healthcheck:
+      test: [CMD, node, -e, "require('http').get({socketPath:'/run/file-processor/processor.sock',path:'/health'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+  postgres:
+    image: postgres:18
+    command: [postgres, -c, 'timezone=${DB_TIMEZONE:?Set DB_TIMEZONE to UTC}', -c, log_parameter_max_length=0, -c, log_parameter_max_length_on_error=0]
+    environment:
+      POSTGRES_DB: staffly
+      POSTGRES_USER: staffly_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD}
+      MIGRATION_DATABASE_PASSWORD: ${MIGRATION_DATABASE_PASSWORD:?Set MIGRATION_DATABASE_PASSWORD}
+      ADMIN_GATEWAY_DATABASE_PASSWORD: ${ADMIN_GATEWAY_DATABASE_PASSWORD:-}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./init-database.sql:/docker-entrypoint-initdb.d/10-staffly.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U staffly_admin -d staffly]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [backend]
+  migrate:
+    <<: *app
+    build: {context: .., target: build}
+    image: ${MIGRATION_IMAGE:-staffly-migrations:local}
+    restart: 'no'
+    read_only: false
+    environment:
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL}
+    command: [node, deploy/migrate.mjs]
+    healthcheck: {disable: true}
+  api1:
+    <<: *app
+    volumes: &processor-socket ['file-processing-socket:/run/file-processor:ro']
+    depends_on: &api-dependencies {migrate: {condition: service_completed_successfully}, file-processor: {condition: service_healthy}}
+  api2:
+    <<: *app
+    volumes: *processor-socket
+    depends_on: *api-dependencies
+  api3:
+    <<: *app
+    volumes: *processor-socket
+    depends_on: *api-dependencies
+  api4:
+    <<: *app
+    volumes: *processor-socket
+    depends_on: *api-dependencies
+  worker:
+    <<: *app
+    command: [node, --import, tsx, src/server/worker.ts]
+    environment: {<<: *app-env, ADMIN_DATABASE_URL: '', ADMIN_AUTH_SECRET: '', DB_POOL_MAX: '4', NODE_OPTIONS: '--max-old-space-size=512'}
+    mem_limit: ${WORKER_MEMORY_LIMIT:-1536m}
+    stop_grace_period: 90s
+    healthcheck:
+      test: [CMD, node, -e, "try{process.exit(Date.now()-require('fs').statSync('/tmp/staffly-worker-health').mtimeMs<45000?0:1)}catch{process.exit(1)}"]
+      interval: 15s
+      timeout: 5s
+      start_period: 45s
+    depends_on: {migrate: {condition: service_completed_successfully}}
+  maintenance:
+    profiles: [maintenance]
+    build: {context: .., target: maintenance}
+    image: ${MAINTENANCE_IMAGE:-staffly-maintenance:local}
+    environment:
+      NODE_ENV: production
+      ADMIN_MANAGEMENT_DATABASE_URL: ${ADMIN_MANAGEMENT_DATABASE_URL:-}
+      BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:-}
+      RESTORE_ADMIN_DATABASE_URL: ${RESTORE_ADMIN_DATABASE_URL:-}
+      ADMIN_BACKUP_DIRECTORY: /var/lib/staffly/database-backups
+      ADMIN_FILES_BACKUP_DIRECTORY: /var/lib/staffly/file-backups
+      ADMIN_DELETION_LEDGER_DIRECTORY: /var/lib/staffly/deletion-ledger
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN}
+      SMTP_HOST: ${SMTP_HOST:-smtp.yandex.ru}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_APP_PASSWORD: ${SMTP_APP_PASSWORD:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      S3_ACCESS_KEY_ID: ${S3_BACKUP_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_BACKUP_SECRET_ACCESS_KEY:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      LOCAL_STORAGE_ROOT: /var/lib/staffly/storage
+    volumes:
+      - database-backups:/var/lib/staffly/database-backups
+      - file-backups:/var/lib/staffly/file-backups
+      - deletion-ledger:/var/lib/staffly/deletion-ledger
+    read_only: true
+    tmpfs: ['/tmp:size=512m,mode=1777']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    mem_limit: 768m
+    networks: [backend]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+  edge:
+    build: {context: .., target: edge}
+    image: ${EDGE_IMAGE:-staffly-edge:local}
+    user: nginx
+    read_only: true
+    tmpfs: ['/tmp:size=16m,mode=1777', '/run:size=1m,mode=1777', '/var/cache/nginx:size=128m,mode=1777']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    sysctls: {net.ipv4.ip_unprivileged_port_start: '0'}
+    ports: ['${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-443}:443']
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./proxy.conf:/etc/nginx/staffly-proxy.conf:ro
+      - ./cloudflare-realip.conf:/etc/nginx/staffly-cloudflare-realip.conf:ro
+      - ${TLS_CERT_PATH:?Set TLS_CERT_PATH}:/etc/nginx/tls/fullchain.pem:ro
+      - ${TLS_KEY_PATH:?Set TLS_KEY_PATH}:/etc/nginx/tls/privkey.pem:ro
+    depends_on:
+      api1: {condition: service_healthy}
+      api2: {condition: service_healthy}
+      api3: {condition: service_healthy}
+      api4: {condition: service_healthy}
+    restart: unless-stopped
+    networks:
+      backend: {ipv4_address: '${EDGE_INTERNAL_IP:-172.30.40.10}'}
+networks:
+  backend: {ipam: {config: [{subnet: '${BACKEND_SUBNET:-172.30.40.0/24}'}]}}
+volumes:
+  postgres:
+  file-processing-socket:
+  database-backups:
+  file-backups:
+  deletion-ledger:

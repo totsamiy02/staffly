@@ -1,0 +1,53 @@
+import { maintainAttention } from '../attention/reminders.ts'
+import { prisma } from '../db.ts'
+import { retryExpiredTransaction, startBackgroundTask } from '../background-task.ts'
+import { enqueueEmail, processEmailDeliveries } from './email-outbox.ts'
+import { emailDeliveryPaused } from './delivery-control.ts'
+
+export async function scheduleEmailReminders(now = new Date()) {
+  const soon = new Date(+now + 86400_000)
+  const organizations = await prisma.organization.findMany({where:{deletedAt:null,OR:[{serviceState:'ACTIVE'},{serviceUntil:{lte:now}}]},select:{id:true}})
+  for (const org of organizations) {
+    await retryExpiredTransaction('Email reminders', () => maintainAttention(org.id, now, () => true, 'documents'))
+  }
+  const draftIds = await prisma.$queryRaw<Array<{draftId:string;memberId:string}>>`
+    WITH eligible AS (
+      SELECT r.draft_id AS "draftId",r.member_id AS "memberId",row_number() OVER(PARTITION BY r.organization_id ORDER BY r.draft_id,r.member_id) AS turn
+      FROM draft_recipients r JOIN schedule_drafts d ON d.id=r.draft_id JOIN organizations o ON o.id=r.organization_id
+      JOIN organization_resource_budgets b ON b.organization_id=o.id JOIN organization_members m ON m.id=r.member_id JOIN users u ON u.id=m.user_id
+      WHERE d.status='OPEN' AND d.deadline>${now}::timestamptz AND d.deadline<=${soon}::timestamptz AND o.deleted_at IS NULL AND public.platform_organization_available(o.id)
+      AND m.left_at IS NULL AND u.deleted_at IS NULL AND u.email_notifications_enabled AND COALESCE(u.email_notification_categories->'organizations'->(o.id::text)->'enabled','true'::jsonb)='true'::jsonb
+      AND COALESCE(u.email_notification_categories->'organizations'->(o.id::text)->'categories'->'scheduleDiscussion',
+                   u.email_notification_categories->'scheduleDiscussion')='true'::jsonb
+      AND b.pending_emails<b.email_queue_limit AND (r.response IS NULL OR r.responded_revision IS DISTINCT FROM r.required_revision)
+      AND NOT EXISTS(SELECT 1 FROM email_deliveries e WHERE e.source_key='draft-reminder:'||d.id::text||':'||m.id::text||':'||to_char(d.deadline AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+    ) SELECT "draftId","memberId" FROM eligible WHERE turn<=25 ORDER BY turn,"draftId","memberId" LIMIT 250`
+  const drafts = draftIds.length ? await prisma.draftRecipient.findMany({where:{OR:draftIds.map(r=>({draftId:r.draftId,memberId:r.memberId}))},include:{member:true,draft:true}}) : []
+  for (const r of drafts) {
+    if (r.response && r.respondedRevision === r.requiredRevision) continue
+    await enqueueEmail(prisma,{userId:r.member.userId,organizationId:r.organizationId,sourceKind:'DRAFT_REMINDER',sourceId:r.draftId,sourceKey:`draft-reminder:${r.draftId}:${r.memberId}:${r.draft.deadline!.toISOString()}`,category:'scheduleDiscussion'})
+  }
+  const campaignRows = await prisma.$queryRaw<Array<{id:string;organizationId:string;memberId:string;userId:string;dueAt:Date}>>`
+    WITH eligible AS (
+      SELECT c.id,c.organization_id AS "organizationId",m.id AS "memberId",m.user_id AS "userId",c.due_at AS "dueAt",
+        row_number() OVER(PARTITION BY c.organization_id ORDER BY c.due_at,c.id,m.id) AS turn
+      FROM vacation_campaigns c JOIN organizations o ON o.id=c.organization_id JOIN organization_resource_budgets b ON b.organization_id=o.id
+      JOIN organization_members m ON m.organization_id=o.id AND m.id=ANY(c.member_ids) JOIN users u ON u.id=m.user_id
+      WHERE c.closed_at IS NULL AND c.due_at>${now}::timestamptz AND c.due_at<=${soon}::timestamptz AND o.deleted_at IS NULL AND public.platform_organization_available(o.id)
+      AND m.left_at IS NULL AND u.deleted_at IS NULL AND u.email_notifications_enabled AND COALESCE(u.email_notification_categories->'organizations'->(o.id::text)->'enabled','true'::jsonb)='true'::jsonb
+      AND COALESCE(u.email_notification_categories->'organizations'->(o.id::text)->'categories'->'vacationCollection',
+                   u.email_notification_categories->'vacationCollection')='true'::jsonb
+      AND b.pending_emails<b.email_queue_limit
+      AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.campaign_id=c.id AND r.created_by_member_id=m.id)
+      AND NOT EXISTS(SELECT 1 FROM email_deliveries e WHERE e.source_key='vacation-reminder:'||c.id::text||':'||m.id::text||':'||to_char(c.due_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+    ) SELECT id,"organizationId","memberId","userId","dueAt" FROM eligible WHERE turn<=25 ORDER BY turn,id,"memberId" LIMIT 250`
+  for (const c of campaignRows) await enqueueEmail(prisma,{userId:c.userId,organizationId:c.organizationId,sourceKind:'VACATION_REMINDER',sourceId:c.id,sourceKey:`vacation-reminder:${c.id}:${c.memberId}:${c.dueAt.toISOString()}`,category:'vacationCollection'})
+}
+export function startEmailNotifications() {
+  let lastMaintenance=0
+  return startBackgroundTask({ name: 'Email worker', intervalMs: 1_000, run: async shouldContinue => {
+      if (emailDeliveryPaused()) return
+      if(Date.now()-lastMaintenance>=60_000){await scheduleEmailReminders();lastMaintenance=Date.now();await prisma.emailDelivery.deleteMany({where:{status:{in:['SENT','SKIPPED','FAILED']},createdAt:{lt:new Date(Date.now()-30*86400_000)}}})}
+      if (shouldContinue()) await processEmailDeliveries({ shouldContinue })
+  } })
+}

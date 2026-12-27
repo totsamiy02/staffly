@@ -1,0 +1,63 @@
+.request-modal.document-dialog.subscription-gate {
+  --inset: clamp(16px, 5vw, 26px);
+  width: min(466px, 100%);
+  max-width: 466px;
+  padding: var(--inset);
+  color: var(--theme-text-strong, #222);
+  overflow-wrap: anywhere;
+
+  > header {
+    display: flow-root;
+    margin: 0 0 8px;
+    position: relative;
+    > button {
+      position: absolute; right: -6px; top: -6px;
+      background: var(--theme-surface, white); border-radius: 50%;
+      width: 34px; height: 34px;
+    }
+    h2 { font-size: 22px; line-height: 1.3; letter-spacing: -.4px; margin: 14px 0 0; }
+  }
+  .subscription-gate__caption {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding-right: 32px; font-size: 13px; color: var(--theme-muted, #666);
+    strong { padding: 5px 9px; border-radius: 7px; color: var(--theme-accent,#704599); background: var(--theme-accent-bg,#f3eef9); }
+  }
+  > p { font-size: 13px; line-height: 1.6; margin: 14px 0; color: var(--theme-muted, #666); }
+  .subscription-gate__limits {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+    margin: 18px 0; padding: 16px 0; border-block: 1px solid var(--theme-border,#eee);
+    div + div { border-left: 1px solid var(--theme-border,#eee); padding-left: 8px; }
+    dt { font-size: 12px; color: var(--theme-muted, #666); }
+    dd { margin: 4px 0 0; font-size: 15px; font-weight: 600; }
+  }
+  > footer {
+    display: flex; gap: 10px; margin: 16px 0 0; padding: 0;
+    > button { width: auto; min-height: 42px; padding: 10px 12px; font-size: 13px; white-space: normal; }
+    .app-primary { flex: 1; }
+  }
+  @media (max-width: 450px) {
+    > footer { display: grid; grid-template-columns: minmax(0,1fr); }
+    .subscription-gate__limits dt { font-size: 11px; }
+  }
+}
+
+.feature-preview {
+  width: min(100%, 440px);
+  margin: 0 auto 18px;
+  padding: 22px 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(125deg, #d9eee9, #ece4fa);
+  > div {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    overflow: hidden;
+    border-radius: 8px;
+    background: white;
+    color: #363442;
+    font-size: clamp(10px, 2.7vw, 12px);
+    box-shadow: 0 4px 12px #28264014;
+  }
+  span { padding: 7px 5px; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
+  span:nth-child(-n+3) { background: #f6f5fb; color: #584787; font-weight: 650; }
+}
+.subscription-gate header .feature-preview { width: auto; margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 18px; padding: 35px 9% 18px; }

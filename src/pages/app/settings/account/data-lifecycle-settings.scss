@@ -1,0 +1,30 @@
+.account-data-lifecycle__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  > div { display: grid; min-width: 0; gap: 14px; }
+}
+.settings-card.account-data-lifecycle__card {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: clamp(16px, 2vw, 22px);
+  overflow-wrap: anywhere;
+  h3 { font-size: 16px; line-height: 1.35; }
+  > p { margin: 0; }
+  > button { justify-self: start; }
+  &.settings-card--danger h3 { color: var(--theme-danger, #a34b4b); }
+}
+.account-data-lifecycle__form.organization-profile-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 4px 0 0; }
+.account-data-lifecycle__comment { display: grid; gap: 7px; }
+.account-data-lifecycle__field-heading { display: flex; justify-content: space-between; gap: 8px; }
+.account-data-lifecycle__comment .account-data-lifecycle__field-help { text-align: left; }
+.account-data-lifecycle__request {
+  display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--theme-border, #dedbe2);
+  small { color: var(--theme-muted); }
+}
+.account-data-lifecycle__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-deletion-dialog { max-width: 530px; }
+.account-deletion-dialog__form { display: grid; gap: 12px; }
+@media (max-width: 720px) { .account-data-lifecycle__grid { grid-template-columns: minmax(0, 1fr); } }

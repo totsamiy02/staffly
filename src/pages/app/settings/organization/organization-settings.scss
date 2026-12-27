@@ -1,0 +1,17 @@
+nav.staffly-segmented.organization-sections {
+  > button:not([data-nav-more]) > svg { display:none; }
+  &[data-dense] {
+    width:100%;
+    container-type:inline-size;
+    > button:not([data-nav-more]) {
+      padding-inline:5px;
+      min-height:40px;
+      gap:6px;
+      > svg { display:block; width:19px; height:19px; }
+      > span { display:none; }
+      @container (min-width: 380px) {
+        &[aria-pressed=true] > span { display:inline; }
+      }
+    }
+  }
+}

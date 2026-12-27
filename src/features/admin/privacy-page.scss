@@ -1,0 +1,22 @@
+.admin-privacy {
+  display: grid;
+  gap: 16px;
+  color: var(--theme-text, #48444d);
+  overflow-wrap: anywhere;
+  h1 { font-size: clamp(24px, 4vw, 34px); }
+  h2 { font-size: 17px; }
+  h3 { font-size: 14px; }
+  p, small, a { font-size: .86rem; line-height: 1.55; }
+  > section, &__summary > section {
+    display: grid; align-content: start; gap: 8px; padding: 16px;
+    border: 1px solid var(--theme-border, #dedbe2); border-radius: 12px; background: var(--theme-surface, #fff);
+  }
+  &__summary, &__services { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+  &__services article, &__requests li { padding: 10px; border: 1px solid var(--theme-border, #dedbe2); border-radius: 8px; }
+  &__requests { display: grid; gap: 8px; }
+  &__requests li { display: grid; gap: 8px; justify-items: start; }
+  form, label { display: grid; gap: 6px; width: 100%; }
+  textarea { width: 100%; min-width: 0; padding: 7px; color: var(--theme-text, #48444d); background: var(--theme-surface, #fff); border: 1px solid var(--theme-border-strong, #827b89); border-radius: 6px; }
+  :is(textarea, a):focus-visible { outline: 2px solid var(--theme-text-strong, #211e25); outline-offset: 3px; }
+  .account-data-lifecycle__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+}

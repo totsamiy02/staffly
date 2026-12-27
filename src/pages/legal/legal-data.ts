@@ -1,9 +1,22 @@
-export const legalDetails = {
-  company: 'ООО «Стаффли»',
-  inn: '7700000000',
-  ogrn: '1267700000000',
-  address: '123112, г. Москва, Пресненская наб., д. 10',
-  legalEmail: 'legal@staffly.example',
-  supportEmail: 'support@staffly.example',
-  updatedAt: '9 августа 2026 года',
+import { useQuery } from '@tanstack/react-query'
+import type { LegalOperator } from '../../shared/legal.ts'
+
+export const legalLinks = [
+  { label: 'Политика обработки данных', href: '/privacy-policy' },
+  { label: 'Согласие на обработку данных', href: '/personal-data-consent' },
+  { label: 'Пользовательское соглашение', href: '/terms' },
+  { label: 'Условия сервиса и возвраты', href: '/offer' },
+]
+
+export function useLegalOperator() {
+  return useQuery<LegalOperator>({
+    queryKey: ['legal-operator'],
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/public/legal-operator', { signal, credentials: 'omit' })
+      if (!response.ok) throw new Error('Не удалось загрузить реквизиты.')
+      return response.json()
+    },
+  })
 }

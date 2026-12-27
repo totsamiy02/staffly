@@ -1,40 +1,33 @@
+import { assertCustomFolder, employeeFolder } from './system-folders.ts'
+import { documentReadSql, docPermission, canReadDocument, folderReadable, type DocumentActor } from '../access/document-policy.ts'
+export { canReadDocument } from '../access/document-policy.ts'
+import { hasPermission, requirePermission, locationsFor, ensureAccessRoles, auditAccess, memberAudienceRoleIds, type PermissionActor } from '../organizations/access/access.ts'
+import type { Permission } from '../../app/access/catalog.ts'
 import { scopedLocationId, locationMemberWhere } from '../organizations/location-context.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import type { Document, DocumentAcknowledgement, OrganizationMember } from '../../generated/prisma/client.ts'
 import { Prisma } from '../../generated/prisma/client.ts'
 import { prisma } from '../db.ts'
 import { ApiError } from '../api-error.ts'
-import { getMembership, requireOrganizationRole } from '../organizations/permissions.ts'
+import { getMembership } from '../organizations/access/permissions.ts'
 import { deletePendingFile, mediaUrl, stageStoredFile } from '../storage/image-service.ts'
 import { storage } from '../storage/provider.ts'
 import { MAX_DOCUMENT_BYTES, supportsPreview, validateDocumentFile } from './file-validation.ts'
 import type { Assignment, ListOptions, Metadata } from './schemas.ts'
+import { freshFileAccess, guardFileStream } from '../storage/guarded-delivery.ts'
 
 const missing = () => new ApiError(404, 'DOCUMENT_NOT_FOUND', 'Документ не найден или недоступен.')
-type DocumentActor = OrganizationMember & { readableLocationIds?: string[]; managedLocationIds?: string[] }
-export const isManager = (actor: Pick<OrganizationMember, 'role'>) => actor.role === 'OWNER' || actor.role === 'ADMIN'
-async function documentActor(userId: string, organizationId: string) {
-  const actor = await getMembership(userId, organizationId)
-  return { ...actor, role: actor.organizationRole, ...(!scopedLocationId(organizationId) ? { readableLocationIds: undefined, managedLocationIds: undefined } : {}) }
+export const isManager = (actor: Pick<OrganizationMember, 'role'> & Partial<PermissionActor>) => actor.permissions ? actor.role === 'OWNER' || ['documents.upload','documents.edit','documents.delete','documents.assign','documents.control','documents.folders','documents.access'].some(key => (actor.permissions!.includes(key) || !!actor.permissionLocations?.[key]?.length)) : actor.role === 'OWNER' || actor.role === 'ADMIN'
+async function documentActor(userId: string, organizationId: string) { return getMembership(userId, organizationId) }
+function documentManager(actor: DocumentActor, locationId: string | null | undefined) {
+  return actor.permissions ? ['documents.upload','documents.edit','documents.delete','documents.assign','documents.control','documents.folders','documents.access'].some(key => docPermission(actor, key as Permission, locationId)) : actor.role === 'OWNER' || actor.role === 'ADMIN' && !!locationId && !!actor.managedLocationIds?.includes(locationId)
 }
-function documentManager(actor: Pick<DocumentActor, 'role' | 'organizationId' | 'managedLocationIds'>, locationId: string | null | undefined) {
-  return actor.role === 'OWNER' || (actor.role === 'ADMIN' && (actor.managedLocationIds ? !!locationId && actor.managedLocationIds.includes(locationId) : !scopedLocationId(actor.organizationId) || locationId === scopedLocationId(actor.organizationId)))
+function assertDocumentManager(actor: DocumentActor, locationId: string | null | undefined, key: Permission = 'documents.edit') {
+  if (!docPermission(actor, key, locationId)) throw new ApiError(403, 'INSUFFICIENT_PERMISSIONS', 'Недостаточно прав для действия с документом в этой области.')
 }
-function assertDocumentManager(actor: Pick<DocumentActor, 'role' | 'organizationId' | 'managedLocationIds'>, locationId: string | null | undefined) {
-  if (!documentManager(actor, locationId)) throw new ApiError(403, 'INSUFFICIENT_PERMISSIONS', 'Общими документами управляет владелец; документами точки — её назначенный администратор.')
-}
-function libraryWhere(actor: Pick<DocumentActor, 'role' | 'organizationId' | 'readableLocationIds'>) {
+function libraryWhere(actor: DocumentActor) {
   if (actor.role === 'OWNER') return {}
-  return actor.readableLocationIds ? { OR: [{ locationId: { in: actor.readableLocationIds } }, { locationId: null }] } : scopedLocationId(actor.organizationId) ? { OR: [{ locationId: scopedLocationId(actor.organizationId) }, { locationId: null }] } : {}
-}
-export function canReadDocument(actor: Pick<DocumentActor, 'role' | 'id' | 'organizationId' | 'readableLocationIds' | 'managedLocationIds'>, doc: Pick<Document, 'organizationId' | 'visibility' | 'targetMemberId' | 'deletedAt'> & { locationId?: string | null }) {
-  if (actor.organizationId !== doc.organizationId) return false
-  if (actor.role !== 'OWNER' && doc.locationId && actor.readableLocationIds && !actor.readableLocationIds.includes(doc.locationId)) return false
-  if (actor.role !== 'OWNER' && !actor.readableLocationIds && scopedLocationId(actor.organizationId) && doc.locationId && doc.locationId !== scopedLocationId(actor.organizationId)) return false
-  return documentManager(actor, doc.locationId) || (!doc.deletedAt && (doc.visibility === 'ORGANIZATION' || (doc.visibility === 'ADMINS' && (doc.locationId ? documentManager(actor, doc.locationId) : actor.role === 'ADMIN')) || (doc.visibility === 'PRIVATE_MEMBER' && doc.targetMemberId === actor.id)))
-}
-function folderReadable(actor: DocumentActor, folder: { locationId: string | null; visibility: string }) {
-  return (actor.role === 'OWNER' || !folder.locationId || !actor.readableLocationIds || actor.readableLocationIds.includes(folder.locationId)) && (folder.visibility !== 'ADMINS' || (folder.locationId ? documentManager(actor, folder.locationId) : isManager(actor)))
+  return { OR: [{ locationId: { in: actor.permissionLocations ? locationsFor(actor, 'documents.view').filter(id => actor.accessConfigured || actor.readableLocationIds?.includes(id)) : actor.readableLocationIds ?? [] } }, ...((actor.permissions?.includes('documents.view') || locationsFor(actor,'documents.view').length) ? [{ locationId: null }] : [])] }
 }
 async function allowedFolders(tx: Prisma.TransactionClient | typeof prisma, actor: DocumentActor) {
   const folders = await tx.documentFolder.findMany({ where: { organizationId: actor.organizationId, ...libraryWhere(actor) }, orderBy: { name: 'asc' }, include: { location: { select: { name: true } } } })
@@ -46,12 +39,12 @@ async function allowedFolders(tx: Prisma.TransactionClient | typeof prisma, acto
 function accessVisibility(visibility: Document['visibility'], folderId: string | null, folders: Array<{ id: string; parentId: string | null; visibility: string }>) {
   if (visibility !== 'ORGANIZATION') return visibility
   const tree = new Map(folders.map(folder => [folder.id, folder])), seen = new Set<string>()
-  while (folderId && !seen.has(folderId)) { seen.add(folderId); const folder = tree.get(folderId); if (!folder) break; if (folder.visibility === 'ADMINS') return 'ADMINS'; folderId = folder.parentId }
+  while (folderId && !seen.has(folderId)) { seen.add(folderId); const folder = tree.get(folderId); if (!folder) break; if (folder.visibility === 'ADMINS' || folder.visibility === 'SELECTED') return folder.visibility; folderId = folder.parentId }
   return visibility
 }
 function metadataLocation(org: string, data: { pointId?: string | null; shared?: boolean }) { return data.pointId !== undefined ? data.pointId : data.shared ? null : scopedLocationId(org) ?? null }
-const include = { location: { select: { name: true } }, storedFile: { select: { mimeType: true, size: true } }, uploadedBy: { include: { user: { select: { email: true, firstName: true, lastName: true, middleName: true, avatarFileId: true } } } }, targetMember: { include: { user: { select: { email: true, firstName: true, lastName: true, middleName: true, avatarFileId: true } } } } } satisfies Prisma.DocumentInclude
-const memberName = (user: { email: string; firstName: string | null; lastName: string | null; middleName: string | null }) => [user.lastName, user.firstName, user.middleName].filter(Boolean).join(' ') || user.email
+const include = { location: { select: { name: true } }, storedFile: { select: { mimeType: true, size: true, purgedAt: true, pendingDeletionAt: true } }, uploadedBy: { include: { user: { select: { email: true, firstName: true, lastName: true, middleName: true, avatarFileId: true } } } }, targetMember: { include: { user: { select: { email: true, firstName: true, lastName: true, middleName: true, avatarFileId: true } } } } } satisfies Prisma.DocumentInclude
+const memberName = (user: { email: string; firstName: string | null; lastName: string | null; middleName: string | null }) => [user.lastName, user.firstName, user.middleName].filter(Boolean).join(' ') || user.email.split('@')[0] || 'Сотрудник'
 export function acknowledgementState(item: Pick<DocumentAcknowledgement, 'cancelledAt' | 'acknowledgedAt' | 'openedAt' | 'deadline'>, timezone: string, now = new Date()) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
   const day = ['year', 'month', 'day'].map(type => today.find(part => part.type === type)?.value).join('-')
@@ -62,15 +55,17 @@ const acknowledgementInclude = { assignedBy: { include: { user: { select: { emai
 function ackDto(item: DocumentAcknowledgement & { assignedBy?: { user: { email: string; firstName: string | null; lastName: string | null; middleName: string | null } } }, timezone: string) { return { id: item.id, assignedBy: item.assignedBy ? memberName(item.assignedBy.user) : null, assignedAt: item.assignedAt, openedAt: item.openedAt, acknowledgedAt: item.acknowledgedAt, cancelledAt: item.cancelledAt, deadline: item.deadline?.toISOString().slice(0, 10) ?? null, comment: item.comment, ...acknowledgementState(item, timezone) } }
 function documentDto(item: Prisma.DocumentGetPayload<{ include: typeof include }> & { acknowledgements: Array<DocumentAcknowledgement & { assignedBy?: { user: { email: string; firstName: string | null; lastName: string | null; middleName: string | null } } }> }, actor: DocumentActor, timezone: string, folders: Array<{ id: string; parentId: string | null; visibility: string }> = []) {
   const own = item.acknowledgements.find(ack => ack.memberId === actor.id)
-  const result = { id: item.id, organizationId: item.organizationId, locationId: item.locationId, locationName: item.location?.name ?? null, canManage: documentManager(actor, item.locationId), folderId: item.folderId, displayName: item.displayName, fileName: item.fileName, visibility: item.visibility, accessVisibility: accessVisibility(item.visibility, item.folderId, folders), targetMemberId: item.targetMemberId, createdAt: item.createdAt, updatedAt: item.updatedAt, deletedAt: item.deletedAt, mimeType: item.storedFile.mimeType, size: item.storedFile.size, previewable: supportsPreview(item.storedFile.mimeType, item.storedFile.size), uploadedBy: { name: memberName(item.uploadedBy.user), avatarUrl: mediaUrl(item.uploadedBy.user.avatarFileId) }, targetMember: item.targetMember ? { id: item.targetMember.id, name: memberName(item.targetMember.user), avatarUrl: mediaUrl(item.targetMember.user.avatarFileId), former: Boolean(item.targetMember.leftAt) } : null, acknowledgement: own ? ackDto(own, timezone) : null }
-  if (!documentManager(actor, item.locationId)) return result
+  const result = { id: item.id, organizationId: item.organizationId, locationId: item.locationId, locationName: item.location?.name ?? null, canManage: documentManager(actor, item.locationId), canEdit: docPermission(actor, 'documents.edit', item.locationId), canDelete: docPermission(actor, 'documents.delete', item.locationId), canAssign: docPermission(actor, 'documents.assign', item.locationId), canControl: docPermission(actor, 'documents.control', item.locationId), canDownload: !item.storedFile.purgedAt && !item.storedFile.pendingDeletionAt && docPermission(actor, 'documents.download', item.locationId), fileRemovedAt: item.storedFile.purgedAt, filePurgePending: !!item.storedFile.pendingDeletionAt, canRestore: !!item.deletedAt && !item.storedFile.purgedAt && !item.storedFile.pendingDeletionAt && docPermission(actor, 'documents.delete', item.locationId), canPurge: !!item.deletedAt && !item.storedFile.purgedAt && !item.storedFile.pendingDeletionAt && docPermission(actor, 'documents.delete', item.locationId), canAccess: docPermission(actor, 'documents.access', item.locationId), canUpload: docPermission(actor, 'documents.upload', item.locationId), audienceRoleIds: item.audienceRoleIds, audienceMemberIds: item.audienceMemberIds, inheritAccess: item.inheritAccess, folderId: item.folderId, displayName: item.displayName, fileName: item.fileName, visibility: item.visibility, accessVisibility: accessVisibility(item.visibility, item.folderId, folders), targetMemberId: item.targetMemberId, createdAt: item.createdAt, updatedAt: item.updatedAt, deletedAt: item.deletedAt, mimeType: item.storedFile.mimeType, size: item.storedFile.size, previewable: !item.storedFile.purgedAt && !item.storedFile.pendingDeletionAt && supportsPreview(item.storedFile.mimeType, item.storedFile.size), uploadedBy: { name: memberName(item.uploadedBy.user), avatarUrl: mediaUrl(item.uploadedBy.user.avatarFileId) }, targetMember: item.targetMember ? { id: item.targetMember.id, name: memberName(item.targetMember.user), avatarUrl: mediaUrl(item.targetMember.user.avatarFileId), former: Boolean(item.targetMember.leftAt) } : null, acknowledgement: own ? ackDto(own, timezone) : null }
+  if (!docPermission(actor, 'documents.control', item.locationId)) return result
   const active = item.acknowledgements.filter(ack => !ack.cancelledAt)
   return { ...result, progress: { total: active.length, acknowledged: active.filter(ack => ack.acknowledgedAt).length, unopened: active.filter(ack => !ack.openedAt && !ack.acknowledgedAt).length, opened: active.filter(ack => ack.openedAt && !ack.acknowledgedAt).length, overdue: active.filter(ack => acknowledgementState(ack, timezone).overdue).length, cancelled: item.acknowledgements.length - active.length } }
 }
 function visibleWhere(actor: DocumentActor): Prisma.DocumentWhereInput {
   if (actor.role === 'OWNER') return {}
-  const managed = actor.managedLocationIds ?? (actor.role === 'ADMIN' && scopedLocationId(actor.organizationId) ? [scopedLocationId(actor.organizationId)!] : [])
-  return { OR: [ ...(managed.length ? [{ locationId: { in: managed } }] : []), { deletedAt: null, OR: [{ visibility: 'ORGANIZATION' }, ...(actor.role === 'ADMIN' ? [{ visibility: 'ADMINS' as const, locationId: null }] : []), { visibility: 'PRIVATE_MEMBER', targetMemberId: actor.id }] }] }
+  const selected: Prisma.DocumentWhereInput[] = [{ audienceMemberIds: { has: actor.id } }]
+  if (actor.accessRoleId) selected.push({ audienceRoleIds: { has: actor.accessRoleId } })
+  for (const a of actor.accessAssignments ?? []) selected.push({ locationId: a.locationId, audienceRoleIds: { has: a.roleId } })
+  return { OR: [{ visibility: 'ORGANIZATION' }, { inheritAccess: true, folderId: { not: null }, visibility: { not: 'PRIVATE_MEMBER' } }, { visibility: 'SELECTED', OR: selected }, { visibility: 'ADMINS', OR: [{ locationId: { in: actor.managedLocationIds ?? [] } }, ...(actor.accessSystemCode === 'ADMIN' || !actor.accessConfigured && actor.organizationRole === 'ADMIN' ? [{ locationId: null }] : [])] }, { visibility: 'PRIVATE_MEMBER', OR: [{ targetMemberId: actor.id }, { locationId: { in: locationsFor(actor, 'documents.personal.view') } }, ...(actor.organizationPermissions?.includes('documents.personal.view') ? [{ locationId: null }] : [])] }] }
 }
 async function transaction<T>(userId: string, organizationId: string, run: (tx: Prisma.TransactionClient, actor: DocumentActor & { organization: { timezone: string } }) => Promise<T>) {
   return prisma.$transaction(async tx => {
@@ -78,16 +73,14 @@ async function transaction<T>(userId: string, organizationId: string, run: (tx: 
     // ReadCommitted reads current permissions after waiting for this lock, rather
     // than using a snapshot taken before a concurrent demotion/removal committed.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${organizationId}, 1))::text`
-    const actor = await tx.organizationMember.findUnique({ where: { organizationId_userId: { organizationId, userId } }, include: { organization: true, locationMemberships: { where: { leftAt: null, location: { archivedAt: null } } } } })
-    if (!actor || actor.leftAt || actor.organization.deletedAt) throw missing()
-    const current: DocumentActor & { organization: { timezone: string } } = { ...actor, ...(scopedLocationId(organizationId) ? { readableLocationIds: actor.locationMemberships.map(item => item.locationId), managedLocationIds: actor.locationMemberships.filter(item => item.role === 'ADMIN').map(item => item.locationId) } : {}) }
+    let current: Awaited<ReturnType<typeof getMembership>>
+    try { current = await getMembership(userId, organizationId, tx) } catch (error) { if (error instanceof ApiError && error.code === 'ORGANIZATION_NOT_FOUND') throw missing(); throw error }
     return run(tx, current)
   }, { isolationLevel: 'ReadCommitted', timeout: 15000 })
 }
 async function accessible(tx: Prisma.TransactionClient, actor: DocumentActor, documentId: string) {
   const doc = await tx.document.findFirst({ where: { id: documentId, organizationId: actor.organizationId } })
-  if (!doc || !canReadDocument(actor, doc)) throw missing()
-  if (doc.folderId && !(await allowedFolders(tx, actor)).some(folder => folder.id === doc.folderId)) throw missing()
+  if (!doc || !(await tx.$queryRaw<Array<{id:string}>>(Prisma.sql`SELECT d.id FROM documents d WHERE d.id = ${documentId}::uuid AND ${documentReadSql(actor)}`)).length) throw missing()
   return doc
 }
 async function folderAncestorsReadable(tx: Prisma.TransactionClient | typeof prisma, actor: DocumentActor, folderId: string) {
@@ -95,29 +88,38 @@ async function folderAncestorsReadable(tx: Prisma.TransactionClient | typeof pri
   while (id) { if (seen.has(id)) return false; seen.add(id); const folder: { parentId: string | null; locationId: string | null; visibility: string } | null = await tx.documentFolder.findFirst({ where: { id, organizationId: actor.organizationId } }); if (!folder || !folderReadable(actor, folder)) return false; id = folder.parentId }
   return true
 }
+async function validateAudience(tx: Prisma.TransactionClient, org: string, data: { audienceRoleIds?: string[]; audienceMemberIds?: string[] }) {
+  const roles = [...new Set(data.audienceRoleIds ?? [])], members = [...new Set(data.audienceMemberIds ?? [])]
+  if (await tx.accessRole.count({ where: { organizationId: org, id: { in: roles } } }) !== roles.length || await tx.organizationMember.count({ where: { organizationId: org, id: { in: members }, leftAt: null } }) !== members.length) throw new ApiError(400, 'INVALID_AUDIENCE', 'Роли или сотрудники из другой организации.')
+}
 async function validateMetadata(tx: Prisma.TransactionClient, org: string, data: Metadata) {
+  await validateAudience(tx, org, data)
   const locationId = metadataLocation(org, data)
   if (locationId && !await tx.organizationLocation.findFirst({ where: { id: locationId, organizationId: org, archivedAt: null } })) throw new ApiError(404, 'LOCATION_NOT_FOUND', 'Точка не найдена.')
   if (data.folderId && !await tx.documentFolder.findFirst({ where: { id: data.folderId, organizationId: org, locationId } })) throw new ApiError(404, 'FOLDER_NOT_FOUND', 'Папка не найдена.')
   if (data.targetMemberId) {
     const target = await tx.organizationMember.findFirst({ where: { id: data.targetMemberId, organizationId: org, ...(locationId ? { locationMemberships: { some: { locationId, leftAt: null } } } : {}) }, include: { locationMemberships: { where: { leftAt: null } } } })
     if (!target) throw new ApiError(404, 'MEMBER_NOT_FOUND', 'Сотрудник не найден.')
-    const recipient = { ...target, readableLocationIds: target.locationMemberships.map(point => point.locationId), managedLocationIds: target.locationMemberships.filter(point => point.role === 'ADMIN').map(point => point.locationId) }
+    const recipient = await getMembership(target.userId, org, tx)
     if (data.folderId && !await folderAncestorsReadable(tx, recipient, data.folderId)) throw new ApiError(409, 'RECIPIENT_ACCESS_DENIED', 'Получатель не имеет доступа к выбранной папке.')
   }
 }
 export async function listDocuments(userId: string, organizationId: string, options: ListOptions) {
   const actor = await documentActor(userId, organizationId), manager = isManager(actor)
-  if (['control', 'history'].includes(options.scope) || (options.targetMemberId && options.targetMemberId !== actor.id)) requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
+  const scopePermission: Permission | undefined = options.scope === 'control' ? 'documents.control' : options.scope === 'history' ? 'documents.delete' : options.targetMemberId && options.targetMemberId !== actor.id ? 'documents.personal.view' : undefined
+  if (scopePermission && !actor.owner && !locationsFor(actor,scopePermission).length && !docPermission(actor,scopePermission,null)) requirePermission(actor,scopePermission)
+  if (!actor.owner && !locationsFor(actor,'documents.view').length && !actor.permissions.includes('documents.view')) requirePermission(actor,'documents.view')
   const permittedFolders = await allowedFolders(prisma, actor)
   const folderIds = permittedFolders.map(folder => folder.id)
   const where: Prisma.DocumentWhereInput = { organizationId, AND: [libraryWhere(actor), visibleWhere(actor), { OR: [{ folderId: null }, { folderId: { in: folderIds } }] }, ...(options.pointId && options.pointId !== 'all' ? [{ locationId: options.pointId === 'shared' ? null : options.pointId }] : [])], deletedAt: options.scope === 'history' ? { not: null } : null, displayName: options.search ? { contains: options.search, mode: 'insensitive' } : undefined, visibility: options.visibility }
+  if (scopePermission && !actor.owner) (where.AND as Prisma.DocumentWhereInput[]).push({ OR: [{locationId:{in:locationsFor(actor,scopePermission)}}, ...(docPermission(actor,scopePermission,null) ? [{locationId:null}] : [])] })
   if (options.scope === 'mine') { where.visibility = 'PRIVATE_MEMBER'; where.targetMemberId = actor.id }
   else if (options.scope === 'personal') { where.visibility = 'PRIVATE_MEMBER'; where.targetMemberId = options.targetMemberId ?? (manager ? undefined : actor.id) }
   else if (options.targetMemberId) { where.visibility = 'PRIVATE_MEMBER'; where.targetMemberId = options.targetMemberId }
-  else if (!manager && options.scope === 'workspace') where.visibility = 'ORGANIZATION'
+
+
   if (options.fileType) {
-    const types = { pdf: ['application/pdf'], office: ['application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], image: ['image/jpeg', 'image/png', 'image/webp'], text: ['text/plain', 'text/csv'] }
+    const types = { pdf: ['application/pdf'], office: ['application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], image: ['image/jpeg', 'image/png', 'image/webp'], text: ['text/plain', 'text/csv', 'text/markdown'] }
     where.storedFile = { mimeType: { in: types[options.fileType] } }
   }
   if (options.scope === 'acknowledgements') where.acknowledgements = { some: { memberId: actor.id, cancelledAt: null } }
@@ -129,13 +131,13 @@ export async function listDocuments(userId: string, organizationId: string, opti
   const pins = await prisma.documentFolderPin.findMany({ where: { userId, folder: { organizationId } }, select: { folderId: true } })
   const pinnedIds = new Set(pins.map(pin => pin.folderId))
   // Counts use the same library permissions, never private files visible only in another scope.
-  const grouped = await prisma.document.groupBy({ by: ['folderId'], where: { organizationId, AND: [libraryWhere(actor), visibleWhere(actor), { folderId: { in: folderIds } }], deletedAt: null, ...(manager ? {} : { visibility: 'ORGANIZATION' }), folderId: { not: null } }, _count: { _all: true } })
+  const grouped = await prisma.document.groupBy({ by: ['folderId'], where: { organizationId, AND: [libraryWhere(actor), visibleWhere(actor), { folderId: { in: folderIds } }], deletedAt: null, folderId: { not: null } }, _count: { _all: true } })
   const counts = new Map<string, number>(), parents = new Map(allFolders.map(folder => [folder.id, folder.parentId]))
   for (const group of grouped) {
     let id = group.folderId; const seen = new Set<string>()
     while (id && !seen.has(id)) { seen.add(id); counts.set(id, (counts.get(id) ?? 0) + group._count._all); id = parents.get(id) ?? null }
   }
-  return { documents: items.map(item => documentDto(item, actor, actor.organization.timezone, permittedFolders)), folders: allFolders.map(folder => ({ ...folder, accessVisibility: accessVisibility(folder.visibility, folder.parentId, permittedFolders), locationName: folder.location?.name ?? null, canManage: documentManager(actor, folder.locationId), pinned: pinnedIds.has(folder.id), documentCount: counts.get(folder.id) ?? 0 })), uploadMaxBytes: MAX_DOCUMENT_BYTES, pagination: { page: options.page, pageSize: options.pageSize, total, pages: Math.max(1, Math.ceil(total / options.pageSize)) } }
+  return { documents: items.map(item => documentDto(item, actor, actor.organization.timezone, permittedFolders)), folders: allFolders.map(folder => ({ ...folder, accessVisibility: accessVisibility(folder.visibility, folder.parentId, permittedFolders), locationName: folder.location?.name ?? null, canManage: documentManager(actor, folder.locationId), canEdit:!folder.systemKey && docPermission(actor,'documents.edit',folder.locationId),canDelete:!folder.systemKey && docPermission(actor,'documents.delete',folder.locationId),canAccess:docPermission(actor,'documents.access',folder.locationId), pinned: pinnedIds.has(folder.id), documentCount: counts.get(folder.id) ?? 0 })), uploadMaxBytes: MAX_DOCUMENT_BYTES, pagination: { page: options.page, pageSize: options.pageSize, total, pages: Math.max(1, Math.ceil(total / options.pageSize)) } }
 }
 export async function getDocument(userId: string, organizationId: string, documentId: string) {
   return transaction(userId, organizationId, async (tx, actor) => {
@@ -145,20 +147,17 @@ export async function getDocument(userId: string, organizationId: string, docume
   })
 }
 export async function uploadDocument(userId: string, organizationId: string, input: unknown, mime: string, name: string | undefined, data: Metadata) {
-  const actor = await documentActor(userId, organizationId); requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
+  const actor = await documentActor(userId, organizationId);
+  assertDocumentManager(actor, metadataLocation(organizationId, data), 'documents.upload')
   const file = await validateDocumentFile(input, mime, name)
   const staged = await stageStoredFile({ objectKey: `organizations/${organizationId}/documents/${randomUUID()}.${file.extension}`, mimeType: file.mimeType, size: file.contents.length, checksumSha256: createHash('sha256').update(file.contents).digest('hex'), purpose: 'DOCUMENT', uploadedByUserId: userId, organizationId }, file.contents)
   try {
     return await transaction(userId, organizationId, async (tx, current) => {
-      requireOrganizationRole(current.role, ['OWNER', 'ADMIN']); assertDocumentManager(current, metadataLocation(organizationId, data)); await validateMetadata(tx, organizationId, data)
+       assertDocumentManager(current, metadataLocation(organizationId, data), 'documents.upload'); if (data.visibility === 'PRIVATE_MEMBER') assertDocumentManager(current, metadataLocation(organizationId,data),'documents.personal.edit'); await validateMetadata(tx, organizationId, data); if (data.folderId && !await folderAncestorsReadable(tx,current,data.folderId)) throw new ApiError(404,'FOLDER_NOT_FOUND','Папка не найдена.')
       if (data.visibility === 'PRIVATE_MEMBER' && data.targetMemberId && !data.folderId) {
-        let root = await tx.documentFolder.findFirst({ where: { organizationId, locationId: metadataLocation(organizationId, data), parentId: null, name: 'Документы сотрудников' } })
-        if (!root) root = await tx.documentFolder.create({ data: { organizationId, locationId: metadataLocation(organizationId, data), name: 'Документы сотрудников' } })
-        const employee = await tx.organizationMember.findFirstOrThrow({ where: { organizationId, id: data.targetMemberId }, include: { user: { select: { email: true, firstName: true, lastName: true, middleName: true } } } })
-        const employeeName = memberName(employee.user)
-        let employeeFolder = await tx.documentFolder.findFirst({ where: { organizationId, locationId: root.locationId, parentId: root.id, name: employeeName } })
-        if (!employeeFolder) employeeFolder = await tx.documentFolder.create({ data: { organizationId, locationId: root.locationId, parentId: root.id, name: employeeName } })
-        data = { ...data, folderId: employeeFolder.id }
+        const folder = await employeeFolder(tx, organizationId, metadataLocation(organizationId, data), data.targetMemberId)
+        data = { ...data, folderId: folder.id }
+        await validateMetadata(tx, organizationId, data)
       }
       await tx.storedFile.update({ where: { id: staged.id }, data: { pendingDeletionAt: null } })
       const { shared: _shared, pointId: _pointId, ...metadata } = data
@@ -168,25 +167,30 @@ export async function uploadDocument(userId: string, organizationId: string, inp
 }
 export async function updateDocument(userId: string, organizationId: string, documentId: string, data: Metadata) {
   return transaction(userId, organizationId, async (tx, actor) => {
-    requireOrganizationRole(actor.role, ['OWNER', 'ADMIN']); const doc = await accessible(tx, actor, documentId)
-    assertDocumentManager(actor, doc.locationId)
+     const doc = await accessible(tx, actor, documentId)
+    const contentChanged = doc.displayName!==data.displayName || doc.folderId!==(data.folderId??null) || data.pointId!==undefined && data.pointId!==doc.locationId
+    assertDocumentManager(actor,doc.locationId,contentChanged || !docPermission(actor,'documents.access',doc.locationId) ? 'documents.edit':'documents.access')
+    if (doc.targetMemberId !== (data.targetMemberId??null) || doc.folderId !== (data.folderId??null) || doc.visibility !== data.visibility || doc.inheritAccess !== data.inheritAccess || doc.audienceRoleIds.join() !== (data.audienceRoleIds ?? []).join() || doc.audienceMemberIds.join() !== (data.audienceMemberIds ?? []).join()) assertDocumentManager(actor, doc.locationId, 'documents.access')
+    if (data.visibility === 'PRIVATE_MEMBER') assertDocumentManager(actor, doc.locationId, 'documents.personal.edit')
     if (doc.deletedAt) throw missing()
     const locationId = data.pointId !== undefined || data.shared !== undefined ? metadataLocation(organizationId, data) : doc.locationId
     await validateMetadata(tx, organizationId, { ...data, pointId: locationId })
+    if (data.folderId && !await folderAncestorsReadable(tx,actor,data.folderId)) throw new ApiError(404,'FOLDER_NOT_FOUND','Папка не найдена.')
     const pending = await tx.documentAcknowledgement.findMany({ where: { documentId, acknowledgedAt: null, cancelledAt: null }, include: { member: { include: { locationMemberships: { where: { leftAt: null } } } } } })
     for (const ack of pending) {
-      const recipient = { ...ack.member, readableLocationIds: ack.member.locationMemberships.map(point => point.locationId), managedLocationIds: ack.member.locationMemberships.filter(point => point.role === 'ADMIN').map(point => point.locationId) }
+      const recipient = await getMembership(ack.member.userId, organizationId, tx)
       if (!canReadDocument(recipient, { ...doc, ...data, locationId }) || data.folderId && !await folderAncestorsReadable(tx, recipient, data.folderId)) throw new ApiError(409, 'ACKNOWLEDGEMENT_ACCESS_CONFLICT', 'Сначала отмените незавершённые требования для сотрудников, которые потеряют доступ.')
     }
-    assertDocumentManager(actor, locationId)
+    assertDocumentManager(actor,locationId,contentChanged || !docPermission(actor,'documents.access',locationId) ? 'documents.edit':'documents.access')
     const { shared: _shared, pointId: _pointId, ...metadata } = data
     await tx.document.update({ where: { id: documentId }, data: { ...metadata, locationId } })
+    await auditAccess(tx,actor,'DOCUMENT_ACCESS',{documentId,name:data.displayName,before:{visibility:doc.visibility,folderId:doc.folderId,roleIds:doc.audienceRoleIds,memberIds:doc.audienceMemberIds},after:{visibility:data.visibility,folderId:data.folderId??null,roleIds:data.audienceRoleIds??[],memberIds:data.audienceMemberIds??[]}})
   })
 }
 export async function deleteDocument(userId: string, organizationId: string, documentId: string) {
   return transaction(userId, organizationId, async (tx, actor) => {
-    requireOrganizationRole(actor.role, ['OWNER', 'ADMIN']); const doc = await accessible(tx, actor, documentId)
-    assertDocumentManager(actor, doc.locationId)
+     const doc = await accessible(tx, actor, documentId)
+    assertDocumentManager(actor, doc.locationId, 'documents.delete')
     if (doc.deletedAt) return
     const now = new Date()
     await tx.documentAcknowledgement.updateMany({ where: { documentId, cancelledAt: null, acknowledgedAt: null }, data: { cancelledAt: now } })
@@ -194,13 +198,47 @@ export async function deleteDocument(userId: string, organizationId: string, doc
     // Bytes and file binding remain retained for manager history. Cleanup is separate.
   })
 }
+export async function restoreDocument(userId: string, organizationId: string, documentId: string) {
+  return transaction(userId, organizationId, async (tx, actor) => {
+    const doc = await accessible(tx, actor, documentId)
+    assertDocumentManager(actor, doc.locationId, 'documents.delete')
+    const file = await tx.storedFile.findUniqueOrThrow({ where: { id: doc.storedFileId } })
+    if (file.purgedAt || file.pendingDeletionAt) throw new ApiError(409, 'DOCUMENT_FILE_REMOVED', 'Файл уже удалён или поставлен на очистку. Восстановление невозможно.')
+    if (!doc.deletedAt) return
+    if (doc.folderId && !await folderAncestorsReadable(tx, actor, doc.folderId)) throw new ApiError(409, 'FOLDER_NOT_FOUND', 'Папка документа недоступна.')
+    await tx.document.update({ where: { id: doc.id }, data: { deletedAt: null } })
+    await auditAccess(tx, actor, 'DOCUMENT_RESTORE', { documentId: doc.id })
+  })
+}
+/** Remove an archived document's bytes while retaining its metadata and acknowledgement history. */
+export async function purgeDocumentFile(userId: string, organizationId: string, documentId: string) {
+  const fileId = await transaction(userId, organizationId, async (tx, actor) => {
+    const doc = await accessible(tx, actor, documentId)
+    assertDocumentManager(actor, doc.locationId, 'documents.delete')
+    if (!doc.deletedAt) throw new ApiError(409, 'DOCUMENT_NOT_ARCHIVED', 'Сначала удалите документ из библиотеки.')
+    const file = await tx.storedFile.findUniqueOrThrow({ where: { id: doc.storedFileId } })
+    if (file.purgedAt) return null
+    if (!file.pendingDeletionAt) {
+      await tx.storedFile.update({ where: { id: file.id }, data: { pendingDeletionAt: new Date(), lastDeletionError: null } })
+      await tx.document.update({ where: { id: doc.id }, data: { updatedAt: new Date() } })
+      await auditAccess(tx, actor, 'DOCUMENT_FILE_PURGE_REQUESTED', { documentId, name: doc.displayName, fileName: doc.fileName, size: file.size })
+    }
+    return file.id
+  })
+  const removed = !fileId || await deletePendingFile(fileId)
+  return { removed, cleanupPending: !removed }
+}
+
 export async function assignAcknowledgements(userId: string, organizationId: string, documentId: string, data: Assignment) {
   return transaction(userId, organizationId, async (tx, actor) => {
-    requireOrganizationRole(actor.role, ['OWNER', 'ADMIN']); const doc = await accessible(tx, actor, documentId)
-    assertDocumentManager(actor, doc.locationId)
+     const doc = await accessible(tx, actor, documentId)
+    assertDocumentManager(actor, doc.locationId, 'documents.assign')
     if (doc.deletedAt) throw missing()
-    const candidates = await tx.organizationMember.findMany({ where: { organizationId, ...(doc.locationId ? { locationMemberships: { some: { locationId: doc.locationId, leftAt: null } } } : {}), leftAt: null, user: { deletedAt: null }, ...(data.recipients === 'members' ? { id: { in: data.memberIds } } : {}) }, include: { locationMemberships: { where: { locationId: doc.locationId ?? undefined, leftAt: null } } } })
-    const members = candidates.map(member => ({ ...member, ...(scopedLocationId(organizationId) ? { readableLocationIds: member.locationMemberships.map(point => point.locationId), managedLocationIds: member.locationMemberships.filter(point => point.role === 'ADMIN').map(point => point.locationId) } : {}) })).filter(member => data.recipients !== 'roles' || data.roles.includes(member.role))
+    const candidates = await tx.organizationMember.findMany({ where: { organizationId, leftAt: null, user: { deletedAt: null }, ...(data.recipients === 'members' ? { id: { in: data.memberIds } } : {}) }, include: { locationMemberships: { where: { locationId: doc.locationId ?? undefined, leftAt: null } } } })
+    await validateAudience(tx, organizationId, {audienceRoleIds:data.accessRoleIds})
+    const hydrated = await Promise.all(candidates.map(m => getMembership(m.userId, organizationId, tx)))
+    const roles = await ensureAccessRoles(tx, organizationId)
+    const members = hydrated.filter(member => data.recipients !== 'roles' || data.roles.includes(member.organizationRole) || (data.accessRoleIds ?? []).some(id => memberAudienceRoleIds({ ...member, role: member.organizationRole }, roles, doc.locationId).includes(id)))
     if (!members.length || (data.recipients === 'members' && members.length !== new Set(data.memberIds).size)) throw new ApiError(400, 'INVALID_RECIPIENTS', 'Выберите действующих сотрудников этой организации.')
     if (members.some(member => !canReadDocument(member, doc)) || doc.folderId && (await Promise.all(members.map(member => folderAncestorsReadable(tx, member, doc.folderId!)))).some(allowed => !allowed)) throw new ApiError(409, 'RECIPIENT_ACCESS_DENIED', 'Некоторые получатели не имеют доступа к документу. Измените доступ или список получателей.')
     const existing = await tx.documentAcknowledgement.findMany({ where: { documentId, memberId: { in: members.map(member => member.id) } }, select: { memberId: true } })
@@ -222,30 +260,40 @@ export async function acknowledgeDocument(userId: string, organizationId: string
 }
 export async function cancelAcknowledgement(userId: string, organizationId: string, documentId: string, acknowledgementId?: string) {
   return transaction(userId, organizationId, async (tx, actor) => {
-    requireOrganizationRole(actor.role, ['OWNER', 'ADMIN']); const doc = await accessible(tx, actor, documentId); assertDocumentManager(actor, doc.locationId)
+     const doc = await accessible(tx, actor, documentId); assertDocumentManager(actor, doc.locationId, 'documents.assign')
     const result = await tx.documentAcknowledgement.updateMany({ where: { documentId, id: acknowledgementId, acknowledgedAt: null, cancelledAt: null }, data: { cancelledAt: new Date() } })
     if (!result.count) throw new ApiError(409, 'NO_ACTIVE_ACKNOWLEDGEMENT', 'Незавершённых ознакомлений не найдено.')
   })
 }
 export async function documentProgress(userId: string, organizationId: string, documentId: string, page = 1) {
   return transaction(userId, organizationId, async (tx, actor) => {
-    requireOrganizationRole(actor.role, ['OWNER', 'ADMIN']); const doc = await accessible(tx, actor, documentId); assertDocumentManager(actor, doc.locationId)
+     const doc = await accessible(tx, actor, documentId); assertDocumentManager(actor, doc.locationId, 'documents.control')
     const items = await tx.documentAcknowledgement.findMany({ where: { documentId }, include: { ...acknowledgementInclude, member: { include: { user: true } } }, orderBy: [{ assignedAt: 'asc' }, { id: 'asc' }], take: 50, skip: (page - 1) * 50 })
     const total = await tx.documentAcknowledgement.count({ where: { documentId } })
     return { recipients: items.map(item => ({ ...ackDto(item, actor.organization.timezone), member: { id: item.memberId, name: memberName(item.member.user), avatarUrl: mediaUrl(item.member.user.avatarFileId), former: Boolean(item.member.leftAt) } })), pagination: { page, pages: Math.max(1, Math.ceil(total / 50)), total } }
   })
 }
-export async function deliverDocument(userId: string, organizationId: string, documentId: string, action: 'preview' | 'download') {
+export async function authorizeDocumentContent(userId: string, organizationId: string, documentId: string, action: 'preview' | 'download') {
   return transaction(userId, organizationId, async (tx, actor) => {
     const doc = await accessible(tx, actor, documentId)
-    const file = await tx.storedFile.findFirst({ where: { id: doc.storedFileId, organizationId, purpose: 'DOCUMENT', pendingDeletionAt: null } })
+    if (action === 'download') assertDocumentManager(actor, doc.locationId, 'documents.download')
+    const file = await tx.storedFile.findFirst({ where: { id: doc.storedFileId, organizationId, purpose: 'DOCUMENT', pendingDeletionAt: null, purgedAt: null } })
     if (!file) throw missing()
     if (action === 'preview' && !supportsPreview(file.mimeType, file.size)) throw new ApiError(415, 'PREVIEW_UNSUPPORTED', 'Предпросмотр недоступен. Скачайте документ.')
-    let object: Awaited<ReturnType<typeof storage.stream>>
-    try { object = await storage.stream(file.objectKey) } catch { throw new ApiError(404, 'DOCUMENT_FILE_MISSING', 'Файл временно недоступен. Обратитесь к администратору.') }
-    if (object.size !== file.size) { object.stream.destroy(); throw new ApiError(409, 'DOCUMENT_FILE_INVALID', 'Файл повреждён.') }
-    return { ...object, mimeType: file.mimeType, fileName: doc.fileName, actorId: actor.id }
+    return { file, fileName: doc.fileName, actorId: actor.id }
   })
+}
+export async function deliverDocument(userId: string, organizationId: string, documentId: string, action: 'preview' | 'download', sessionCheck?: () => Promise<void>) {
+  const { file, fileName, actorId } = await authorizeDocumentContent(userId, organizationId, documentId, action)
+  let object: Awaited<ReturnType<typeof storage.stream>>
+  try { object = await storage.stream(file.objectKey) } catch { throw new ApiError(404, 'DOCUMENT_FILE_MISSING', 'Файл временно недоступен. Обратитесь к администратору.') }
+  const authorize = async () => { await sessionCheck?.(); return authorizeDocumentContent(userId, organizationId, documentId, action) }
+  const stream = guardFileStream(object.stream, authorize)
+  try {
+    await freshFileAccess(authorize)
+    if (object.size !== file.size) throw new ApiError(409, 'DOCUMENT_FILE_INVALID', 'Файл повреждён.')
+    return { ...object, stream, mimeType: file.mimeType, fileName, actorId }
+  } catch (error) { stream.destroy(); object.stream.destroy(); throw error }
 }
 // Called only after a successful, explicit content response; metadata and HEAD never enter here.
 export async function recordDocumentOpened(userId: string, organizationId: string, documentId: string) {
@@ -258,6 +306,7 @@ export async function setFolderPinned(userId: string, organizationId: string, fo
   return transaction(userId, organizationId, async (tx, actor) => {
     const folder = await tx.documentFolder.findFirst({ where: { id: folderId, organizationId, ...libraryWhere(actor) } })
     if (!folder || !(await allowedFolders(tx, actor)).some(item => item.id === folderId)) throw new ApiError(404, 'FOLDER_NOT_FOUND', 'Папка не найдена.')
+    assertCustomFolder(folder)
     if (!isManager(actor)) {
       const folders = await tx.documentFolder.findMany({ where: { organizationId, ...libraryWhere(actor) }, select: { id: true, parentId: true } })
       const descendants = new Set([folderId])
@@ -273,15 +322,21 @@ export async function setFolderPinned(userId: string, organizationId: string, fo
     else await tx.documentFolderPin.deleteMany({ where: { userId, folderId } })
   })
 }
-export async function saveFolder(userId: string, organizationId: string, folderId: string | undefined, data: { name: string; parentId: string | null; shared?: boolean; pointId?: string | null; visibility?: 'ORGANIZATION' | 'ADMINS' }) {
+export async function saveFolder(userId: string, organizationId: string, folderId: string | undefined, data: { name: string; parentId: string | null; shared?: boolean; pointId?: string | null; visibility?: 'ORGANIZATION' | 'ADMINS' | 'SELECTED'; audienceRoleIds?: string[]; audienceMemberIds?: string[]; inheritAccess?: boolean }) {
   return transaction(userId, organizationId, async (tx, actor) => {
-    requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
+
     const current = folderId ? await tx.documentFolder.findFirst({ where: { id: folderId, organizationId, ...libraryWhere(actor) } }) : null
-    if (folderId && !current) throw new ApiError(404, 'FOLDER_NOT_FOUND', 'Папка не найдена.')
+    if (folderId && (!current || !await folderAncestorsReadable(tx,actor,folderId))) throw new ApiError(404, 'FOLDER_NOT_FOUND', 'Папка не найдена.')
     const locationId = current && data.pointId === undefined && data.shared === undefined ? current.locationId : metadataLocation(organizationId, data)
     if (locationId && !await tx.organizationLocation.findFirst({ where: { id: locationId, organizationId, archivedAt: null } })) throw new ApiError(404, 'LOCATION_NOT_FOUND', 'Точка не найдена.')
-    if (current) assertDocumentManager(actor, current.locationId)
-    assertDocumentManager(actor, locationId)
+    if (current && (current.visibility !== data.visibility || current.audienceRoleIds.join() !== (data.audienceRoleIds ?? []).join() || current.audienceMemberIds.join() !== (data.audienceMemberIds ?? []).join() || current.inheritAccess !== !!data.inheritAccess)) assertDocumentManager(actor, current.locationId, 'documents.access')
+    await validateAudience(tx, organizationId, data)
+    const structuralChange = !current || current.name !== data.name || current.parentId !== data.parentId || current.locationId !== locationId
+    if (current?.systemKey && structuralChange) { assertDocumentManager(actor, current.locationId, 'documents.edit'); assertCustomFolder(current) }
+    if (current && structuralChange) assertDocumentManager(actor, current.locationId, 'documents.edit')
+    assertDocumentManager(actor, locationId, current ? structuralChange || docPermission(actor,'documents.edit',locationId) ? 'documents.edit' : 'documents.access' : 'documents.folders')
+    if (data.parentId && (!current || current.parentId !== data.parentId)) { const parentFolder = await tx.documentFolder.findFirst({ where: { id: data.parentId, organizationId } }); if (parentFolder?.systemKey) assertCustomFolder(parentFolder) }
+    if (data.parentId && !await folderAncestorsReadable(tx,actor,data.parentId)) throw new ApiError(404,'FOLDER_NOT_FOUND','Папка не найдена.')
     let parent = data.parentId; const visited = new Set<string>()
     while (parent) {
       if (parent === folderId || visited.has(parent)) throw new ApiError(409, 'FOLDER_CYCLE', 'Нельзя переместить папку в себя или в дочернюю папку.')
@@ -289,7 +344,7 @@ export async function saveFolder(userId: string, organizationId: string, folderI
       if (!item) throw new ApiError(404, 'FOLDER_NOT_FOUND', 'Папка не найдена.')
       parent = item.parentId
     }
-    const metadata = { name: data.name, parentId: data.parentId, locationId, visibility: data.visibility ?? current?.visibility ?? 'ORGANIZATION' as const }
+    const metadata = { audienceRoleIds: data.audienceRoleIds ?? [], audienceMemberIds: data.audienceMemberIds ?? [], inheritAccess: !!data.parentId && !!data.inheritAccess, name: data.name, parentId: data.parentId, locationId, visibility: data.visibility ?? current?.visibility ?? 'ORGANIZATION' as const }
     if (current) {
       const descendants = new Set([current.id])
       const tree = await tx.documentFolder.findMany({ where: { organizationId }, select: { id: true, parentId: true } })
@@ -303,10 +358,11 @@ export async function saveFolder(userId: string, organizationId: string, folderI
         await tx.document.updateMany({ where: { organizationId, folderId: { in: [...descendants] } }, data: { locationId } })
       }
       await tx.documentFolder.update({ where: { id: current.id }, data: metadata })
+      await auditAccess(tx,actor,'FOLDER_ACCESS',{folderId:current.id,name:data.name,before:{visibility:current.visibility,roleIds:current.audienceRoleIds,memberIds:current.audienceMemberIds},after:{visibility:metadata.visibility,roleIds:metadata.audienceRoleIds,memberIds:metadata.audienceMemberIds}})
       const pending = await tx.documentAcknowledgement.findMany({ where: { acknowledgedAt: null, cancelledAt: null, document: { organizationId, folderId: { in: [...descendants] } } }, include: { document: true, member: { include: { locationMemberships: { where: { leftAt: null } } } } } })
       const lostAccess: string[] = []
       for (const ack of pending) {
-        const recipient = { ...ack.member, readableLocationIds: ack.member.locationMemberships.map(point => point.locationId), managedLocationIds: ack.member.locationMemberships.filter(point => point.role === 'ADMIN').map(point => point.locationId) }
+        const recipient = await getMembership(ack.member.userId, organizationId, tx)
         if (!canReadDocument(recipient, ack.document) || ack.document.folderId && !await folderAncestorsReadable(tx, recipient, ack.document.folderId)) lostAccess.push(ack.id)
       }
       if (lostAccess.length) await tx.documentAcknowledgement.updateMany({ where: { id: { in: lostAccess } }, data: { cancelledAt: new Date() } })
@@ -317,12 +373,12 @@ export async function saveFolder(userId: string, organizationId: string, folderI
 }
 export async function deleteFolder(userId: string, organizationId: string, folderId: string) {
   return transaction(userId, organizationId, async (tx, actor) => {
-    requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
-    const folder = await tx.documentFolder.findFirst({ where: { id: folderId, organizationId, ...libraryWhere(actor) }, include: { _count: { select: { children: true, documents: { where: { deletedAt: null } } } } } })
-    if (!folder) throw new ApiError(404, 'FOLDER_NOT_FOUND', 'Папка не найдена.')
-    assertDocumentManager(actor, folder.locationId)
-    if (folder._count.children || folder._count.documents) throw new ApiError(409, 'FOLDER_NOT_EMPTY', 'Сначала переместите документы и вложенные папки.')
-    await tx.document.updateMany({ where: { folderId, organizationId }, data: { folderId: null } })
+
+    const folder = await tx.documentFolder.findFirst({ where: { id: folderId, organizationId, ...libraryWhere(actor) }, include: { _count: { select: { children: true, documents: true } } } })
+    if (!folder || !await folderAncestorsReadable(tx,actor,folderId)) throw new ApiError(404, 'FOLDER_NOT_FOUND', 'Папка не найдена.')
+    assertDocumentManager(actor, folder.locationId, 'documents.delete')
+    assertCustomFolder(folder)
+    if (folder._count.children || folder._count.documents) throw new ApiError(409, 'FOLDER_NOT_EMPTY', 'В папке есть документы или вложенные папки, в том числе сохранённые в журнале удалений. Сначала восстановите и переместите их.')
     await tx.documentFolder.delete({ where: { id: folderId } })
   })
 }
@@ -339,11 +395,46 @@ export async function personalDocuments(userId: string, page = 1, search = '', o
   }
   where.id = { in: readableIds }
   const [items, total] = await prisma.$transaction([prisma.document.findMany({ where, include: { ...include, organization: true, acknowledgements: { where: { member: { userId } }, include: acknowledgementInclude } }, take: 25, skip: (page - 1) * 25, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }), prisma.document.count({ where })])
-  return { documents: items.map(item => ({ ...documentDto(item, item.targetMember!, item.organization.timezone), organization: { id: item.organization.id, name: item.organization.name, logoUrl: mediaUrl(item.organization.logoFileId) } })), pagination: { page, pages: Math.max(1, Math.ceil(total / 25)), total } }
+  return { documents: items.map(item => ({ ...documentDto(item, actors.get(item.organizationId)!, item.organization.timezone), organization: { id: item.organization.id, name: item.organization.name, logoUrl: mediaUrl(item.organization.logoFileId) } })), pagination: { page, pages: Math.max(1, Math.ceil(total / 25)), total } }
 }
 export async function documentMembers(userId: string, organizationId: string, all = false) {
-  const actor = await documentActor(userId, organizationId); requireOrganizationRole(actor.role, ['OWNER', 'ADMIN'])
-  if (all) requireOrganizationRole(actor.role, ['OWNER'])
-  const items = await prisma.organizationMember.findMany({ where: { organizationId, ...(all ? {} : locationMemberWhere(organizationId)) }, include: { user: { select: { email: true, firstName: true, lastName: true, middleName: true, avatarFileId: true } } }, orderBy: { joinedAt: 'asc' } })
-  return items.map(item => ({ id: item.id, name: memberName(item.user), email: item.user.email, role: item.role, former: Boolean(item.leftAt), avatarUrl: mediaUrl(item.user.avatarFileId) }))
+  const actor = await documentActor(userId, organizationId);
+  if (all && !actor.owner && !hasPermission(actor,'documents.shared',null)) throw new ApiError(403,'INSUFFICIENT_PERMISSIONS','Недостаточно прав для общих документов.')
+  if (!actor.owner && !['documents.upload','documents.assign','documents.access','documents.personal.edit','documents.folders','documents.edit'].some(key=>actor.permissions.includes(key as Permission) || !!actor.permissionLocations[key]?.length)) throw new ApiError(403,'INSUFFICIENT_PERMISSIONS','Недостаточно прав для списка получателей.')
+  const locationId=scopedLocationId(organizationId)
+  const roles=await ensureAccessRoles(prisma,organizationId)
+  const items = await prisma.organizationMember.findMany({ where: { organizationId, ...(all || !locationId ? {} : {OR:[locationMemberWhere(organizationId),{accessRoleId:{not:null}},{accessAssignments:{some:{locationId}}}]}) }, include: {accessAssignments:true,locationMemberships:{where:{leftAt:null}}, user: { select: { email: true, firstName: true, lastName: true, middleName: true, avatarFileId: true } } }, orderBy: { joinedAt: 'asc' } })
+  return items.map(item => ({ id: item.id, accessRoleIds: memberAudienceRoleIds(item, roles, all || !locationId ? null : locationId), name: memberName(item.user), email: hasPermission(actor,'members.contacts') ? item.workEmail??'' : '', role: item.role, former: Boolean(item.leftAt), avatarUrl: mediaUrl(item.user.avatarFileId) }))
+}
+
+export async function previewDocumentAudience(userId: string, organizationId: string, data: Metadata) {
+  return transaction(userId, organizationId, async (tx, actor) => {
+    const locationId = metadataLocation(organizationId, data)
+    if (!docPermission(actor, 'documents.access', locationId) && !docPermission(actor, 'documents.upload', locationId) && !docPermission(actor, 'documents.folders', locationId) && !docPermission(actor,'documents.assign',locationId) && !docPermission(actor,'documents.edit',locationId)) throw new ApiError(403, 'INSUFFICIENT_PERMISSIONS', 'Недостаточно прав для проверки аудитории.')
+    await validateAudience(tx, organizationId, data)
+    const members = await tx.organizationMember.findMany({ where: { organizationId, leftAt: null, user: { deletedAt: null }, ...(!actor.owner && locationId ? {OR:[{role:'OWNER' as const},{accessRoleId:{not:null}},{locationMemberships:{some:{locationId,leftAt:null}}},{accessAssignments:{some:{locationId}}}]} : {}) }, include: { user: { select: { firstName: true, lastName: true, middleName: true, email: true, avatarFileId: true } } } })
+    const result = await Promise.all(members.map(async m => {
+      const recipient = await getMembership(m.userId, organizationId, tx)
+      const allowed = canReadDocument(recipient, { ...data, targetMemberId:data.targetMemberId??null, organizationId, locationId, deletedAt: null }) && (!data.folderId || await folderAncestorsReadable(tx, recipient, data.folderId))
+      return { id: m.id, name: memberName(m.user), avatarUrl: mediaUrl(m.user.avatarFileId), allowed }
+    }))
+    return { members: result }
+  })
+}
+
+/** Member profile uses exactly the library's current audience and ancestor-folder checks. */
+export async function listMemberProfileDocuments(userId: string, organizationId: string, memberId: string, kind: 'personal' | 'acknowledgements', page = 1, pendingOnly = false) {
+  return transaction(userId, organizationId, async (tx, actor) => {
+    if (!await tx.organizationMember.findFirst({ where: { organizationId, id: memberId, user: { deletedAt: null } }, select: { id: true } })) throw new ApiError(404, 'MEMBER_NOT_FOUND', 'Сотрудник не найден.')
+    const own = actor.id === memberId
+    const folders = await allowedFolders(tx, actor)
+    const permission: Permission = kind === 'personal' ? 'documents.personal.view' : 'documents.control'
+    const scope = scopedLocationId(organizationId)
+    const points = [scope, null].filter((id): id is string | null => id !== undefined).filter(id => docPermission(actor, 'documents.view', id) && (own || docPermission(actor, permission, id)))
+    const where: Prisma.DocumentWhereInput = { organizationId, deletedAt: null, AND: [libraryWhere(actor), visibleWhere(actor), { OR: [{ folderId: null }, { folderId: { in: folders.map(folder => folder.id) } }] }, { OR: points.map(locationId => ({ locationId })) }],
+      ...(kind === 'personal' ? { visibility: 'PRIVATE_MEMBER', targetMemberId: memberId } : { acknowledgements: { some: { memberId, cancelledAt: null, ...(pendingOnly ? { acknowledgedAt: null } : {}) } } }) }
+    const total = await tx.document.count({ where })
+    const items = await tx.document.findMany({ where, include: { ...include, acknowledgements: { where: { memberId }, include: acknowledgementInclude } }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 15, take: 15 })
+    return { documents: items.map(item => ({ ...documentDto(item, actor, actor.organization.timezone, folders), profileAcknowledgement: kind === 'acknowledgements' ? item.acknowledgements.map(ack => ({ openedAt: ack.openedAt, acknowledgedAt: ack.acknowledgedAt, deadline: ack.deadline }))[0] ?? null : null })), pagination: { page, total, pages: Math.max(1, Math.ceil(total / 15)) } }
+  })
 }
