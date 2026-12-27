@@ -59,6 +59,15 @@ jobs:
           npm run android:build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:android:ui
+      - name: Save Android debug APK and checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: staffly-android-debug-${{ github.sha }}
+          path: |
+            artifacts/android/debug/*.apk
+            artifacts/android/debug/*.sha256
+          if-no-files-found: error
+          retention-days: 7
 
   server:
     name: Empty database and server tests

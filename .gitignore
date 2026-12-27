@@ -58,3 +58,8 @@ docs
 *.backup
 *.sql.gz
 /dist-android/
+
+**/*.keystore
+**/*.jks
+**/*.apk
+**/*.aab

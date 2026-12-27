@@ -31,3 +31,8 @@ dist
 
 android
 dist-android
+
+**/*.keystore
+**/*.jks
+**/*.apk
+**/*.aab

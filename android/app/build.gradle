@@ -1,6 +1,14 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
+def stafflyVersion = new Properties()
+rootProject.file('version.properties').withInputStream { stafflyVersion.load(it) }
+def appVersion = stafflyVersion.getProperty('versionName')
+def appCode = stafflyVersion.getProperty('versionCode').toInteger()
+if (!(appVersion ==~ /[0-9]+[.][0-9]+[.][0-9]+/) || appCode < 1 || appCode > 2100000000) {
+    throw new GradleException('Invalid Android version.properties')
+}
+
 def origin = providers.gradleProperty('stafflyOrigin').orElse('').get()
 if (origin && !(origin ==~ /https:\/\/[a-zA-Z0-9.-]+(:[0-9]+)?/)) {
     throw new GradleException('stafflyOrigin must be an HTTPS origin without a path')
@@ -15,8 +23,8 @@ android {
         applicationId "ru.staffly.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode appCode
+        versionName appVersion
         buildConfigField 'String', 'API_ORIGIN', '"'+origin+'"'
         buildConfigField 'String', 'SITE_ORIGIN', '"'+origin+'"'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

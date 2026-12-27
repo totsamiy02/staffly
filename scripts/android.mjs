@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process'
+import { packageAndroid } from './android-package.mjs'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, copyFileSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -16,18 +17,44 @@ function run(command, args, cwd = '.') {
 }
 
 const mode = process.argv[2]
+const release = mode === 'release' || mode === 'draft'
+if (release) {
+  const origin = env.ORG_GRADLE_PROJECT_stafflyOrigin
+  if (!origin || !origin.startsWith('https://') || new URL(origin).origin !== origin)
+    throw new Error('Укажите HTTPS-адрес Staffly без пути в ORG_GRADLE_PROJECT_stafflyOrigin.')
+  for (const key of [
+    'STAFFLY_KEYSTORE',
+    'STAFFLY_KEY_ALIAS',
+    'STAFFLY_STORE_PASSWORD',
+    'STAFFLY_KEY_PASSWORD',
+  ]) {
+    if (!env[key]) throw new Error('Не настроена подпись: ' + key)
+  }
+  if (
+    mode === 'draft' &&
+    execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).trim()
+  )
+    throw new Error('Сначала сохраните изменения в Git.')
+}
 run('npm', ['run', 'android:web'])
 run('npx', ['cap', 'sync', 'android'])
 // Avoid iCloud duplicating Gradle intermediates while a task is writing them.
-const args = [':app:assembleDebug', ':app:testDebugUnitTest', '--max-workers=4']
-if (mode === 'provider') args.push(':app:assembleDebugAndroidTest')
+const args = [
+  release ? ':app:assembleRelease' : ':app:assembleDebug',
+  ':app:testDebugUnitTest',
+  '--max-workers=4',
+]
+if (mode === 'provider' || process.env.CI) args.push(':app:assembleDebugAndroidTest')
 const cloud = process.platform === 'darwin' && process.cwd().includes('/Mobile Documents/')
 const id = createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16)
 const cache = join(homedir(), 'Library/Caches/Staffly', id)
 if (cloud) args.push('--project-cache-dir', join(cache, 'gradle'), '-PstafflyBuildDir=' + cache)
 run('./gradlew', args, 'android')
+const variant = release ? 'release' : 'debug'
+const directory = join(cloud ? join(cache, 'app') : 'android/app/build', 'outputs/apk', variant)
+packageAndroid({ directory, release, sdk, env, draft: mode === 'draft' })
 const output = 'android/app/build/outputs/apk/debug'
-if (cloud) {
+if (cloud && !release) {
   mkdirSync(output, { recursive: true })
   copyFileSync(join(cache, 'app/outputs/apk/debug/app-debug.apk'), join(output, 'app-debug.apk'))
 }
