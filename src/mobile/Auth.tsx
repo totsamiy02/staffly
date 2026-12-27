@@ -3,6 +3,7 @@ import { passwordValidationError } from '../app/auth/password-policy'
 import { perform, codeOf, messageOf, type Identity, type Versions } from '../platform/android'
 import yandex from '../assets/images/logo/yandex-mark.svg'
 import { Brand, CodeField, Icon, LegalLink, PasswordField } from './controls'
+import { AuthWave } from './AuthWave'
 import { useBack } from './useBack'
 
 const titles = {
@@ -14,11 +15,11 @@ const titles = {
   connect: 'Подтвердите аккаунт',
   provider: 'Вход через Яндекс',
 }
-type Step = keyof typeof titles
-type Props = { login: boolean; notice: string; onSuccess: (user: Identity) => void }
+type Step = keyof typeof titles | 'welcome'
+type Props = { notice: string; onSuccess: (user: Identity) => void }
 
-export default function Auth({ login, notice, onSuccess }: Props) {
-  const [step, setStep] = useState<Step>(login ? 'login' : 'register')
+export default function Auth({ notice, onSuccess }: Props) {
+  const [step, setStep] = useState<Step>('welcome')
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [hint, setHint] = useState(notice)
@@ -62,9 +63,12 @@ export default function Auth({ login, notice, onSuccess }: Props) {
     }
     if (busy) return
     if (step === 'provider' || step === 'connect') void perform('cancelYandex')
-    navigate(step === 'verify' ? 'register' : step === 'reset' ? 'forgot' : 'login')
+    if (step === 'verify') navigate('register')
+    else if (step === 'reset') navigate('forgot')
+    else if (step === 'forgot') navigate('login')
+    else navigate('welcome')
   }
-  useBack(browser || !isStart ? back : undefined)
+  useBack(browser || step !== 'welcome' ? back : undefined)
 
   async function run(task: () => Promise<void>) {
     if (busy) return
@@ -145,6 +149,40 @@ export default function Auth({ login, notice, onSuccess }: Props) {
     })
   }
 
+  const legal = (
+    <div className="bottom">
+      <LegalLink name="privacy">Конфиденциальность</LegalLink>
+      <LegalLink name="terms">Условия использования</LegalLink>
+    </div>
+  )
+  if (step === 'welcome') {
+    return (
+      <main id="flow" className="entry welcome" key={step}>
+        <AuthWave />
+        <Brand />
+        <div className="choices">
+          {hint && <div role="status">{hint}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
+          {browser ? (
+            <button className="ya" onClick={back}>Отменить вход через Яндекс</button>
+          ) : (
+            <button className="ya" disabled={busy} onClick={() => void run(startYandex)}>
+              <img src={yandex} width="22" height="22" alt="" />
+              Войти с Яндекс ID
+            </button>
+          )}
+          <button className="main" disabled={busy} onClick={() => navigate('login')}>
+            Войти через почту
+          </button>
+          <button className="signup" disabled={busy} onClick={() => navigate('register')}>
+            Зарегистрировать аккаунт
+          </button>
+        </div>
+        {legal}
+      </main>
+    )
+  }
+
   const lead = {
     register: 'Отправим код подтверждения на вашу почту.',
     login: 'Войдите в свой аккаунт Staffly.',
@@ -155,16 +193,13 @@ export default function Auth({ login, notice, onSuccess }: Props) {
     provider: 'Создайте аккаунт с почтой ' + email,
   }
   return (
-    <main id="flow" key={step}>
+    <main id="flow" className="entry" key={step}>
+      <AuthWave />
       <div className="line">
-        {isStart ? (
-          <Brand />
-        ) : (
-          <button disabled={busy} onClick={back}>
-            <Icon name="back" />
-            Назад
-          </button>
-        )}
+        <button disabled={busy} onClick={back}>
+          <Icon name="back" />
+          Назад
+        </button>
         {step !== 'login' && step !== 'connect' && step !== 'provider' && (
           <small>Шаг {hasCode ? 2 : 1} из 2</small>
         )}
@@ -273,30 +308,14 @@ export default function Auth({ login, notice, onSuccess }: Props) {
         )}
       </form>
       {isStart && (
-        <>
-          <div className="divider">или</div>
-          {browser ? (
-            <button className="ya" onClick={back}>
-              Отменить вход через Яндекс
-            </button>
-          ) : (
-            <button className="ya" disabled={busy} onClick={() => void run(startYandex)}>
-              <img src={yandex} width="24" height="24" alt="" />
-              Войти через Яндекс
-            </button>
-          )}
-          <div className="pair">
-            {step === 'login' ? 'Нет аккаунта?' : 'Уже есть аккаунт?'}
-            <button disabled={busy} onClick={() => navigate(step === 'login' ? 'register' : 'login')}>
-              {step === 'login' ? 'Регистрация' : 'Войти'}
-            </button>
-          </div>
-        </>
+        <div className="pair">
+          {step === 'login' ? 'Нет аккаунта?' : 'Уже есть аккаунт?'}
+          <button disabled={busy} onClick={() => navigate(step === 'login' ? 'register' : 'login')}>
+            {step === 'login' ? 'Регистрация' : 'Войти'}
+          </button>
+        </div>
       )}
-      <div className="bottom">
-        <LegalLink name="privacy">Конфиденциальность</LegalLink>
-        <LegalLink name="terms">Условия</LegalLink>
-      </div>
+      {legal}
     </main>
   )
 }

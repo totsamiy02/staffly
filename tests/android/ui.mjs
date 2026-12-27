@@ -9,6 +9,7 @@ const server = await preview({
 const browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
 try {
   for (const [width, colorScheme] of [
+    [320, 'light'],
     [360, 'light'],
     [412, 'dark'],
   ]) {
@@ -52,6 +53,14 @@ try {
     const submit = () => page.click('[type=submit]')
     const fits = async () =>
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const emailLogin = page.getByRole('button', { name: 'Войти через почту' })
+    await expect(page.getByRole('button', { name: 'Войти с Яндекс ID' })).toBeVisible()
+    await expect(page.locator('[name=email]')).toHaveCount(0)
+    await fits()
+    await emailLogin.click()
+    await expect(page.locator('[name=password]')).toBeVisible()
+    await page.getByRole('button', { name: 'Назад' }).click()
+    await page.getByText('Зарегистрировать аккаунт').click()
     await page.fill('[name=email]', 'demo@example.test')
     await fits()
     await submit()
@@ -75,6 +84,7 @@ try {
     await page.click('[aria-label="Настройки аккаунта"]')
     await page.getByText('Выйти из аккаунта', { exact: true }).click()
     await page.getByText('Выйти', { exact: true }).click()
+    await emailLogin.click()
     await page.getByText('Забыли пароль?').click()
     await page.fill('[name=email]', 'demo@example.test')
     await submit()

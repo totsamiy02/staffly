@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import type { AuthUser } from '../app/auth/auth-context'
 import type { OrganizationSummary, NotificationPage } from '../app/organizations/types'
 
@@ -32,7 +32,16 @@ type Operations = {
 }
 
 // The plugin exposes business operations only. No raw HTTP or token getters.
-const native = registerPlugin<{ perform(input: object): Promise<unknown> }>('Staffly')
+type BarTheme = 'entry' | 'light' | 'dark'
+const native = registerPlugin<{
+  perform(input: object): Promise<unknown>
+  setBars(options: { theme: BarTheme }): Promise<void>
+}>('Staffly')
+
+export function setBars(theme: BarTheme) {
+  if (Capacitor.isNativePlatform()) void native.setBars({ theme }).catch(() => console.warn('System bars unavailable'))
+}
+
 export function perform<K extends keyof Operations>(
   action: K,
   ...args: Operations[K][0] extends undefined ? [] : [Operations[K][0]]

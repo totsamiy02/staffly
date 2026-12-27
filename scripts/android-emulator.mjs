@@ -11,11 +11,35 @@ const devices = () =>
   read(adb, ['devices'])
     .split('\n')
     .filter((line) => /^emulator-\d+\s/.test(line))
-if (!devices().length) {
+const action = process.argv[2]
+const target = process.env.STAFFLY_AVD || 'Staffly_Lite'
+const initial = devices()
+if (action === 'stop' || action === 'toggle') {
+  const serial = initial
+    .map((line) => line.split(/\s+/)[0])
+    .find((id) => read(adb, ['-s', id, 'emu', 'avd', 'name']).split(/\r?\n/)[0] === target)
+  if (serial) {
+    console.log('Выключаю ' + target)
+    read(adb, ['-s', serial, 'emu', 'kill'])
+    const deadline = Date.now() + 30000
+    while (devices().some((line) => line.split(/\s+/)[0] === serial)) {
+      if (Date.now() >= deadline) throw new Error('Не удалось подтвердить остановку ' + target)
+      await sleep(500)
+    }
+    console.log(target + ' отключён.')
+    process.exit(0)
+  }
+  if (action === 'stop') {
+    console.log(target + ' уже выключен.')
+    process.exit(0)
+  }
+  if (initial.length) throw new Error('Запущен другой эмулятор. Сначала остановите его.')
+}
+if (!initial.length) {
   const names = read(emulator, ['-list-avds']).split(/\r?\n/).filter(Boolean)
-  const avd = process.env.STAFFLY_AVD || (names.length === 1 && names[0])
+  const avd = action === 'toggle' ? target : process.env.STAFFLY_AVD || names.find((name) => name === 'Staffly_Lite') || (names.length === 1 && names[0])
   if (!names.includes(avd)) throw new Error('Выберите STAFFLY_AVD из списка: ' + names.join(', '))
-  console.log('Запускаю ' + avd + ' для VS Scrcpy')
+  console.log('Запускаю ' + avd + ' для Emulator Dock')
   const options = ['-avd', avd, '-no-window', '-no-audio']
   if (process.platform === 'darwin' && process.arch === 'arm64') {
     options.push('-cores', String(Math.min(4, availableParallelism())), '-gpu', 'host')
@@ -29,8 +53,8 @@ while (Date.now() < deadline) {
   if (list.length > 1) throw new Error('Оставьте один запущенный эмулятор.')
   const serial = list[0]?.match(/^(emulator-\d+)\s+device$/)?.[1]
   if (serial && read(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed']) === '1') {
-    console.log('Готово. В VS Code нажмите ⌘⇧P → Scrcpy: Start Screen Mirror → ' + serial)
-    if (process.argv[2] === 'open') {
+    console.log('Готово. В VS Code нажмите ⌘⇧P → Android Emulator: Open Emulator Beside Editor → ' + serial)
+    if (action === 'open' || action === 'toggle') {
       const device = (...args) => read(adb, ['-s', serial, ...args])
       for (const port of ['tcp:3001', 'tcp:5173']) device('reverse', port, port)
       if (!device('shell', 'pm', 'path', 'ru.staffly.app.debug')) {

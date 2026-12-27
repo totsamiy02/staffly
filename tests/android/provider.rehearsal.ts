@@ -70,7 +70,7 @@ test('Yandex handoff from debug APK through a local test browser and back', asyn
     const page = await (await device.webView({ pkg }, { timeout: 20000 })).page()
     page.setDefaultTimeout(15000)
     for (const linked of [false, true]) {
-      await page.getByText('Войти через Яндекс', { exact: true }).click()
+      await page.getByText('Войти с Яндекс ID', { exact: true }).click()
       if (!linked) {
         await page.getByText('Подтвердите аккаунт', { exact: true }).waitFor({ timeout: 45000 })
         await page.fill('[name=password]', password + 'x')
@@ -89,7 +89,7 @@ test('Yandex handoff from debug APK through a local test browser and back', asyn
       await page.click('[aria-label="Настройки аккаунта"]')
       await page.getByText('Выйти из аккаунта', { exact: true }).click()
       await page.getByText('Выйти', { exact: true }).click()
-      await page.getByText('Забыли пароль?').waitFor()
+      await page.getByText('Войти через почту').waitFor()
     }
   } finally {
     adb('shell', 'run-as', pkg, 'touch', 'cache/provider-test-done')

@@ -58,6 +58,8 @@
     "android:release": "node scripts/android.mjs release",
     "android:draft": "node scripts/android.mjs draft",
     "android:open": "node scripts/android-emulator.mjs open",
+    "android:stop": "node scripts/android-emulator.mjs stop",
+    "android:toggle": "node scripts/android-emulator.mjs toggle",
     "android:mirror": "node scripts/android-emulator.mjs",
     "android:run": "node scripts/android.mjs run",
     "test:android:api": "npm run test:isolated -- --test-file=tests/android/session.test.ts,tests/android/isolation.test.ts,tests/android/yandex.test.ts",

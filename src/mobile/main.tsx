@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import Auth from './Auth'
 import Organizations from './Organizations'
 import { Brand } from './controls'
-import { perform, messageOf, codeOf, type Identity } from '../platform/android'
+import { setBars, perform, messageOf, codeOf, type Identity } from '../platform/android'
 import './auth.css'
 import './organizations.css'
 
@@ -13,6 +13,9 @@ document.documentElement.dataset.theme =
 
 export function MobileApp() {
   const [user, setUser] = useState<Identity | null>()
+  useEffect(() => {
+    setBars(user ? (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light') : 'entry')
+  }, [user])
   const [notice, setNotice] = useState<string>()
   const [failure, setFailure] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -30,7 +33,7 @@ export function MobileApp() {
   }, [attempt, exit])
   if (user === undefined)
     return (
-      <main id="flow">
+      <main id="flow" className="entry">
         <Brand />
         {failure ? (
           <>
@@ -64,7 +67,7 @@ export function MobileApp() {
   return user ? (
     <Organizations user={user} onExit={exit} />
   ) : (
-    <Auth login={notice !== undefined} notice={notice ?? ''} onSuccess={setUser} />
+    <Auth notice={notice ?? ''} onSuccess={setUser} />
   )
 }
 createRoot(document.getElementById('root')!).render(<MobileApp />)

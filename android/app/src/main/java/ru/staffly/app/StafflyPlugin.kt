@@ -2,6 +2,8 @@ package ru.staffly.app
 
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Color
+import androidx.core.view.WindowCompat
 import android.util.Base64
 import java.security.SecureRandom
 import com.getcapacitor.JSObject
@@ -23,6 +25,26 @@ class StafflyPlugin : Plugin() {
 
     private var browserLogin: Pair<PluginCall, String>? = null
     private var pending: String? = null
+
+    // Older WebViews leave the system insets outside the HTML background.
+    @PluginMethod
+    fun setBars(call: PluginCall) {
+        val theme = call.getString("theme")
+        val light = theme == "light"
+        activity.runOnUiThread {
+            val window = activity.window
+            val background = when (theme) {
+                "light" -> "#f6f5f8"
+                "dark" -> "#151518"
+                else -> "#030305"
+            }
+            window.decorView.setBackgroundColor(Color.parseColor(background))
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.isAppearanceLightStatusBars = light
+            controller.isAppearanceLightNavigationBars = light
+            call.resolve()
+        }
+    }
 
     private fun authenticate(path: String, data: JSONObject) =
         accept(api.request("auth/mobile/$path", data))

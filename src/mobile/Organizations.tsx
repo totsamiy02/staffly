@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { OrganizationSummary } from '../app/organizations/types'
 import { plans } from '../app/subscriptions/plans'
 import RoleBadge from '../component/ui/role-badge/role-badge'
-import { perform, messageOf, codeOf, type Identity } from '../platform/android'
+import { setBars, perform, messageOf, codeOf, type Identity } from '../platform/android'
 import { Brand, Icon } from './controls'
 import { useBack } from './useBack'
 
@@ -143,6 +143,7 @@ export default function Organizations({ user, onExit }: Props) {
     const value = dark ? 'light' : 'dark'
     document.documentElement.dataset.theme = value
     localStorage.setItem('appearance', value)
+    setBars(value)
     setDark(!dark)
   }
   return (

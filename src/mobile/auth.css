@@ -390,3 +390,131 @@ body {
     transition: none !important;
   }
 }
+
+/* Sign-in has a fixed palette regardless of the account theme. */
+body:has(.entry) {
+  background: #030305;
+}
+#flow.entry {
+  --bg: #030305;
+  --ink: white;
+  --sub: #b6b4c0;
+  --card: #1b1b20;
+  --solid: white;
+  --on: #111115;
+  --hair: #39383f;
+  --a: #d1bbff;
+  --red: #ff9daf;
+  color-scheme: dark;
+  position: relative;
+  isolation: isolate;
+  padding: 12px min(6vw, 24px) 8px;
+}
+.auth-wave {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(24%, 190px);
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+  opacity: 0.34;
+  mask-image: linear-gradient(black, transparent);
+}
+.auth-wave canvas {
+  position: absolute;
+  left: -6.25%;
+  width: 112.5%;
+  height: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome canvas {
+    animation: drift 9s ease-in-out infinite alternate;
+  }
+  .welcome canvas:nth-child(2) {
+    animation-direction: alternate-reverse;
+    animation-duration: 7s;
+  }
+  .welcome canvas:last-child {
+    animation-delay: -4s;
+  }
+  @keyframes drift {
+    from { transform: translateX(-4%) skewY(-3deg) }
+    to { transform: translateX(4%) skewY(3deg) }
+  }
+}
+#flow.entry .line {
+  margin-bottom: clamp(20px, 10dvh, 95px);
+}
+#flow.entry .line button {
+  color: white;
+}
+#flow.entry .group {
+  border: 1px solid #ffffff0f;
+}
+#flow.entry .check {
+  font-size: 13px;
+}
+#flow.entry .pair {
+  flex-wrap: wrap;
+}
+#flow.entry .main, #flow.entry .ya {
+  min-height: 52px;
+  border-radius: 999px;
+  font-weight: 550;
+}
+#flow.entry .bottom {
+  gap: 0 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+#flow.entry .bottom button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 44px;
+}
+#flow.welcome {
+  padding: 0 min(8vw, 38px) 7px;
+}
+.welcome .auth-wave {
+  height: 48%;
+  opacity: 1;
+  mask-image: linear-gradient(black 62%, transparent);
+}
+#flow.welcome .brand {
+  margin-top: auto;
+  padding-top: min(35dvh, 280px);
+  justify-content: center;
+  font-size: 38px;
+  font-weight: 640;
+  letter-spacing: -1.9px;
+  gap: 12px;
+}
+#flow.welcome .brand svg {
+  width: 46px;
+  height: 46px;
+}
+.choices {
+  display: grid;
+  gap: 10px;
+  margin-top: clamp(32px, 13dvh, 115px);
+  text-align: center;
+}
+#flow.welcome .ya {
+  background: white;
+  color: #101014;
+}
+#flow.welcome .main {
+  background: #262629;
+  color: white;
+  margin: 0;
+}
+#flow.welcome .signup {
+  color: white;
+  min-height: 50px;
+  font-size: 14px;
+  font-weight: 510;
+}
+#flow.welcome .bottom {
+  margin: 0;
+  padding: 0;
+}

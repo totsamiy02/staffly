@@ -42,9 +42,9 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     writeFileSync('artifacts/android/' + name + '.png', adb('exec-out', 'screencap', '-p'))
   }
   try {
-    await page.locator('input[type=email]').waitFor()
-    if ((await page.locator('.pair button').innerText()) === 'Регистрация')
-      await page.locator('.pair button').click()
+    await page.getByText('Войти с Яндекс ID').waitFor()
+    await snap('welcome')
+    await page.getByText('Зарегистрировать аккаунт').click()
     await page.locator('#terms:enabled').waitFor()
     await snap('register')
     await page.locator('input[type=email]').fill(email)
@@ -86,6 +86,7 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await page.click('[aria-label="Назад"]')
     await page.getByText('Выйти из аккаунта', { exact: true }).click()
     await page.getByText('Выйти', { exact: true }).click()
+    await page.getByText('Войти через почту').click()
     await page.getByText('Забыли пароль?').waitFor()
     await snap('login')
     await page.fill('[name=email]', email)
@@ -98,6 +99,7 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await page.click('[aria-label="Настройки аккаунта"]')
     await page.getByText('Выйти из аккаунта', { exact: true }).click()
     await page.getByText('Выйти', { exact: true }).click()
+    await page.getByText('Войти через почту').click()
     await page.getByText('Забыли пароль?').waitFor()
     const secondEmail = 'second@example.test'
     const second = await prisma.user.create({
@@ -121,6 +123,7 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     assert.equal(await page.getByText('Маяк').count(), 0)
     await prisma.authSession.updateMany({ where: { userId: second.id }, data: { revokedAt: new Date() } })
     await page.click('[aria-label="Обновить список"]')
+    await page.getByText('Войти через почту').click()
     await page.getByText('Забыли пароль?').waitFor()
     assert.equal(await page.getByText('Север').count(), 0)
   } catch (e) {
