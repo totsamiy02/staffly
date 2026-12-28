@@ -6,12 +6,12 @@ import { isCalendarDate } from '../../shared/date-time.ts'
 type Value = string | number | boolean
 type Filters = Record<string, Value>
 const prefix = 'staffly:module-filters:'
-export function useModuleFilters<T extends Filters>(module: string, organizationId: string, defaults: T, validators: Partial<Record<keyof T, (value: Value) => boolean>> = {}) {
+export function useModuleFilters<T extends Filters>(module: string, organizationId: string, defaults: T, validators: Partial<Record<keyof T, (value: Value) => boolean>> = {}, memory = false) {
   const { user } = useAuth(), [params, setParams] = useSearchParams()
   const { pathname } = useLocation()
   const key = prefix + user?.id + ':' + organizationId + ':' + module
   const cache = useRef<{ key: string; values: Record<string, string> }>({ key: '', values: {} })
-  if (cache.current.key !== key) {
+  if (!memory && cache.current.key !== key) {
     let values: Record<string, string> = {}
     try { const stored = JSON.parse(readTabValue(key) ?? 'null'); if (stored && isCurrentTabRecord(stored.at, 'module') && stored.values && typeof stored.values === 'object' && !Array.isArray(stored.values)) values = stored.values } catch { /* Use defaults when storage is unavailable. */ }
     cache.current = { key, values }
@@ -30,7 +30,7 @@ export function useModuleFilters<T extends Filters>(module: string, organization
   useEffect(() => {
     // Two modules can share the same ?location=… while the next route is loading.
     // Never let the previous module's defaults navigate back to its own path.
-    if (window.location.pathname !== pathname || new URLSearchParams(window.location.search).toString() !== query) return
+    if (memory || window.location.pathname !== pathname || new URLSearchParams(window.location.search).toString() !== query) return
     const snapshot = JSON.parse(serialized) as T
     const stored = Object.fromEntries(Object.entries(snapshot).map(([name, value]) => [name, String(value)]))
     cache.current.values = stored
@@ -47,12 +47,12 @@ export function useModuleFilters<T extends Filters>(module: string, organization
       // The router may have updated history before React committed the next
       // render. Read the current URL so a fast second edit cannot undo the first.
       const source = window.location.href
-      pending.current = new URLSearchParams(window.location.search)
+      pending.current = new URLSearchParams(memory ? query : window.location.search)
       // Seed all values: a new URL must not silently reset remembered sibling filters.
       for (const k of keys) if (!pending.current.has(k)) pending.current.set(k, String(values[k]))
       queueMicrotask(() => {
         const next = pending.current; pending.current = null
-        if (next && window.location.pathname === pathname && window.location.href === source) {
+        if (next && (memory || (window.location.pathname === pathname && window.location.href === source))) {
           setParams(next, { replace: replacePending.current })
         }
       })

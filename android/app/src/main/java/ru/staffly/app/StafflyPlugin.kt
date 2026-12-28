@@ -163,6 +163,7 @@ class StafflyPlugin : Plugin() {
                     "register", "resend-verification", "forgot-password", "reset-password" ->
                         api.request("auth/$action", payload)
                     "verify-email", "login" -> authenticate(action, payload)
+                    "team" -> TeamOperation(payload).let { authorized(it.path, it.body, it.verb) }
                     "organizations" -> authorized("organizations")
                     "notifications" -> authorized("notifications")
                     "sessions" -> authorized("auth/sessions")
@@ -194,7 +195,7 @@ class StafflyPlugin : Plugin() {
             val result = operation() ?: return
             call.resolve(JSObject.fromJSONObject(result))
         } catch (error: ApiFailure) {
-            call.reject(error.message ?: "Ошибка запроса", error.status.toString())
+            call.reject(error.message ?: "Ошибка запроса", if (call.getString("action") == "team" && error.status != 401) error.reason ?: error.status.toString() else error.status.toString())
         } catch (_: IOException) {
             call.reject("Нет соединения с сервером Staffly. Повторите попытку.", "NETWORK")
         } catch (_: Exception) {

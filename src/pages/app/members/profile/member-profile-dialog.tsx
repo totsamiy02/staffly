@@ -41,9 +41,10 @@ const requestLabels: Record<string, string> = { DRAFT: 'Черновик', RETUR
 const absenceLabels: Record<string, string> = { VACATION: 'Отпуск', DAY_OFF: 'Выходной', SICK: 'Отсутствие', SICK_LEAVE: 'Больничный', ABSENCE: 'Отсутствие' }
 function dateLabel(value: string, timezone?: string) { return new Date(value).toLocaleDateString('ru-RU', { ...(timezone ? { timeZone: timezone } : { timeZone: 'UTC' }), day: 'numeric', month: 'long' }) }
 function Pager({ page, pages, change }: { page: number; pages: number; change: (page: number) => void }) { return pages > 1 ? <div className="member-profile-pagination"><button className="app-secondary" disabled={page <= 1} onClick={() => change(page - 1)}>Назад</button><span>{page} / {pages}</span><button className="app-secondary" disabled={page >= pages} onClick={() => change(page + 1)}>Далее</button></div> : null }
-export default function MemberProfileDialog({ organization, memberId, initialLocationId, initialSection, onClose }: { organization: OrganizationSummary; memberId: string; initialLocationId: string; initialSection: ProfileSection; onClose: () => void }) {
+export default function MemberProfileDialog({ organization, memberId, initialLocationId, initialSection, onClose,mobile=false }: { mobile?:boolean; organization: OrganizationSummary; memberId: string; initialLocationId: string; initialSection: ProfileSection; onClose: () => void }) {
   const subscription = useSubscription()
   // A direct Documents entry first discovers the allowed document kind in the public overview.
+  const gesture=useRef<{x:number;y:number}|null>(null)
   const [section, setSection] = useState<ProfileTab>(initialSection === 'documents' ? 'overview' : initialSection), [pointId, setPointId] = useState(initialLocationId), [month, setMonth] = useState(zonedDateAndTime(new Date().toISOString(), organization.timezone).date.slice(0, 7)), [page, setPage] = useState(1)
   const [kind, setKind] = useState<'personal' | 'acknowledgements'>('personal'), [requestState, setRequestState] = useState<'all' | 'pending'>('all'), [manage, setManage] = useState<'positions' | 'access' | null>(null)
   const [shiftId, setShiftId] = useState<string | null>(null), [shiftPage, setShiftPage] = useState(1)
@@ -85,19 +86,31 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
     if (section === 'personnel' && data && !sectionLoading && !data.capabilities.personnel) setSection('overview')
   }, [section, data, sectionLoading])
   const openShift = (id: string) => { setShiftPage(1); setShiftId(id) }
-  const openSchedule = () => { const nextMonth = data?.overview?.upcoming?.[0] ? zonedDateAndTime(data.overview.upcoming[0].scheduledStartAt, timeZone).date.slice(0, 7) : zonedDateAndTime(new Date().toISOString(), timeZone).date.slice(0, 7); onClose(); navigate(`/app/organizations/${organization.id}/schedule?${new URLSearchParams({ location: pointId, month: nextMonth, ...(data?.own ? { view: 'mine' } : {}) })}`) }
-  const openRequest = (id: string, status: string) => { onClose(); navigate(`/app/organizations/${organization.id}/requests?tab=${data?.own ? 'mine' : status === 'PENDING' ? 'incoming' : 'history'}&request=${id}`) }
+  const openSchedule = () => { if(mobile&&data?.capabilities.time){selectSection('time');return} const nextMonth = data?.overview?.upcoming?.[0] ? zonedDateAndTime(data.overview.upcoming[0].scheduledStartAt, timeZone).date.slice(0, 7) : zonedDateAndTime(new Date().toISOString(), timeZone).date.slice(0, 7); onClose(); navigate(`/app/organizations/${organization.id}/schedule?${new URLSearchParams({ location: pointId, month: nextMonth, ...(data?.own ? { view: 'mine' } : {}) })}`) }
+  const openRequest = (id: string, status: string) => { if(!mobile)onClose(); navigate(`/app/organizations/${organization.id}/requests?tab=${data?.own ? 'mine' : status === 'PENDING' ? 'incoming' : 'history'}&request=${id}${mobile?'&location='+pointId:''}`) }
   return <AnimatedOverlay variant="modal" className="member-profile-overlay" dismissible={!shiftId && !manage} onClose={onClose}>{close => <DocumentDialog title="Профиль сотрудника" eyebrow={organization.name} className={`member-profile-dialog${compact ? ' member-profile-dialog--compact' : ''}`} onClose={close} onEscape={shiftId || manage ? undefined : close}>
     {query.isPending && !data ? <ProfileSkeleton /> : query.isError || !data || !member ? <div className="app-state" role="alert"><p>{query.error?.message ?? 'Профиль недоступен.'}</p><button className="app-secondary" onClick={() => section === 'overview' ? void query.refetch() : selectSection('overview')}>{section === 'overview' ? 'Повторить' : 'Вернуться к обзору'}</button></div> : <>
       <div className="member-profile-heading"><Avatar url={member.avatarUrl} name={member.displayName} className="app-avatar" /><div className="member-profile-identity"><h3>{member.displayName}{data.own && <small>это вы</small>}</h3><div className="member-profile-role">{!!member.positions?.length && <span>{member.positions.map(position => position.name).join(', ')}</span>}<RoleBadge role={member.role} name={member.roleName ?? undefined} /></div><p className={`member-profile-presence${member.online && !member.leftAt ? ' is-online' : ''}`} title="Присутствие на сайте, не отметка о выходе на смену"><i aria-hidden="true" />{member.leftAt ? 'Бывший сотрудник' : member.online ? 'Сейчас в сети' : member.lastSeenAt ? `Был в сети ${new Date(member.lastSeenAt).toLocaleString('ru-RU', { timeZone, dateStyle: 'short', timeStyle: 'short' })}` : 'Недавно не появлялся'}</p></div>{(data.capabilities.managePositions || data.capabilities.manageAccess) && <div className="member-profile-management-actions">{data.capabilities.managePositions && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('positions') }}><AccessIcon name="briefcase" />Должности</button>}{data.capabilities.manageAccess && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('access') }}><AccessIcon name="shield" />Доступ</button>}</div>}</div>
-      {availableSections.length > 1 && <SegmentedNav label="Разделы профиля">{availableSections.map(key => <button type="button" className={section === key ? 'active' : ''} aria-pressed={section === key} ref={section === key ? activeTab : undefined} key={key} onClick={() => selectSection(key)}>{sectionLabels[key]}</button>)}</SegmentedNav>}
-      <div className="member-profile-workspace" ref={workspace}>
+      {availableSections.length > 1 && <SegmentedNav label="Разделы профиля">{availableSections.map(key => <button type="button" className={section === key ? 'active' : ''} aria-pressed={section === key} ref={section === key ? activeTab : undefined} key={key} onClick={() => selectSection(key)}>{mobile&&key==='time'?'Время':mobile&&key==='personnel'?'Кадры':sectionLabels[key]}</button>)}</SegmentedNav>}
+      <div className="member-profile-workspace" ref={workspace}
+       onTouchStart={e=>{
+         const t=e.touches[0]
+         gesture.current=mobile&&e.touches.length===1&&t.clientX>28&&t.clientX<innerWidth-28&&!(e.target as Element).closest('input,button,select,textarea,[contenteditable]')?{x:t.clientX,y:t.clientY}:null
+       }}
+       onTouchEnd={e=>{
+         const start=gesture.current
+         gesture.current=null
+         if(!start||e.touches.length||sectionLoading)return
+         const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y
+         const next=availableSections[availableSections.indexOf(section)-Math.sign(dx)]
+         if(next&&Math.abs(dx)>64&&Math.abs(dx)>Math.abs(dy)*1.6)selectSection(next)
+       }}>
       {section === 'overview' && <ProfileAbout data={data} />}
       <main className="member-profile-content" aria-busy={sectionLoading}>{(showMonth || showPoint) && <div className="member-profile-filters">{showMonth && <MonthPicker label="Период профиля" value={month} currentMonth={zonedDateAndTime(new Date().toISOString(), timeZone).date.slice(0, 7)} onChange={value => { setMonth(value); setPage(1) }} />}{showPoint && <div className="member-profile-point"><ModuleIcon section="location" /><Select aria-label="Точка профиля" value={pointId} onChange={event => { setPointId(event.target.value); setPage(1) }}>{!locationOptions.some(point => point.id === pointId) && <option value={pointId}>{data.location.name}</option>}{locationOptions.map(point => <option key={point.id} value={point.id}>{point.name}</option>)}</Select></div>}</div>}
       <AsyncPanel pending={sectionLoading} identity={`${section}:${kind}:${requestState}:${pointId}:${month}:${page}`} minHeight={compact ? 0 : 160}><div className="member-profile-panel">
       {section === 'overview' && data.overview && <>{data.capabilities.availability && <button className="availability-profile-shortcut" onClick={() => {
-        if (!subscription.available('availability')) { subscription.request({ feature: 'availability' }); return }
-        onClose()
+        if (!mobile && !subscription.available('availability')) { subscription.request({ feature: 'availability' }); return }
+        if(!mobile)onClose()
         navigate(`/app/organizations/${organization.id}/schedule?location=${pointId}&availability=${memberId}`)
       }}><AvailabilityIcon /><span><strong>{data.own ? 'Моя доступность' : 'Доступность сотрудника'}</strong><small>{data.own ? 'Когда я могу выходить на смены' : 'Дни, часы и исключения'}</small></span><AccessIcon name="chevron" /></button>}<ProfileUpcoming data={data} timezone={timeZone} onOpen={openShift} onSchedule={openSchedule} />
       {!!data.overview.pendingRequests && data.capabilities.requests && (

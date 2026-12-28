@@ -15,6 +15,7 @@ type Profile = { user: AuthUser }
 type Challenge = { challengeId: string; expiresAt: string }
 type Upload = Write<{ uploadId: string }>
 export type WorkspaceOperations = {
+  team: [{ resource: string; verb: string; body?: unknown }, unknown]
   inbox: [{ cursor: string }, NotificationPage]
   mark: [Id & { body: { unread: boolean; organizationId: string } }, object]
   readAll: Get

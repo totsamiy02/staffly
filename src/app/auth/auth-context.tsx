@@ -34,7 +34,7 @@ type AuthContextValue = {
   previewFile: (path: string, method?: 'GET' | 'POST', signal?: AbortSignal) => Promise<Blob>
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null)
+export const AuthContext = createContext<AuthContextValue | null>(null)
 let bootstrapRequest: Promise<AuthResult | null> | null = null
 
 export function AuthProvider({ children }: { children: ReactNode }) {

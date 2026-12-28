@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react'
+import type { Identity } from '../../platform/android'
 import { useState } from 'react'
 import { canAccess } from '../../app/access/catalog'
 import { modulePermissions } from '../../app/access/modules'
@@ -7,6 +9,7 @@ import { perform } from '../../platform/android'
 import { Load } from '../components/Load'
 import { Row } from '../components/Fields'
 
+const Employees = lazy(() => import('../features/employees/Employees'))
 const names = {
   '': 'Главная',
   schedule: 'График',
@@ -123,7 +126,7 @@ export function Workspace({
   choose,
 }: {
   id: string
-  user: string
+  user: Identity
   list: () => void
   header: React.ReactNode
   point?: string
@@ -151,7 +154,7 @@ export function Workspace({
     >
       {({ org, points, selected }) => {
         const allowed = (x: Item) => canShow(org, x)
-        const pinned = order(user).filter(allowed),
+        const pinned = order(user.id).filter(allowed),
           active = allowed(page) ? page : ''
         const current = pinned.includes(active) ? active : 'more'
         return (
@@ -176,7 +179,7 @@ export function Workspace({
                     key={p.id}
                     click={() => {
                       toggle(false)
-                      set('')
+                      if (active !== 'employees') set('')
                       choose(p.id)
                     }}
                   >
@@ -188,7 +191,18 @@ export function Workspace({
             )}
             <div className="scene" key={active}>
               <div className="overline">{org.name}</div>
-              <h1>{names[active]}</h1>
+              {active === 'employees' ? (
+                <Suspense fallback={<p role="status">Загружаем сотрудников…</p>}>
+                  <Employees
+                    back={() => set('more')}
+                    key={org.id + org.locationId}
+                    organization={org}
+                    user={user}
+                  />
+                </Suspense>
+              ) : (
+                <h1>{names[active]}</h1>
+              )}
               {active === 'more' && (
                 <div className="group">
                   {modules

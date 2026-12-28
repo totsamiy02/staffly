@@ -7,7 +7,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-internal class ApiFailure(val status: Int, message: String) : Exception(message)
+internal class ApiFailure(val status: Int, message: String, val reason: String? = null) : Exception(message)
 
 internal class StafflyApi {
     private val http = OkHttpClient.Builder()
@@ -31,7 +31,7 @@ internal class StafflyApi {
                 if (image.length > 5000000) throw ApiFailure(413, "Уменьшите изображение.")
                 builder.put(android.util.Base64.decode(image, 0).toRequestBody("image/jpeg".toMediaType()))
             }
-            "POST", "PATCH" -> builder.method(method, data.toString().toRequestBody("application/json".toMediaType()))
+            "POST", "PUT", "PATCH" -> builder.method(method, data.toString().toRequestBody("application/json".toMediaType()))
         }
         http.newCall(builder.build()).execute().use { response ->
             if (response.code == 204) return JSONObject()
@@ -46,7 +46,7 @@ internal class StafflyApi {
                 val message = runCatching { JSONObject(text).getString("message") }.getOrNull()
                 val invalidPassword = response.code == 401 && (message == "Текущий пароль указан неверно." ||
                     runCatching { JSONObject(text).optString("code") }.getOrNull() == "INVALID_PASSWORD")
-                throw ApiFailure(if (invalidPassword) 422 else response.code, message ?: "Сервер отклонил запрос.")
+                throw ApiFailure(if (invalidPassword) 422 else response.code, message ?: "Сервер отклонил запрос.", runCatching { JSONObject(text).getString("code") }.getOrNull())
             }
             return JSONObject(text)
         }

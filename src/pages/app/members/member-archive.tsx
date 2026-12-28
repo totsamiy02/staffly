@@ -1,3 +1,4 @@
+import TeamFilters from './team-filters'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -17,15 +18,17 @@ import MemberInvitations from './member-invitations.tsx'
 import type { listFormerMembers } from '../../../server/organizations/member-archive.ts'
 
 type Archive = Awaited<ReturnType<typeof listFormerMembers>>
-type MemberArchiveProps = { organization: OrganizationSummary; navigation: ReactNode }
+type MemberArchiveProps = { mobile?:boolean; organization: OrganizationSummary; navigation: ReactNode }
 const date = (value: Date | string | null) => value ? new Date(value).toLocaleDateString('ru-RU') : 'Неизвестно'
 
-export default function MemberArchive({ organization, navigation }: MemberArchiveProps) {
+export default function MemberArchive({ organization, navigation,mobile=false }: MemberArchiveProps) {
   const { apiRequest, locationId } = useAuth()
   const profile = useMemberProfile()
   const points = useLocations(organization.id)
   const [search, setSearch] = useState('')
   const [term, setTerm] = useState('')
+  const [size,setSize]=useState(mobile?10:20)
+  const [order,setOrder]=useState('')
   const [point, setPoint] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -37,7 +40,8 @@ export default function MemberArchive({ organization, navigation }: MemberArchiv
     return () => clearTimeout(timer)
   }, [search])
 
-  const query = new URLSearchParams({ state: 'former', page: String(page), pageSize: '20' })
+  const query = new URLSearchParams({ state: 'former', page: String(page), pageSize: String(size) })
+  if(order)query.set('order',order)
   if (term) query.set('search', term)
   if (point) query.set('pointId', point)
   if (from) query.set('departedFrom', from)
@@ -67,7 +71,7 @@ export default function MemberArchive({ organization, navigation }: MemberArchiv
           <input type="search" value={search} placeholder="Имя или доступная рабочая почта"
             onChange={event => { setSearch(event.target.value); setPage(1) }} />
         </label>
-        <label>
+        {mobile?<TeamFilters archive org={organization.id} search={search} roles={[]} positions={[]} points={points.data?.locations.filter(p=>organization.owner||p.permissions?.includes('members.remove'))??[]} value={{role:'',positionId:'',pointId:point,order,pageSize:size,from,to}} apply={v=>{setOrder(v.order);setPoint(v.pointId);setSize(v.pageSize);setFrom(v.from??'');setTo(v.to??'');setPage(1)}}/>:<><label>
           <span>Последняя точка</span>
           <Select value={point} onChange={event => { setPoint(event.target.value); setPage(1) }}>
             <option value="">Все доступные точки</option>
@@ -84,7 +88,7 @@ export default function MemberArchive({ organization, navigation }: MemberArchiv
           <span>Исключён по</span>
           <DatePicker aria-label={to ? 'Исключён по' : 'Исключён по: выберите дату'} value={to}
             min={from || undefined} onChange={event => { setTo(event.target.value); setPage(1) }} />
-        </label>
+        </label></>}
       </div>
       {archive.isPending ? (
         <Skeleton label="Загружаем архив…" />

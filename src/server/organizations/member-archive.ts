@@ -7,7 +7,7 @@ import { hasPermission, locationsFor, requirePermission } from './access/access.
 import { ApiError } from '../api-error.ts'
 import { memberFieldVisible } from './organization-service.ts'
 
-export type ArchiveOptions = { page: number; pageSize: number; search?: string; pointId?: string; departedFrom?: Date|string; departedTo?: Date|string }
+export type ArchiveOptions = { order?:'name'|'new'|'old'; page: number; pageSize: number; search?: string; pointId?: string; departedFrom?: Date|string; departedTo?: Date|string }
 export async function listFormerMembers(userId: string, organizationId: string, options: ArchiveOptions) {
   return prisma.$transaction(async db => {
     const actor = await getMembership(userId, organizationId, db)
@@ -25,7 +25,7 @@ export async function listFormerMembers(userId: string, organizationId: string, 
       ...(scope ? { locationMemberships: { some: { locationId: { in: scope } } } } : {}),
       AND: terms.map(term=>memberSearchWhere(actor,term,{historical:true,points:scope})),
     }
-    const [total, rows] = await Promise.all([db.organizationMember.count({ where }), db.organizationMember.findMany({ where, orderBy: [{ leftAt: 'desc' }, { id: 'asc' }], skip: (options.page-1)*options.pageSize, take: options.pageSize, include: {
+    const [total, rows] = await Promise.all([db.organizationMember.count({ where }), db.organizationMember.findMany({ where, orderBy: options.order==='name'?[{user:{lastName:'asc'}},{user:{firstName:'asc'}},{id:'asc'}]:[{ leftAt: options.order==='old'?'asc':'desc' }, { id: 'asc' }], skip: (options.page-1)*options.pageSize, take: options.pageSize, include: {
       user: { select: { firstName:true,lastName:true,middleName:true,email:true } },
       accessAssignments: { select: { locationId:true } },
       employmentPeriods: { orderBy: [{ startedAt: 'asc' }, { id: 'asc' }] },

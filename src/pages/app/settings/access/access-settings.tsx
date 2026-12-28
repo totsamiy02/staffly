@@ -1,5 +1,6 @@
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import ConfirmationDialog from '../../../../component/ui/modal/confirmation-dialog.tsx'
+import {useFormSafety} from '../../../../app/forms/use-form-safety.ts'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import { LockBadge } from '../../subscriptions/plan-ui.tsx'
 import { accessGroups, accessModules, permissionHints } from './access-presentation.ts'
@@ -110,8 +111,9 @@ function MemberAccessEditor({ org, memberId, data, onClose }: { org: string; mem
   const [group, setGroup] = useState(accessGroups[0])
   const mutation = useMutation({
     mutationFn: () => apiRequest(`/organizations/${org}/members/${memberId}/access`, { method: 'PUT', body: { organizationRoleId: global || null, assignments } }),
-    onSuccess: async () => { await client.invalidateQueries(); toast('Назначения сотрудника сохранены.', 'success'); onClose() },
+    onSuccess: async () => { await client.invalidateQueries(); toast('Назначения сотрудника сохранены.', 'success'); safety.markSaved(); onClose() },
   })
+  const safety=useFormSafety({scope:'member-access:'+org+':'+memberId,value:{global,assignments},busy:mutation.isPending})
   const options = data.roles.filter(role => role.systemCode !== 'OWNER')
   const assignedRoles = data.roles.filter(role => assignments.some(assignment => assignment.roleId === role.id))
   const local = data.roles.find(role => role.id === assignments.find(assignment => assignment.locationId === point)?.roleId)
@@ -125,7 +127,7 @@ function MemberAccessEditor({ org, memberId, data, onClose }: { org: string; mem
     return organizationRole?.permissions.includes(permission.key) ? organizationRole : point && (permission.scope === 'location' && local?.permissions.includes(permission.key) || permission.key === 'locations.browse' && local?.permissions.includes(permission.key)) ? local : point && inherited && (crossPointPermissionKeys.includes(permission.key) || browsePermissionKeys.includes(permission.key) && assignedRoles.some(role => role.permissions.includes('locations.browse'))) ? inherited : undefined
   }
   return <>
-    <div className="access-member-context">
+    <div ref={safety.ref} className="access-member-context">
       <div className="access-member-summary"><MemberAvatar memberId={memberId} url={data.member.avatarUrl} name={memberName} className="access-member-avatar" /><div><MemberProfileLink memberId={memberId}><strong>{memberName}</strong></MemberProfileLink><small>{data.member.email}</small></div><span className={`access-tag${data.owner ? ' access-tag--owner' : ''}`}>{data.owner ? 'Владелец' : 'Сотрудник'}</span></div>
       <SegmentedNav label="Доступ сотрудника"><button aria-pressed={tab === 'assignments'} onClick={() => setTab('assignments')}><AccessIcon name="pin" />Назначения</button><button aria-pressed={tab === 'effective'} onClick={() => setTab('effective')}><AccessIcon name="shield" />Итоговые права</button></SegmentedNav>
     </div>

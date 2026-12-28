@@ -22,7 +22,7 @@ function LoadingProfile({ organization, selected }: { organization: Organization
   </div>
 }
 
-export default function MemberProfileProvider({ organization, children }: { organization: OrganizationSummary; children: ReactNode }) {
+export default function MemberProfileProvider({ organization, children,mobile=false }: { mobile?:boolean; organization: OrganizationSummary; children: ReactNode }) {
   const [selected, setSelected] = useState<Selection | null>(null)
   const context = useMemo<NonNullable<ContextType<typeof MemberProfileContext>>>(() => ({
     canOpen: id => id === organization.viewerMemberId || canAccess(organization, 'members.view') || !!organization.permissionLocations?.['members.view']?.length,
@@ -36,7 +36,7 @@ export default function MemberProfileProvider({ organization, children }: { orga
     {children}
     {selected && createPortal(
       <Suspense fallback={<LoadingProfile organization={organization} selected={selected} />}>
-        <MemberProfileDialog
+        <MemberProfileDialog mobile={mobile}
           key={JSON.stringify([organization.id, selected.memberId, selected.locationId])}
           organization={organization}
           memberId={selected.memberId}

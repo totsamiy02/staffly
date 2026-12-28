@@ -7,6 +7,7 @@ import { useToastFeedback } from '../../../component/ui/toast/toast-context.ts'
 import { useAuth } from '../../../app/auth/auth-context.tsx'
 import { locationAccent } from '../../../app/organizations/format.ts'
 import { useInvitationClock } from '../../../app/organizations/invitation-time.ts'
+import {useFormSafety} from '../../../app/forms/use-form-safety.ts'
 import { withLocationScope } from '../../../app/organizations/location-scope.ts'
 import { activeOrganizationInvitationsKey, useActiveOrganizationInvitations, useLocations } from '../../../app/organizations/queries.ts'
 import type { ActiveOrganizationInvitation, OrganizationSummary } from '../../../app/organizations/types.ts'
@@ -129,7 +130,8 @@ export default function MemberInvitations({ organization, onClose }: { organizat
     } catch { setError('Не удалось скопировать код. Выделите и скопируйте его вручную.') }
   }
 
-  return <AnimatedOverlay variant="modal" dismissible={!busy} onClose={onClose}>{close => <DocumentDialog
+  const safety=useFormSafety({scope:'invite:'+organization.id,value:email,dirty:!!email.trim(),busy})
+  return <AnimatedOverlay variant="modal" beforeClose={safety.confirmClose} dismissible={!busy} onClose={onClose}>{close => <DocumentDialog
     className="members-dialog members-invite-dialog"
     title="Пригласить сотрудника"
     eyebrow="Сотрудники"

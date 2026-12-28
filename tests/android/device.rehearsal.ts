@@ -69,10 +69,98 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await snap('hours')
     await button('Создать организацию').click()
     await page.getByText('Маяк').waitFor()
+    const org = await prisma.organization.findFirstOrThrow({ where: { createdByUserId: user.id } })
+    const location = await prisma.organizationLocation.findFirstOrThrow({ where: { organizationId: org.id } })
+    const employee = await prisma.user.create({
+      data: { email: 'team@example.test', firstName: 'Ирина', lastName: 'Белова', passwordHash: 'test' },
+    })
+    const member = await prisma.organizationMember.create({
+      data: { organizationId: org.id, userId: employee.id },
+    })
+    await prisma.locationMember.create({
+      data: { organizationId: org.id, memberId: member.id, locationId: location.id },
+    })
+    await prisma.organizationLocation.create({
+      data: { organizationId: org.id, name: 'Набережная', city: '', address: '', timezone: 'Europe/Moscow' },
+    })
     await page.getByText('Маяк').click()
     await button('Настройки').waitFor()
     await button('Ещё').click()
     await snap('more')
+    await button('Сотрудники').click()
+    await page.locator('.member-profile-trigger').filter({ hasText: 'Белова' }).waitFor()
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => {
+        document.documentElement.dataset.theme = t
+      }, theme)
+      await snap('team-' + theme)
+      await page.click('.team-filter')
+      await page.getByText('Показать · 2').waitFor()
+      await snap('filters-' + theme)
+      await page.locator('.team-panel header button').click()
+      await page.locator('.member-row').filter({ hasText: 'Белова' }).locator('.member-more').click()
+      await snap('menu-' + theme)
+      await page.locator('.member-actions-menu button').first().click()
+      const actions = page.locator('.member-row').filter({ hasText: 'Белова' }).locator('.member-more')
+      for (const [label, selector, file] of [
+        ['Назначить должности', '.member-positions-dialog', 'positions'],
+        ['Настроить доступ', '.access-member-dialog', 'access'],
+        ['Назначить в точку', '.member-assignment-dialog', 'assign'],
+        ['Убрать из точки', '.member-departure', 'remove'],
+        ['Исключить из организации', '.member-departure', 'exclude'],
+      ]) {
+        await actions.click()
+        await page.locator('.member-actions-menu button').filter({ hasText: label }).click()
+        await page.locator(selector).waitFor()
+        if (selector === '.member-departure') await page.getByText('1. Последствия').waitFor()
+        await snap(file + '-' + theme)
+        if (file === 'exclude') {
+          await button('К сменам').click()
+          await page.getByText('2. Смены').waitFor()
+          await snap('shifts-' + theme)
+          await button('К проверке').click()
+          await page.getByText('3. Итоговая проверка').waitFor()
+          await snap('review-' + theme)
+        }
+        await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+        await page.locator(selector).waitFor({ state: 'detached' })
+      }
+      await page.locator('.member-profile-trigger').filter({ hasText: 'Белова' }).click()
+      await page.locator('.member-profile-heading').waitFor()
+      await snap('profile-' + theme)
+      for (const tab of ['Время', 'Заявки', 'Кадры']) {
+        await page
+          .getByRole('navigation', { name: 'Разделы профиля' })
+          .getByRole('button', { name: tab, exact: true })
+          .click()
+        await page.locator('.member-profile-content[aria-busy=false]').waitFor()
+        await snap('team-' + tab + '-' + theme)
+      }
+      await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+      await page.locator('.member-profile-overlay').waitFor({ state: 'detached' })
+      await button('Архив сотрудников').click()
+      await page.locator('.member-archive-page').waitFor()
+      await snap('archive-' + theme)
+      await page.locator('.members-navigation button').first().click()
+      await page.locator('.workspace-page-heading .app-primary').click()
+      await page.locator('.member-invitations-content').waitFor()
+      await snap('invite-' + theme)
+      await page.getByRole('tab', { name: 'По коду' }).click()
+      if (theme === 'light') await button('Создать код').click()
+      await page.locator('.invite-code-card').waitFor()
+      await snap('code-' + theme)
+      await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+      await page.locator('.member-invitations-content').waitFor({ state: 'detached' })
+    }
+    await page.locator('.point').click()
+    await snap('team-points')
+    await button('Набережная').click()
+    await page.locator('.point').filter({ hasText: 'Набережная' }).waitFor()
+    await page.locator('.member-profile-trigger').first().waitFor()
+    await page.locator('.point').click()
+    await button('Центр').click()
+    await page.locator('.point').filter({ hasText: 'Центр' }).waitFor()
+    await page.click('.team-return')
     await button('Сменить организацию').click()
     await button('Настройки аккаунта').click()
     await button('Личный профиль').click()

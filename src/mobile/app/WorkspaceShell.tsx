@@ -79,13 +79,29 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
     setPanel(trail.at(-1))
     remember((prev) => prev.slice(0, -1))
   }
-  useBack(panel ? dismiss : workspace ? list : undefined)
+  useBack(
+    panel
+      ? dismiss
+      : workspace
+        ? () => {
+            if (document.querySelector('dialog[open],.schedule-modal,.member-actions-menu')) {
+              document.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+              )
+              return
+            }
+            const back = document.querySelector<HTMLButtonElement>('.team-return')
+            if (back) back.click()
+            else list()
+          }
+        : undefined,
+  )
 
   useEffect(() => {
     let active = true
     const reload = () => {
       if (!document.hidden) {
-        if (!panel) setRevision((n) => n + 1)
+        if (!panel && !document.querySelector('.team-app')) setRevision((n) => n + 1)
         else
           void perform('profile')
             .then(({ user }) => {
@@ -183,7 +199,7 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
               <Workspace
                 key={workspace + revision}
                 id={workspace}
-                user={user.id}
+                user={user}
                 list={list}
                 header={header}
                 point={point}

@@ -24,7 +24,7 @@ export function useOrganization(organizationId: string | undefined) {
   return useQuery({ ...liveQueryOptions, queryKey: ['organization', organizationId, locationId], queryFn: ({ signal }) => apiRequest<{ organization: OrganizationSummary }>(`/organizations/${organizationId}`, { signal }), enabled: Boolean(user && organizationId), placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === organizationId ? previous : undefined })
 }
 
-export function useOrganizationMembers(organizationId: string | undefined, options?: { page: number; pageSize: number; search?: string; role?: OrganizationRole; accessRoleId?:string; positionId?: string; directory?: boolean; pointId?: string }) {
+export function useOrganizationMembers(organizationId: string | undefined, options?: { page: number; pageSize: number; search?: string; role?: OrganizationRole; accessRoleId?:string; positionId?: string; directory?: boolean; order?: string; former?:boolean; departedFrom?:string; departedTo?:string; pointId?: string }) {
   const { locationId, apiRequest, user } = useAuth()
   const query = new URLSearchParams()
   if (options) {
@@ -32,6 +32,12 @@ export function useOrganizationMembers(organizationId: string | undefined, optio
     if (options.search) query.set('search', options.search)
     if (options.accessRoleId) query.set('accessRoleId',options.accessRoleId)
     if (options.role) query.set('role', options.role)
+    if (options.former) {
+      query.set('state','former')
+      if(options.departedFrom) query.set('departedFrom',options.departedFrom)
+      if(options.departedTo) query.set('departedTo',options.departedTo)
+    }
+    if (options.order) query.set('order', options.order)
     if (options.directory) query.set('directory', 'true')
     if (options.pointId) query.set('pointId', options.pointId)
     if (options.positionId) query.set('positionId', options.positionId)

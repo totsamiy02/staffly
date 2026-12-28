@@ -152,7 +152,7 @@ export async function listMembers(userId: string, organizationId: string) {
   })
 }
 
-export async function listMembersPage(userId: string, organizationId: string, options: { directory?: string; pointId?: string; page?: number; pageSize?: number; role?: OrganizationRole; accessRoleId?:string; search?: string; positionId?: string }) {
+export async function listMembersPage(userId: string, organizationId: string, options: { order?: 'name' | 'new' | 'old'; directory?: string; pointId?: string; page?: number; pageSize?: number; role?: OrganizationRole; accessRoleId?:string; search?: string; positionId?: string }) {
   const viewer = await getMembership(userId, organizationId)
   requirePermission(viewer, 'members.view')
   const page = options.page ?? 1
@@ -177,7 +177,11 @@ export async function listMembersPage(userId: string, organizationId: string, op
     prisma.organizationMember.findMany({
       where,
       include: { accessRole: true, accessAssignments: { include: { role: true } }, locationMemberships: { where: { leftAt: null }, select: { locationId: true, role: true } }, teamMemberships: { include: { team: { select: { id: true, name: true, locationId: true } } } }, positions: { where: { position: { isActive: true } }, include: { position: { select: { id: true, name: true } } } }, user: { select: { id: true, email: true, firstName: true, lastName: true, middleName: true, phone: true, bio: true, lastSeenAt: true, avatarFileId: true, sessions: { where: onlineSessions(), select: { id: true }, take: 1 } } } },
-      orderBy: [{ role: 'asc' }, { user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }, { user: { email: 'asc' } }],
+      orderBy: options.order === 'new' || options.order === 'old'
+        ? [{ joinedAt: options.order === 'new' ? 'desc' : 'asc' }, { id: 'asc' }]
+        : options.order === 'name'
+          ? [{ user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }, { id: 'asc' }]
+          : [{ role: 'asc' }, { user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }, { user: { email: 'asc' } }],
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),

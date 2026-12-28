@@ -5,6 +5,7 @@ export const uuid = z.string().uuid()
 export const organizationIdParams = z.object({ organizationId: uuid })
 export const memberParams = organizationIdParams.extend({ memberId: uuid })
 export const memberListQuery = z.object({
+  order: z.enum(['name', 'new', 'old']).optional(),
   directory: z.enum(['true', 'false']).optional(),
   pointId: uuid.optional(),
   positionId: z.union([uuid, z.literal("unassigned")]).optional(),

@@ -98,12 +98,12 @@ router.patch('/organizations/:organizationId', async (request, response) => {
 router.get('/organizations/:organizationId/members', async (request, response) => {
   const { organizationId } = parse(organizationIdParams, request.params)
   if (request.query.state === 'former') {
-    const options = parse(z.object({ state:z.literal('former'),page:z.coerce.number().int().min(1).max(100000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(20),search:z.string().trim().max(100).optional(),pointId:z.uuid().optional(),departedFrom:z.iso.date().optional(),departedTo:z.iso.date().optional() }).refine(v=>!v.departedFrom||!v.departedTo||v.departedFrom<=v.departedTo,'Проверьте период исключения.'),request.query)
+    const options = parse(z.object({ state:z.literal('former'),order:z.enum(['name','old','new']).optional(),page:z.coerce.number().int().min(1).max(100000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(20),search:z.string().trim().max(100).optional(),pointId:z.uuid().optional(),departedFrom:z.iso.date().optional(),departedTo:z.iso.date().optional() }).refine(v=>!v.departedFrom||!v.departedTo||v.departedFrom<=v.departedTo,'Проверьте период исключения.'),request.query)
     response.set('Cache-Control','private, no-store').json(await listFormerMembers(auth(request).userId,organizationId,options))
     return
   }
   const options = parse(memberListQuery, request.query)
-  if (options.accessRoleId || options.page || options.pageSize || options.role || options.search || options.positionId || options.directory || options.pointId) {
+  if (options.order || options.accessRoleId || options.page || options.pageSize || options.role || options.search || options.positionId || options.directory || options.pointId) {
     response.json(await listMembersPage(auth(request).userId, organizationId, options))
     return
   }

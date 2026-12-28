@@ -68,6 +68,54 @@ try {
                   color: '#118855',
                 })),
               }
+            case 'team': {
+              const url = new URL(payload.resource, 'https://staffly.test/')
+              const locationId = url.searchParams.get('locationId') ?? 'one'
+              const locations = [
+                { id: 'one', name: 'Центр' },
+                { id: 'two', name: 'Набережная' },
+              ]
+              if (url.pathname === '/organizations/a')
+                return {
+                  organization: {
+                    id: 'a',
+                    name: 'Маяк',
+                    timezone: 'Europe/Moscow',
+                    locationId,
+                    owner: locationId === 'one',
+                    permissions: [],
+                  },
+                }
+              if (url.pathname.endsWith('/locations')) return { locations }
+              if (url.pathname.endsWith('/access/roles'))
+                return { roles: [{ id: 'admin', name: 'Управляющий' }] }
+              if (url.pathname.endsWith('/schedule/planning')) return { positions: [] }
+              if (url.pathname.endsWith('/members')) {
+                if (locationId !== '0') throw new Error('Недопустимый запрос')
+                const empty = url.searchParams.has('accessRoleId')
+                return {
+                  members: empty
+                    ? []
+                    : [
+                        {
+                          id: 'm',
+                          displayName: 'Ирина Белова',
+                          role: 'MEMBER',
+                          locations: [{ locationId: 'one' }],
+                          positions: [{ id: 'job', name: 'Бариста' }],
+                          accessRoleName: 'Сотрудник',
+                        },
+                      ],
+                  pagination: {
+                    page: 1,
+                    pages: 1,
+                    total: empty ? 0 : 1,
+                    pageSize: Number(url.searchParams.get('pageSize')),
+                  },
+                }
+              }
+              throw new Error(url.pathname)
+            }
             case 'workspace':
               return {
                 organization: {
@@ -75,7 +123,12 @@ try {
                   name: 'Маяк',
                   role: 'ADMIN',
                   organizationRole: payload.point === '0' ? 'ADMIN' : 'MEMBER',
-                  permissions: ['documents.view', 'timesheets.view'],
+                  locationId: payload.point,
+                  permissions: [
+                    'documents.view',
+                    'timesheets.view',
+                    ...(payload.point === '0' ? ['members.view', 'members.assign'] : []),
+                  ],
                 },
               }
             case 'invites':
@@ -151,12 +204,33 @@ try {
     await page.getByText('Маяк').click()
     await expect(button('Настройки')).toBeVisible()
     await button('Ещё').click()
+    await button('Сотрудники').click()
+    await page.getByText('Ирина Белова', { exact: true }).waitFor()
+    await fits()
+    await page.click('.team-filter')
+    await page.getByLabel('Показывать по').selectOption('50')
+    await page.locator('.team-panel select').nth(1).selectOption('admin')
+    await page.getByText('Показать · 0').waitFor()
+    await page.click('.team-panel header button')
+    await page.getByText('Ирина Белова', { exact: true }).waitFor()
+    await page.click('.team-filter')
+    await expect(page.getByLabel('Показывать по')).toHaveValue('10')
+    await page.getByLabel('Показывать по').selectOption('20')
+    await page.getByText('Показать · 1').click()
+    await page.click('.team-filter')
+    await expect(page.getByLabel('Показывать по')).toHaveValue('20')
+    await page.click('.team-panel header button')
+    await page.click('.member-more')
+    await expect(page.locator('.member-actions-menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await button('Ещё').click()
     await expect(button('Документы').locator('svg').first()).toHaveCSS('width', '22px')
     await button('Документы').click()
     await expect(page.getByRole('heading', { name: 'Документы' })).toBeVisible()
     await page.locator('.point').click()
     await button('Север').click()
     await expect(page.locator('.point')).toContainText('Север')
+    await expect(button('Сотрудники')).toHaveCount(0)
     await expect(button('Настройки')).toHaveCount(0)
     await button('Ещё').click()
     await expect(button('Настройки')).toHaveCount(0)

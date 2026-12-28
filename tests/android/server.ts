@@ -1,4 +1,9 @@
 import profile from '../../src/server/profile/routes.ts'
+import requestsRouter from '../../src/server/requests/routes.ts'
+import availabilityRouter from '../../src/server/schedule/availability/routes.ts'
+import { selectLocation } from '../../src/server/organizations/location-context.ts'
+import accessRouter from '../../src/server/organizations/access/access-routes.ts'
+import scheduleRouter from '../../src/server/schedule/routes.ts'
 import { once } from 'node:events'
 import cookieParser from 'cookie-parser'
 import express from 'express'
@@ -55,7 +60,17 @@ export async function testServer(port = 0, providerEmail?: string) {
       },
     }),
   )
-  app.use('/api', requireAuth, profile, organizations)
+  app.use('/api/organizations/:organizationId', requireAuth, selectLocation)
+  app.use(
+    '/api',
+    requireAuth,
+    profile,
+    accessRouter,
+    organizations,
+    scheduleRouter,
+    availabilityRouter,
+    requestsRouter,
+  )
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     res.status(error instanceof ApiError ? error.status : 500).json({ message: String(error) })
   })
