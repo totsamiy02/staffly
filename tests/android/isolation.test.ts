@@ -97,12 +97,55 @@ test('Website and APK return only the authenticated user’s organizations, memb
       (await prisma.authSession.findUniqueOrThrow({ where: { id: sessions.sessions[0].id } })).userId,
       client.user.id,
     )
-    for (const suffix of ['', '/members']) {
+    for (const suffix of ['', '/members', '/locations']) {
       assert.equal((await client.get('/organizations/' + client.org.id + suffix)).status, 200)
       const denied = await client.get('/organizations/' + other.org.id + suffix)
       assert.ok([403, 404].includes(denied.status), 'denied status ' + denied.status)
       const text = await denied.text()
       for (const field of [other.user.email, other.org.name, other.user.id]) assert(!text.includes(field))
     }
+  }
+})
+
+test('Web and mobile reject stale edits to the same account in both directions', async (t) => {
+  const { base, close } = await testServer()
+  const email = randomUUID() + '@example.test',
+    password = randomUUID()
+  t.after(async () => {
+    close()
+    await prisma.user.deleteMany({ where: { email } })
+    await prisma.$disconnect()
+  })
+  await prisma.user.create({
+    data: { email, emailVerifiedAt: new Date(), passwordHash: await passwordHash(password) },
+  })
+  async function login(route: string) {
+    const response = await fetch(base + '/auth/' + route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    assert.equal(response.status, 200)
+    const { accessToken } = await response.json()
+    return async (body?: object) =>
+      fetch(base + '/profile', {
+        method: body ? 'PATCH' : 'GET',
+        headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+  }
+  const web = await login('login'),
+    app = await login('mobile/login')
+  for (const [a, b, name] of [
+    [web, app, 'Мария'],
+    [app, web, 'Александр'],
+  ] as const) {
+    const { firstName, lastName, middleName, phone, bio, avatarUrl } = (await (await a()).json()).user
+    const expectedProfile = { firstName, lastName, middleName, phone, bio, avatarUrl }
+    const change = { firstName: name, lastName, middleName, phone, bio, expectedProfile }
+    assert.equal((await a({ ...change, phone: '123' })).status, 400)
+    assert.equal((await a(change)).status, 200)
+    assert.equal((await b({ ...change, firstName: 'Антон' })).status, 409)
+    assert.equal((await (await b()).json()).user.firstName, name)
   }
 })

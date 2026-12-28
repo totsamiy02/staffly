@@ -1,0 +1,335 @@
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(9px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes loadingBand {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes sheetIn {
+  from {
+    transform: translateY(80%);
+    opacity: 0.2;
+  }
+}
+#flow .scene {
+  animation: arrive 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#flow dialog[open] {
+  animation: sheetIn 0.3s cubic-bezier(0.16, 0.88, 0.25, 1);
+  overscroll-behavior: contain;
+}
+#flow.orgs button {
+  transition:
+    background 0.22s,
+    color 0.22s,
+    transform 0.15s,
+    opacity 0.2s;
+}
+#flow.orgs button:active:not(:disabled) {
+  transform: scale(0.965);
+}
+#flow.orgs button:disabled {
+  opacity: 0.5;
+}
+#flow.orgs .openOrg {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+}
+#flow.orgs .orgrow {
+  padding-right: 44px;
+}
+#flow .orgEntry {
+  position: relative;
+}
+#flow .moreOrg {
+  position: absolute;
+  right: 4px;
+  top: 8px;
+  width: 44px;
+  height: 44px;
+  color: var(--sub);
+}
+#flow .thumb {
+  width: 46px;
+  height: 46px;
+  border-radius: inherit;
+  object-fit: cover;
+}
+#flow.orgs :is(h3, small) {
+  font-size: 13px;
+  font-weight: 550;
+  display: block;
+  color: var(--sub);
+  margin: 18px 4px 7px;
+}
+#flow .orgrow small {
+  margin: 4px 0;
+}
+#flow.orgs [role='alert'] {
+  color: #ce303e;
+  background: #f24b5617;
+  border-radius: 14px;
+  padding: 12px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+#flow.orgs fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+#flow.orgs p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 12px 4px;
+}
+#flow.orgs .group {
+  overflow: hidden;
+  padding: 4px 10px;
+}
+#flow.orgs .group :is(.switch, .option) {
+  padding: 9px 4px;
+  gap: 12px;
+}
+#flow.orgs .group :is(.switch, .option) + :is(.switch, .option) {
+  border-top: 1px solid var(--hair);
+  border-radius: 0;
+}
+#flow.orgs .group .switch input {
+  flex-shrink: 0;
+}
+#flow.orgs .main {
+  margin: 16px 0 10px;
+}
+#flow.orgs .fields label:not(.option, .switch),
+#flow.orgs label.fields {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  margin: 10px 0;
+}
+#flow.orgs .fields :is(input:not([type='checkbox'], [hidden]), select, textarea) {
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  display: block;
+  background: var(--card);
+  border-radius: 15px;
+  padding: 10px 12px;
+  color: var(--ink);
+  border: 1px solid transparent;
+  margin: 5px 0 10px;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+#flow.orgs .fields :is(input, textarea, select):focus {
+  outline: none;
+  border-color: var(--a);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+#flow .segments {
+  position: relative;
+  display: flex;
+  background: var(--hair);
+  margin: 10px 0 14px;
+  border: 3px solid var(--hair);
+  border-radius: 14px;
+}
+#flow .segments i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--card);
+  box-shadow: 0 2px 6px #0001;
+  border-radius: 11px;
+  transition: transform 0.32s cubic-bezier(0.18, 0.84, 0.24, 1.08);
+}
+#flow .segments button {
+  flex: 1;
+  min-width: 0;
+  min-height: 39px;
+  position: relative;
+  font-size: clamp(11px, 3.3vw, 14px);
+  font-weight: 620;
+  color: var(--sub);
+  padding: 0;
+}
+#flow .segments button[aria-pressed='true'] {
+  color: var(--ink);
+}
+#flow.orgs summary {
+  padding: 14px 0;
+  cursor: pointer;
+  border-bottom: 1px solid var(--hair);
+}
+#flow .shimmer {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+}
+#flow .shimmer i {
+  height: 94px;
+  border-radius: 20px;
+  background: linear-gradient(100deg, var(--hair), var(--card), var(--hair));
+  background-size: 200% 100%;
+  animation: loadingBand 1.4s infinite linear;
+}
+#flow .shimmer i:first-child {
+  width: 55%;
+  height: 28px;
+}
+#flow.orgs .line button.point {
+  width: auto;
+  max-width: 65%;
+  min-width: 0;
+  border-radius: 24px;
+  padding: 0 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  opacity: 1;
+  font-weight: 650;
+  font-size: 15px;
+}
+#flow .point span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#flow .pointDot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+}
+#flow .pop {
+  animation: arrive 0.2s;
+}
+#flow .editItem {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 49px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+#flow .editItem span {
+  flex: 1;
+}
+#flow .editItem button {
+  font-size: 20px;
+  color: var(--a);
+  width: 36px;
+  height: 44px;
+}
+#flow .editItem svg,
+#flow .dock svg {
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+}
+#flow .listBack {
+  color: var(--a);
+  font-weight: 600;
+  min-height: 44px;
+}
+#flow .dock {
+  position: fixed;
+  z-index: 2;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 450px);
+  border: 1px solid var(--hair);
+  padding: 6px;
+  display: flex;
+  gap: 4px;
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 7px 30px #25134b20;
+  border-radius: 40px;
+}
+#flow.orgs .dock button {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+  height: 57px;
+  border-radius: 30px;
+  color: var(--sub);
+  background: var(--bg);
+  transition:
+    flex 0.3s cubic-bezier(0.2, 0.8, 0.3, 1),
+    color 0.2s,
+    background 0.25s;
+}
+#flow .dock span {
+  font-size: 10px;
+  font-weight: 570;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#flow.orgs .dock button[aria-current] {
+  background: var(--tint);
+  color: var(--a);
+  flex: 1.24;
+}
+#flow .dock svg {
+  transition: transform 0.27s;
+}
+#flow .dock [aria-current] svg {
+  transform: translateY(-1px) scale(1.09);
+}
+#flow.orgs:has(.dock) {
+  padding-bottom: calc(108px + env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: reduce) {
+  #flow * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#flow.orgs .option svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+#flow.orgs .avatar,
+#flow .face,
+#flow .orglogo {
+  overflow: hidden;
+}
+#flow.orgs :is(.avatar, .face, .orglogo) .thumb {
+  width: 100%;
+  height: 100%;
+}
+#flow .moreOrg {
+  display: grid;
+  place-items: center;
+}
+#flow.orgs .orgPanel .sheetHeading {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 3;
+}

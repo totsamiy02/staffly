@@ -69,17 +69,17 @@ class StafflyPlugin : Plugin() {
         }
     }
 
-    private fun authorized(path: String): JSONObject {
+    private fun authorized(path: String, data: JSONObject? = null, method: String = "GET"): JSONObject {
         val token = access
         if (token != null) {
             try {
-                return api.request(path, access = token)
+                return api.request(path, data, access = token, method = method)
             } catch (error: ApiFailure) {
                 if (error.status != 401) throw error
             }
         }
         refresh()
-        return api.request(path, access = access)
+        return api.request(path, data, access = access, method = method)
     }
 
     private fun logout(): JSONObject {
@@ -92,6 +92,9 @@ class StafflyPlugin : Plugin() {
 
     private fun document(name: String): JSONObject {
         val path = when (name) {
+            "account" -> "/app/settings?section=security"
+            "contacts" -> "/contacts"
+            "guide" -> "/guide"
             "privacy" -> "/privacy-policy"
             "consent" -> "/personal-data-consent"
             "terms" -> "/terms"
@@ -165,7 +168,22 @@ class StafflyPlugin : Plugin() {
                     "sessions" -> authorized("auth/sessions")
                     "logout" -> logout()
                     "document" -> document(payload.optString("name"))
-                    else -> throw ApiFailure(400, "Неизвестная команда.")
+                    "accountSite" -> document("account")
+                    "systemAlerts" -> {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        JSONObject()
+                    }
+                    else -> {
+                        val route = workspaceRoute(action.orEmpty(), payload)
+                        val result = authorized(route.path, if (route.method in listOf("GET","DELETE")) null else payload.optJSONObject("body") ?: JSONObject(), route.method)
+                        if (action in listOf("deleteConfirm","emailConfirm","logoutAll")) {
+                            access = null
+                            vault.clear()
+                        }
+                        result
+                    }
                 }
             }
         }

@@ -10,6 +10,10 @@ export {russianPhone} from '../../shared/profile-validation.ts'
 import {russianPhone} from '../../shared/profile-validation.ts'
 
 export const updateProfileBody = z.object({
+  expectedProfile: z.object({
+    firstName: z.string().nullable(), lastName: z.string().nullable(), middleName: z.string().nullable(),
+    phone: z.string().nullable(), bio: z.string().nullable(), avatarUrl: z.string().nullable(),
+  }).optional(),
   avatarUploadId: z.uuid().nullable().optional(),
   firstName: optionalText(personalName),
   lastName: optionalText(personalName),

@@ -58,6 +58,7 @@ export default function UserSettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [expectedProfile, setExpectedProfile] = useState<Partial<AuthUser>>()
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileEditing, setProfileEditing] = useState(false)
   const [focusField, setFocusField] = useState<'phone' | 'bio'>()
@@ -100,7 +101,7 @@ export default function UserSettingsPage() {
     setProfileBusy(true)
     try {
       const avatarUploadId = await avatarDraft.prepare()
-      const result = await apiRequest<{ user: AuthUser }>('/profile', { method: 'PATCH', body: { ...trimmed, phone, avatarUploadId } })
+      const result = await apiRequest<{ user: AuthUser }>('/profile', { method: 'PATCH', body: { ...trimmed, phone, avatarUploadId, expectedProfile } })
       updateUser(result.user)
       profileSafety.markSaved()
       avatarDraft.reset()
@@ -112,6 +113,10 @@ export default function UserSettingsPage() {
   }
 
   function editProfile(editing: boolean, field?: 'phone' | 'bio') {
+    if (editing && user) {
+      const { firstName, lastName, middleName, phone, bio, avatarUrl } = user
+      setExpectedProfile({ firstName, lastName, middleName, phone, bio, avatarUrl })
+    }
     setFocusField(field)
     avatarDraft.reset()
     setFirstName(user?.firstName ?? ''); setLastName(user?.lastName ?? ''); setMiddleName(user?.middleName ?? '')

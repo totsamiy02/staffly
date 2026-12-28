@@ -75,11 +75,17 @@ router.patch('/profile/email-preferences', async (request, response) => {
 router.patch('/profile', async (request, response) => {
   const parsed = updateProfileBody.safeParse(request.body)
   if (!parsed.success) throw new ApiError(400, 'VALIDATION_ERROR', 'Проверьте данные профиля.', z.flattenError(parsed.error).fieldErrors)
-  const { avatarUploadId, ...fields } = parsed.data
+  const { avatarUploadId, expectedProfile, ...fields } = parsed.data
   const userId = auth(request).userId
   const user = await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM users WHERE id=${userId}::uuid FOR UPDATE`
-    const current = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { avatarFileId: true } })
+    const current = await tx.user.findUniqueOrThrow({ where: { id: userId }, })
+    if (expectedProfile) {
+      const previous = profileUser(current)
+      if ((Object.keys(expectedProfile) as Array<keyof typeof expectedProfile>).some(key => previous[key] !== expectedProfile[key])) {
+        throw new ApiError(409, 'PROFILE_CHANGED', 'Профиль изменён на другом устройстве. Откройте его заново.')
+      }
+    }
     const avatarFileId = avatarUploadId === undefined ? current.avatarFileId : await bindProfileImage(tx, userId, current.avatarFileId, avatarUploadId)
     return tx.user.update({ where: { id: userId }, data: { ...fields, avatarFileId } })
   })

@@ -12,7 +12,7 @@ import PlanFeatureBoundary from '../subscriptions/plan-feature-boundary.tsx'
 import NavigationIcon from '../../../component/ui/module-icon.tsx'
 import TimeCorrectionProvider from '../schedule/time/time-correction-provider.tsx'
 import MemberProfileProvider from '../members/profile/member-profile-provider.tsx'
-import { canAccess, type Permission } from '../../../app/access/catalog.ts'
+import { canAccess } from '../../../app/access/catalog.ts'
 import { LocationColorsContext } from '../../../app/organizations/location-tones.ts'
 import { locationAccent } from '../../../app/organizations/format.ts'
 import { useAuth } from '../../../app/auth/auth-context.tsx'
@@ -50,7 +50,7 @@ const MyWorkTimePage = lazy(() => import('../schedule/time/my-work-time-page.tsx
 const DocumentsPage = lazy(() => import('../documents/documents-page.tsx'))
 const EventsPage = lazy(() => import('../events/events-page.tsx'))
 
-const modulePermissions:Record<string,Permission[]> = {employees:['members.view'],schedule:['timesheets.view','coverage.view','drafts.view','schedule.own','schedule.view','statistics.own','statistics.view','reports.preview','reports.export'],requests:['offers.accept','offers.approve','offers.transfer','offers.swap','vacations.view','vacations.collect','requests.own','requests.view','staffing.respond','staffing.create'],documents:['documents.view'],events:['events.view','events.create','events.edit','events.cancel'],settings:['members.positions','members.assign','coverage.manage','organization.edit','schedule.settings','schedule.templates','positions.manage','offers.settings','locations.edit','locations.create','requestTypes.manage']}
+import {modulePermissions} from '../../../app/access/modules'
 const navigation = [
   ['', 'Главная'], ['employees', 'Сотрудники'], ['schedule', 'Расписание'], ['requests', 'Заявки'], ['events', 'События'], ['documents', 'Документы'], ['settings', 'Настройки'],
 ] as const

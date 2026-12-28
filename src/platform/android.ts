@@ -3,7 +3,7 @@ import type { AuthUser } from '../app/auth/auth-context'
 import type { OrganizationSummary, NotificationPage } from '../app/organizations/types'
 
 export type Versions = { dataConsentVersion: string; termsVersion: string }
-export type DocumentName = 'privacy' | 'terms' | 'consent'
+export type DocumentName = 'privacy' | 'terms' | 'consent' | 'contacts' | 'guide'
 export type Identity = Pick<AuthUser, 'id' | 'email' | 'displayName'>
 type SignedIn = { user: Identity }
 type Pending = { email: string; mode: 'connect' | 'register' }
@@ -12,7 +12,8 @@ type Credentials = { email: string; password: string }
 type Confirmation = Credentials & { code: string; confirmPassword: string }
 type Terms = Versions & { consentData: true; consentTerms: true }
 type Session = { id: string; current: boolean; browser: string; device: string; lastUsedAt: string }
-type Operations = {
+import type { WorkspaceOperations } from './workspace'
+type Operations = WorkspaceOperations & {
   versions: [undefined, Versions]
   register: [{ email: string }, Receipt]
   'resend-verification': [{ email: string }, Receipt]

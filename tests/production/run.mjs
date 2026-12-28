@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomBytes, randomInt, randomUUID } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import net from 'node:net'
 import path from 'node:path'
@@ -58,10 +58,31 @@ values.DATABASE_URL = `postgresql://staffly_app:${values.APP_DATABASE_PASSWORD}@
 values.MIGRATION_DATABASE_URL = `postgresql://staffly_migrator:${values.MIGRATION_DATABASE_PASSWORD}@postgres:5432/staffly`
 const envFile = path.join(temporary, 'audit.env'), override = path.join(temporary, 'compose.yaml')
 await writeFile(envFile, Object.entries(values).map(([key, value]) => `${key}=${value}`).join('\n'), { mode: 0o600 })
-const auditDir = JSON.stringify(fileURLToPath(new URL('./', import.meta.url)).replace(/\/$/, '') + ':/app/tests/production:ro')
+// Colima may expose only the temporary directory after the checkout moves.
+// Keep test fixtures and read-only mounts next to the throwaway TLS certificates.
+const fixtures = path.join(temporary, 'fixtures')
+await cp(path.join(root, 'tests/production'), fixtures, { recursive: true })
+const auditDir = JSON.stringify(fixtures + ':/app/tests/production:ro')
+const mounts = {
+  postgres: { 'init-database.sql': '/docker-entrypoint-initdb.d/10-staffly.sql' },
+  edge: {
+    'nginx.conf': '/etc/nginx/nginx.conf',
+    'proxy.conf': '/etc/nginx/staffly-proxy.conf',
+    'cloudflare-realip.conf': '/etc/nginx/staffly-cloudflare-realip.conf',
+  },
+}
+let bindOverrides = ''
+for (const [service, files] of Object.entries(mounts)) {
+  bindOverrides += '  ' + service + ':\n    volumes:\n'
+  for (const [file, target] of Object.entries(files)) {
+    const source = path.join(temporary, file)
+    await cp(path.join(root, 'deploy', file), source)
+    bindOverrides += '      - ' + JSON.stringify(source + ':' + target + ':ro') + '\n'
+  }
+}
 const tlsDir = JSON.stringify(tls + ':/run/audit:ro')
 // Read-only fixture scripts and a private TLS mail sink exist only in this overlay.
-await writeFile(override, `services:\n` + ['api1','api2','api3','api4','worker'].map(service => `  ${service}:\n    environment:\n      NODE_EXTRA_CA_CERTS: /run/audit/cert.pem\n      PRODUCTION_AUDIT: 'true'\n      AUDIT_PASSWORD: \${AUDIT_PASSWORD}\n    volumes: [${auditDir}, ${tlsDir}]\n`).join('') + `  smtp:\n    image: \${APP_IMAGE}\n    command: [node, tests/production/smtp.mjs]\n    user: node\n    read_only: true\n    cap_drop: [ALL]\n    security_opt: ['no-new-privileges:true']\n    sysctls: {net.ipv4.ip_unprivileged_port_start: '0'}\n    networks: [backend]\n    volumes: [${auditDir}, ${tlsDir}]\n`)
+await writeFile(override, `services:\n` + bindOverrides + ['api1','api2','api3','api4','worker'].map(service => `  ${service}:\n    environment:\n      NODE_EXTRA_CA_CERTS: /run/audit/cert.pem\n      PRODUCTION_AUDIT: 'true'\n      AUDIT_PASSWORD: \${AUDIT_PASSWORD}\n    volumes: [${auditDir}, ${tlsDir}]\n`).join('') + `  smtp:\n    image: \${APP_IMAGE}\n    command: [node, tests/production/smtp.mjs]\n    user: node\n    read_only: true\n    cap_drop: [ALL]\n    security_opt: ['no-new-privileges:true']\n    sysctls: {net.ipv4.ip_unprivileged_port_start: '0'}\n    networks: [backend]\n    volumes: [${auditDir}, ${tlsDir}]\n`)
 const compose = (...args) => command(composeCommand[0], [...composeCommand.slice(1), '--project-name', project, '--env-file', envFile, '-f', path.join(root, 'deploy/compose.yaml'), '-f', path.join(root, 'deploy/compose.local-files.yaml'), '-f', override, ...args], { timeout: 900000 })
 const exec = (service, script, input) => command(composeCommand[0], [...composeCommand.slice(1), '--project-name', project, '--env-file', envFile, '-f', path.join(root, 'deploy/compose.yaml'), '-f', path.join(root, 'deploy/compose.local-files.yaml'), '-f', override, 'exec', '-T', service, 'node', '--import', 'tsx', '--input-type=module', '-e', script], { input: input === undefined ? undefined : JSON.stringify(input) })
 const fixtureAction = async (action, fixture) => {

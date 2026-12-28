@@ -87,6 +87,34 @@ export async function runChecks({ origin, ca, password, fixture, check, compose,
     const downloaded = ok(await owner.request(base + '/documents/' + item.id + '/content?action=download&locationId=' + fixture.locationId, { method: 'POST' }))
     assert.deepEqual(downloaded.bytes,bytes)
   })
+  async function restartAndAwaitExport(status, id) {
+    await compose('start', 'worker')
+    // A started container has not necessarily initialized the DB pool and workers.
+    // The health marker lives on tmpfs and is written only after a DB round trip.
+    await exec('worker', `
+      import { access } from 'node:fs/promises'
+      import { setTimeout as delay } from 'node:timers/promises'
+      const deadline = Date.now() + 45000
+      while (true) {
+        try { await access('/tmp/staffly-worker-health'); break }
+        catch {
+          if (Date.now() >= deadline) throw new Error('Worker not ready after restart')
+          await delay(250)
+        }
+      }
+    `)
+    const deadline = Date.now() + 30000
+    let last
+    do {
+      const current = ok(await owner.request(status)).json
+      assert.equal(current.id, id, 'Recovery must keep the original export ID')
+      if (current.status === 'READY') return
+      assert.ok(['PENDING', 'RUNNING'].includes(current.status), 'Unexpected export status: ' + current.status)
+      last = current.status
+      await delay(500)
+    } while (Date.now() < deadline)
+    assert.fail('Export did not finish within 30 seconds of worker readiness. Last status: ' + last)
+  }
   await check('a queued export survives a worker stop and downloads a valid Excel after restart', async () => {
     await compose('stop','--timeout','15','worker')
     const key = randomUUID(), input = { from: fixture.date, to: fixture.date, locationIds: [fixture.locationId], memberIds: [], includeFormer: false, config: defaultReportConfig(), requestKey: key }
@@ -96,15 +124,7 @@ export async function runChecks({ origin, ca, password, fixture, check, compose,
     const status = base + '/statistics/reports/exports/' + job.id + point
     assert.equal(ok(await owner.request(status)).json.status,'PENDING', 'APIs must not run background export workers')
     assert.equal(ok(await owner.request(path, { method: 'POST', json: input }),202).json.job.id,job.id)
-    await compose('start','worker')
-    let ready = false
-    for (let i=0;i<60;i++) {
-      const current = ok(await owner.request(status)).json
-      assert.notEqual(current.status,'FAILED','Production export failed; inspect its safe error reference in container logs')
-      if (current.status === 'READY') { ready = true; break }
-      await delay(500)
-    }
-    assert.ok(ready,'Worker must complete the queued export within 30 seconds')
+    await restartAndAwaitExport(status, job.id)
     const bytes = ok(await owner.request(base + '/statistics/reports/exports/' + job.id + '/content' + point)).bytes
     const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(bytes)
     assert.ok(workbook.worksheets.length >= 2)
@@ -129,10 +149,7 @@ export async function runChecks({ origin, ca, password, fixture, check, compose,
     assert.equal(ok(await owner.request(status)).json.status,'RUNNING')
     await compose('stop','--timeout','15','worker')
     assert.equal(ok(await owner.request(status)).json.status,'PENDING','Interrupted render must be retried, not lost or marked permanently failed')
-    await compose('start','worker')
-    let ready=false
-    for(let i=0;i<60;i++){const current=ok(await owner.request(status)).json; assert.notEqual(current.status,'FAILED'); if(current.status==='READY'){ready=true;break} await delay(500)}
-    assert.ok(ready,'The same export must finish after restart')
+    await restartAndAwaitExport(status, job.id)
     const workbook=new ExcelJS.Workbook(); await workbook.xlsx.load(ok(await owner.request(base+'/statistics/reports/exports/'+job.id+'/content'+point)).bytes)
     assert.equal(workbook.worksheets.length,4)
     assert.equal((await fixtureAction('export-count')).count,2,'Recovery must reuse the interrupted job')

@@ -1,3 +1,4 @@
+import { Skeleton } from './WorkspaceUI'
 import { useEffect, useState, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import Auth from './Auth'
@@ -60,7 +61,7 @@ export function MobileApp() {
             </button>
           </>
         ) : (
-          <p role="status">Проверяем сеанс…</p>
+          <Skeleton />
         )}
       </main>
     )

@@ -19,6 +19,7 @@ try {
     page.on('pageerror', (err) => errors.push(err.message))
     await page.addInitScript(() => {
       const user = { id: '1', displayName: 'Тестовый пользователь', email: 'demo@example.test' }
+      let read = false
       window.Capacitor = {
         PluginHeaders: [{ name: 'Staffly', methods: [{ name: 'perform', rtype: 'promise' }] }],
         async nativePromise(_plugin, _method, { action, payload }) {
@@ -37,6 +38,55 @@ try {
               return { user }
             case 'login':
               return { user }
+            case 'inbox':
+              return {
+                notifications: [
+                  {
+                    id: 'event:a',
+                    organization: { id: 'a', name: 'Маяк' },
+                    title: 'Новая смена',
+                    message: 'Суббота',
+                    createdAt: '2026-01-01',
+                    readAt: read ? '2026-01-01' : null,
+                  },
+                ],
+                unreadCount: read ? 0 : 1,
+              }
+            case 'mark':
+              if (payload.body.organizationId !== 'a' || payload.id !== 'event:a')
+                throw Error('Неверная организация')
+              read = !payload.body.unread
+              return {}
+            case 'profile':
+              return { user: { ...user, phone: null } }
+            case 'locations':
+              return {
+                locations: ['Центр', 'Север'].map((name, i) => ({
+                  name,
+                  id: String(i),
+                  organizationId: 'a',
+                  color: '#118855',
+                })),
+              }
+            case 'workspace':
+              return {
+                organization: {
+                  id: 'a',
+                  name: 'Маяк',
+                  role: 'ADMIN',
+                  organizationRole: payload.point === '0' ? 'ADMIN' : 'MEMBER',
+                  permissions: ['documents.view', 'timesheets.view'],
+                },
+              }
+            case 'invites':
+              return { invitations: [] }
+            case 'mail':
+              return {
+                organizations: [{ id: 'a', name: 'Маяк' }],
+                availableCategories: ['shiftChanges', 'importantEvents'],
+                enabled: true,
+                categories: {},
+              }
             case 'organizations':
               return {
                 organizations: [
@@ -81,7 +131,52 @@ try {
     await submit()
     await page.getByText('Маяк').waitFor()
     await fits()
-    await page.click('[aria-label="Настройки аккаунта"]')
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    const close = () => button('Закрыть').click()
+    await button('Уведомления').click()
+    await button('Прочитано').click()
+    await expect(button('Отметить непрочитанным')).toBeVisible()
+    await close()
+    await button('Создать организацию').click()
+    await button('Точки').click()
+    await button('Удалённо').click()
+    await button('Часы').click()
+    await button('Создать организацию').last().click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await fits()
+    await close()
+    await button('Вступить по приглашению').click()
+    await page.getByPlaceholder('XXXX-XXXX-XXXX').fill('abcd2345abcd')
+    await expect(button('Проверить код')).toBeEnabled()
+    await close()
+    await page.getByText('Маяк').click()
+    await expect(button('Настройки')).toBeVisible()
+    await button('Ещё').click()
+    await expect(button('Документы').locator('svg').first()).toHaveCSS('width', '22px')
+    await button('Документы').click()
+    await expect(page.getByRole('heading', { name: 'Документы' })).toBeVisible()
+    await page.locator('.point').click()
+    await button('Север').click()
+    await expect(page.locator('.point')).toContainText('Север')
+    await expect(button('Настройки')).toHaveCount(0)
+    await button('Ещё').click()
+    await expect(button('Настройки')).toHaveCount(0)
+    await fits()
+    await button('Настройки аккаунта').click()
+    await button('Нижнее меню').click()
+    await button('Выше График').click()
+    await close()
+    await expect(page.locator('nav button').first()).toHaveAttribute('aria-label', 'График')
+    await button('Настройки аккаунта').click()
+    await button('Оповещения').click()
+    await button('На почту').click()
+    await expect(page.getByText('Изменения смен')).toBeVisible()
+    await button('Назад').click()
+    await button('Личные данные').click()
+    await page.getByLabel('Телефон', { exact: true }).fill('123')
+    await button('Сохранить').click()
+    await expect(page.getByRole('alert')).toContainText('11 цифр')
+    await button('Назад').click()
     await page.getByText('Выйти из аккаунта', { exact: true }).click()
     await page.getByText('Выйти', { exact: true }).click()
     await emailLogin.click()
