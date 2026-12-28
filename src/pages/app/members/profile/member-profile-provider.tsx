@@ -11,12 +11,12 @@ const MemberProfileDialog = lazy(() => import('./member-profile-dialog.tsx'))
 type Selection = { memberId: string; locationId: string; section: ProfileSection }
 
 // Start the same cached query while the profile module is downloading.
-function LoadingProfile({ organization, selected }: { organization: OrganizationSummary; selected: Selection }) {
+function LoadingProfile({ organization, selected,mobile }: { mobile:boolean; organization: OrganizationSummary; selected: Selection }) {
   useMemberProfileData(organization.id, selected.memberId, {
     month: monthKeyInZone(new Date(), organization.timezone), locationId: selected.locationId,
     section: selected.section === 'documents' ? 'overview' : selected.section,
     page: 1, kind: 'personal', requestState: 'all',
-  })
+  },mobile)
   return <div className="schedule-modal member-profile-overlay">
     <div className="request-modal member-profile-dialog"><ProfileSkeleton /></div>
   </div>
@@ -35,7 +35,7 @@ export default function MemberProfileProvider({ organization, children,mobile=fa
   return <MemberProfileContext.Provider value={context}>
     {children}
     {selected && createPortal(
-      <Suspense fallback={<LoadingProfile organization={organization} selected={selected} />}>
+      <Suspense fallback={<LoadingProfile mobile={mobile} organization={organization} selected={selected} />}>
         <MemberProfileDialog mobile={mobile}
           key={JSON.stringify([organization.id, selected.memberId, selected.locationId])}
           organization={organization}

@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useMediaSession } from '../../../app/auth/auth-context.tsx'
 
-type AvatarProps = { url: string | null | undefined; name: string; className: string; eager?: boolean }
+type AvatarProps = { initials?:boolean; url: string | null | undefined; name: string; className: string; eager?: boolean }
 
-export default function Avatar({ url, name, className, eager = false }: AvatarProps) {
+export default function Avatar({ url, name, initials, className, eager = false }: AvatarProps) {
   const session = useMediaSession()
   const container = useRef<HTMLSpanElement>(null)
   const [visible, setVisible] = useState(eager)
@@ -41,6 +41,6 @@ export default function Avatar({ url, name, className, eager = false }: AvatarPr
       loading={eager ? 'eager' : 'lazy'}
       draggable={false}
       onError={() => setFailedUrl(source)}
-    /> : pending ? <span className="staffly-skeleton-shape" /> : name.trim().slice(0, 1).toUpperCase()}
+    /> : pending ? <span className="staffly-skeleton-shape" /> : initials?name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase():name.trim().slice(0, 1).toUpperCase()}
   </span>
 }

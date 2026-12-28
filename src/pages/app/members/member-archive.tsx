@@ -53,7 +53,7 @@ export default function MemberArchive({ organization, navigation,mobile=false }:
 
   return (
     <section className="members-page member-archive-page">
-      <PageHeading title="Сотрудники" description="Управление командой, ролями и доступами."
+      <PageHeading count={mobile?archive.data?.pagination.total:undefined} title="Сотрудники" description="Управление командой, ролями и доступами."
         actions={canAccess(organization, 'members.invite') && (
           <button className="app-primary" onClick={() => setInviting(true)}>Повторно пригласить</button>
         )} />

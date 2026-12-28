@@ -90,8 +90,10 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
               )
               return
             }
-            const back = document.querySelector<HTMLButtonElement>('.team-return')
-            if (back) back.click()
+            const home = document.querySelector<HTMLButtonElement>(
+              '.rootScreen:has(.team-app) nav button[aria-label="Главная"]',
+            )
+            if (home) home.click()
             else list()
           }
         : undefined,
@@ -193,9 +195,6 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
         <div className="rootScreen" hidden={!!panel}>
           {workspace && !error ? (
             <>
-              <button className="listBack" onClick={list}>
-                ‹ Организации
-              </button>
               <Workspace
                 key={workspace + revision}
                 id={workspace}

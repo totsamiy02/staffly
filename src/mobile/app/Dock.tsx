@@ -1,10 +1,12 @@
+import { Brand, Icon, LegalLink } from '../components/controls'
+import { useEffect, useRef } from 'react'
+import { plans } from '../../app/subscriptions/plans'
 import { lazy, Suspense } from 'react'
 import type { Identity } from '../../platform/android'
 import { useState } from 'react'
 import { canAccess } from '../../app/access/catalog'
 import { modulePermissions } from '../../app/access/modules'
-import type { OrganizationSummary, OrganizationLocation } from '../../app/organizations/types'
-import ModuleIcon from '../../component/ui/module-icon'
+import type { OrganizationSummary } from '../../app/organizations/types'
 import { perform } from '../../platform/android'
 import { Load } from '../components/Load'
 import { Row } from '../components/Fields'
@@ -12,10 +14,10 @@ import { Row } from '../components/Fields'
 const Employees = lazy(() => import('../features/employees/Employees'))
 const names = {
   '': 'Главная',
-  schedule: 'График',
+  schedule: 'Расписание',
   requests: 'Заявки',
-  more: 'Ещё',
   settings: 'Настройки',
+  more: 'Ещё',
   employees: 'Сотрудники',
   events: 'События',
   documents: 'Документы',
@@ -39,16 +41,18 @@ function order(user: string): Item[] {
   }
   return defaults
 }
+const symbols = {
+  '': 'home',
+  schedule: 'cal',
+  requests: 'list',
+  settings: 'gear',
+  more: 'more',
+  employees: 'user',
+  events: 'cal',
+  documents: 'file',
+} as const
 function SymbolOf({ item }: { item: Item }) {
-  return item === 'more' ? (
-    <svg viewBox="0 0 24 24" fill="currentColor">
-      {[5, 12, 19].map((x) => (
-        <circle key={x} cx={x} cy="12" r="2" />
-      ))}
-    </svg>
-  ) : (
-    <ModuleIcon section={item} />
-  )
+  return <Icon name={symbols[item]} />
 }
 export function MenuEditor({ user }: { user: string }) {
   const [items, set] = useState(() => order(user))
@@ -106,15 +110,46 @@ export function MenuEditor({ user }: { user: string }) {
     </>
   )
 }
-const tones = { teal: '#19877f', cyan: '#2686b8', rose: '#cb5173', clay: '#b0673b' }
-function dot(p: OrganizationLocation) {
+
+function WorkspaceDialog({
+  close,
+  children,
+  label,
+  menu = false,
+}: {
+  close: () => void
+  children: React.ReactNode
+  label: string
+  menu?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        close()
+      }
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [close])
   return (
-    <i
-      className="pointDot"
-      style={{
-        background: p.color?.startsWith('#') ? p.color : tones[p.color as keyof typeof tones] || tones.teal,
+    <dialog
+      ref={ref}
+      aria-label={label}
+      className={menu ? 'moreLayer' : 'planLayer'}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
       }}
-    />
+    >
+      {children}
+    </dialog>
   )
 }
 export function Workspace({
@@ -133,7 +168,16 @@ export function Workspace({
   choose: (p: string) => void
 }) {
   const [page, set] = useState<Item>(''),
-    [open, toggle] = useState(false)
+    [popup, show] = useState<'more' | 'plan'>(),
+    [expanded, expand] = useState(false)
+  function close() {
+    show(undefined)
+    expand(false)
+  }
+  function navigate(x: Item) {
+    close()
+    set(x)
+  }
   return (
     <Load
       key={id + point}
@@ -157,67 +201,116 @@ export function Workspace({
         const pinned = order(user.id).filter(allowed),
           active = allowed(page) ? page : ''
         const current = pinned.includes(active) ? active : 'more'
+
+        const plan = org.subscription?.effectivePlan
+        const until = org.subscription?.validUntil
         return (
           <>
-            <div className="line">
-              <button
-                className="point"
-                disabled={points.length < 2}
-                onClick={() => toggle(!open)}
-                aria-expanded={open}
-              >
-                {selected && dot(selected)}
-                <span>{selected?.name || org.name}</span>
-                {points.length > 1 && '⌄'}
-              </button>
+            <div className="line workspace-line">
+              <Brand />
+              {plan && (
+                <button
+                  className="plan"
+                  aria-label={'Тариф · ' + plans[plan].name}
+                  onClick={() => show('plan')}
+                >
+                  {plans[plan].name}
+                </button>
+              )}
               {header}
             </div>
-            {open && (
-              <div className="group pop">
-                {points.map((p) => (
-                  <Row
-                    key={p.id}
-                    click={() => {
-                      toggle(false)
-                      if (active !== 'employees') set('')
-                      choose(p.id)
-                    }}
-                  >
-                    {dot(p)}
-                    {p.name}
-                  </Row>
-                ))}
-              </div>
+            {popup === 'plan' && plan && (
+              <WorkspaceDialog label="Тариф" close={close}>
+                <section className="planSheet">
+                  <div>
+                    <strong>Тариф «{plans[plan].name}»</strong>
+                    <button aria-label="Закрыть" onClick={close}>
+                      <Icon name="close" />
+                    </button>
+                  </div>
+                  <small>
+                    {org.name} · {org.memberCount} чел.
+                    {until &&
+                      ' · до ' + new Date(until).toLocaleDateString('ru-RU', { timeZone: org.timezone })}
+                  </small>
+                  {allowed('settings') && (
+                    <button className="main" onClick={() => navigate('settings')}>
+                      Настройки организации
+                    </button>
+                  )}
+                </section>
+              </WorkspaceDialog>
             )}
-            <div className="scene" key={active}>
-              <div className="overline">{org.name}</div>
-              {active === 'employees' ? (
-                <Suspense fallback={<p role="status">Загружаем сотрудников…</p>}>
-                  <Employees
-                    back={() => set('more')}
-                    key={org.id + org.locationId}
-                    organization={org}
-                    user={user}
-                  />
-                </Suspense>
-              ) : (
-                <h1>{names[active]}</h1>
-              )}
-              {active === 'more' && (
-                <div className="group">
+            {popup === 'more' && (
+              <WorkspaceDialog label="Ещё" close={close} menu>
+                <div className="moreBox">
+                  <button
+                    className="placeCard point"
+                    disabled={points.length < 2}
+                    aria-expanded={expanded}
+                    onClick={() => expand(!expanded)}
+                  >
+                    <Icon name="mapMarker" />
+                    <span>
+                      <small>{org.name}</small>
+                      <strong>{selected?.name || 'Нет доступных точек'}</strong>
+                    </span>
+                    {points.length > 1 && <Icon name="down" />}
+                  </button>
+                  {expanded && (
+                    <div className="places">
+                      {points.map((p) => (
+                        <button
+                          key={p.id}
+                          aria-pressed={p.id === selected?.id}
+                          onClick={() => {
+                            close()
+                            if (p.id !== selected?.id) choose(p.id)
+                          }}
+                        >
+                          <span>{p.name}</span>
+                          {p.id === selected?.id && <Icon name="ok" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {modules
                     .filter((x) => allowed(x) && !pinned.includes(x))
                     .map((x) => (
-                      <Row key={x} click={() => set(x)}>
+                      <button
+                        key={x}
+                        aria-current={x === active ? 'page' : undefined}
+                        onClick={() => navigate(x)}
+                      >
                         <SymbolOf item={x} />
-                        {names[x]}
-                      </Row>
+                        <span>{names[x]}</span>
+                      </button>
                     ))}
-                  <Row click={list}>
-                    <ModuleIcon section="organization" />
-                    Сменить организацию
-                  </Row>
+                  <div className="moreTools">
+                    <LegalLink name="guide">
+                      <Icon name="book" />
+                      Справочник
+                    </LegalLink>
+                    <button
+                      onClick={() => {
+                        close()
+                        list()
+                      }}
+                    >
+                      <Icon name="org" />
+                      Сменить организацию
+                    </button>
+                  </div>
                 </div>
+              </WorkspaceDialog>
+            )}
+            <div className="scene" key={active}>
+              {active === 'employees' ? (
+                <Suspense fallback={<p role="status">Загружаем сотрудников…</p>}>
+                  <Employees key={org.id + org.locationId} organization={org} user={user} />
+                </Suspense>
+              ) : (
+                <h1>{names[active]}</h1>
               )}
             </div>
             <nav
@@ -236,10 +329,9 @@ export function Workspace({
                   aria-label={names[x]}
                   className={x === current ? 'active' : ''}
                   aria-current={x === current ? 'page' : undefined}
-                  onClick={() => {
-                    toggle(false)
-                    set(x)
-                  }}
+                  aria-expanded={x === 'more' ? popup === 'more' : undefined}
+                  aria-haspopup={x === 'more' ? 'dialog' : undefined}
+                  onClick={() => (x === 'more' ? show('more') : navigate(x))}
                 >
                   <SymbolOf item={x} />
                   <span>{names[x]}</span>

@@ -188,13 +188,16 @@
   overflow: auto;
   padding: 7px 17px;
 }
-#flow.work .rootScreen:has(.tabs) .listBack {
-  position: absolute;
-  left: 16px;
-  top: 56px;
+#flow.work .workspace-line .brand svg {
+  width: 33px;
+  height: 33px;
 }
-#flow.work .rootScreen:has(.tabs) .line {
-  margin-bottom: 44px;
+#flow.work .rootScreen .workspace-line {
+  margin: 0;
+}
+#flow.work .rootScreen > .scene > h1 {
+  margin: 8px 0 15px;
+  text-align: left;
 }
 #flow.work .tabs:has(button:only-child) {
   --pill: 100%;
@@ -231,3 +234,192 @@
   color: var(--red);
 }
 
+#flow .moreBox {
+  position: absolute;
+  right: 13px;
+  width: min(292px, 100% - 26px);
+  background: var(--card);
+  border-radius: 24px;
+  box-shadow: 0 6px 32px #20133526;
+  border: 1px solid var(--hair);
+  padding: 9px;
+  transform-origin: 88% bottom;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#flow .moreBox button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 540;
+  font-size: 15px;
+  border-radius: 14px;
+  padding: 0 13px;
+  min-height: 44px;
+  width: 100%;
+  text-align: left;
+}
+#flow .moreBox svg {
+  color: var(--a);
+  flex: none;
+}
+#flow .moreBox button:is(:hover, :active, [aria-current='page']) {
+  background: var(--tint);
+}
+#flow .moreBox .placeCard {
+  background: var(--tint);
+  padding: 10px 12px;
+  min-height: 64px;
+  margin-bottom: 5px;
+  border-radius: 17px;
+}
+#flow .placeCard > svg:first-child {
+  background: var(--card);
+  padding: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+#flow .moreBox span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#flow .moreBox small {
+  display: block;
+  color: var(--a);
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+#flow .moreBox .placeCard[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+#flow .moreBox .places {
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+}
+#flow .moreBox [aria-pressed='true'] {
+  color: var(--a);
+  font-weight: 680;
+}
+#flow .moreBox .moreTools {
+  border-top: 1px solid var(--hair);
+  padding-top: 4px;
+  margin-top: 4px;
+}
+#flow .tabs button[aria-expanded='true'] {
+  background: var(--tint);
+  border-radius: 30px;
+  color: var(--a);
+}
+#flow.work .line .plan {
+  flex: none;
+  white-space: nowrap;
+  line-height: 1;
+}
+#flow.work .line .plan:before {
+  content: '';
+  position: absolute;
+  inset: -9px 0;
+}
+@media (max-width: 350px) {
+  #flow.work .line .brand {
+    font-size: 18px;
+    gap: 4px;
+  }
+  #flow.work .line .brand svg {
+    width: 30px;
+    height: 30px;
+  }
+  #flow.work .line .plan {
+    padding: 0 6px;
+  }
+}
+
+#flow.work dialog:is(.moreLayer, .planLayer) {
+  position: fixed;
+  inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  color: var(--ink);
+}
+#flow .moreLayer::backdrop {
+  background: transparent;
+}
+#flow .planLayer::backdrop {
+  background: #15101d55;
+}
+#flow .moreBox {
+  bottom: 83px;
+  max-height: calc(100% - 93px);
+}
+#flow .moreBox svg {
+  width: 20px;
+  height: 20px;
+}
+#flow .moreBox .placeCard > svg:first-child {
+  width: 36px;
+  height: 36px;
+}
+#flow .planSheet {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  padding: 10px 16px 20px;
+  background: var(--bg);
+  border-radius: 26px 26px 0 0;
+}
+#flow .planSheet:before {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 5px;
+  border-radius: 8px;
+  background: var(--hair);
+  margin: 0 auto 6px;
+}
+#flow .planSheet > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#flow .planSheet > div button {
+  width: 44px;
+  height: 44px;
+  color: var(--a);
+  background: none;
+}
+#flow .planSheet small {
+  display: block;
+  color: var(--sub);
+  margin: 8px 0 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #flow .moreBox {
+    animation: dockOpen 0.34s cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  #flow .places,
+  #flow .planSheet {
+    animation: dockOpen 0.24s ease-out;
+  }
+}
+@keyframes dockOpen {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

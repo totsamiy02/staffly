@@ -3,6 +3,8 @@ import type { DocumentName } from '../../platform/android'
 import { perform, messageOf } from '../../platform/android'
 
 const paths = {
+  gear: 'M9 3l.6-1h4.8l.6 2 2.2 1.3 2-.4 2.4 4.2-1.6 1.5v2.8l1.6 1.5-2.4 4.2-2-.4L15 20l-.6 2H9.6L9 20l-2.2-1.3-2 .4-2.4-4.2L4 13.4v-2.8L2.4 9.1l2.4-4.2 2 .4L9 4zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  mapMarker: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   menu: 'M3 4H21V20H3ZM9 4V20',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
   moon: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
@@ -47,7 +49,7 @@ export function Icon({ name }: { name: keyof typeof paths }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth={name === 'more' ? 3.6 : 1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -60,7 +62,7 @@ export function Brand() {
   return (
     <div className="brand">
       <svg width="37" height="37" viewBox="0 0 48 48" aria-hidden="true">
-        <rect width="48" height="48" rx="12" fill="#eee7f6" />
+        <rect width="48" height="48" rx="12" fill="#f3eef7" />
         <g fill="#372c43" transform="translate(3 3)">
           <circle cx="11" cy="15" r="5" />
           <path d="M3 31C3 25.5 6.6 21 11 21S19 25.5 19 31V38H3Z" />
@@ -142,7 +144,7 @@ export function CodeField({ until, resend, busy }: { until: number; resend: () =
   )
 }
 
-export function LegalLink({ name, children }: { name: DocumentName; children: string }) {
+export function LegalLink({ name, children }: { name: DocumentName; children: React.ReactNode }) {
   const [error, setError] = useState('')
   return (
     <>

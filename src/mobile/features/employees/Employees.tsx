@@ -31,11 +31,11 @@ const Availability = lazy(() => import('../../../pages/app/schedule/availability
 const Request = lazy(() =>
   import('../../../pages/app/requests/request-drawer').then((module) => ({ default: module.RequestDrawer })),
 )
-type Props = { user: Identity; organization: OrganizationSummary; back: () => void }
+type Props = { user: Identity; organization: OrganizationSummary }
 async function unavailable(): Promise<never> {
   throw new Error('Эта операция доступна на сайте Staffly.')
 }
-export default function Employees({ user, organization, back }: Props) {
+export default function Employees({ user, organization }: Props) {
   const org = organization.id,
     onExit = useContext(Exit)
   const [client] = useState(
@@ -48,7 +48,7 @@ export default function Employees({ user, organization, back }: Props) {
           path: '*',
           element: (
             <FormSafetyProvider>
-              <Directory data={organization} back={back} />
+              <Directory data={organization} />
             </FormSafetyProvider>
           ),
         },
@@ -126,8 +126,8 @@ export default function Employees({ user, organization, back }: Props) {
   )
 }
 
-function Directory({ data, back }: { data: OrganizationSummary; back: () => void }) {
-  const [params, setParams] = useSearchParams()
+function Directory({ data }: { data: OrganizationSummary }) {
+  const [params] = useSearchParams()
   const route = useLocation(),
     navigate = useNavigate()
   const request = params.get('request')
@@ -142,19 +142,6 @@ function Directory({ data, back }: { data: OrganizationSummary; back: () => void
   }, [route.pathname, navigate, availability, request])
   return (
     <section className="team-app">
-      <button
-        className="team-return"
-        onClick={() => {
-          if (params.has('tab'))
-            setParams((p) => {
-              p.delete('tab')
-              return p
-            })
-          else back()
-        }}
-      >
-        ‹ {params.has('tab') ? 'Действующие' : 'Ещё'}
-      </button>
       {notice && (
         <button className="team-notice" onClick={() => setNotice('')}>
           {notice} ×

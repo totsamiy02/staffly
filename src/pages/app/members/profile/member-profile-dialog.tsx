@@ -1,7 +1,7 @@
 import ProfileSkeleton from './profile-skeleton.tsx'
 import { AvailabilityIcon } from '../../schedule/availability/availability-elements.tsx'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
-import { WorkTimeTotals } from '../../schedule/time/work-time-totals.tsx'
+import { WorkTimeTotals, WorkTimeRulesButton } from '../../schedule/time/work-time-totals.tsx'
 import MemberPersonnel from './member-personnel.tsx'
 import { AccessIcon } from '../../settings/access/access-elements.tsx'
 import AsyncPanel from '../../../../component/ui/async-panel.tsx'
@@ -19,7 +19,7 @@ import type { ProfileSection } from '../../../../app/member-profile/types.ts'
 import { useLocations } from '../../../../app/organizations/queries.ts'
 import type { OrganizationSummary } from '../../../../app/organizations/types.ts'
 import type { ShiftDetails } from '../../../../app/schedule/types.ts'
-import { formatTime, zonedDateAndTime } from '../../../../app/schedule/date-utils.ts'
+import { confirmedDuration, formatTime, zonedDateAndTime } from '../../../../app/schedule/date-utils.ts'
 import Avatar from '../../../../component/ui/avatar/avatar.tsx'
 import RoleBadge from '../../../../component/ui/role-badge/role-badge.tsx'
 import Select from '../../../../component/ui/select/select.tsx'
@@ -60,7 +60,7 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
       else activeTab.current?.focus()
     }
   }, [manage])
-  const query = useMemberProfileData(organization.id, memberId, { month, locationId: pointId, section: section === 'personnel' ? 'overview' : section, page, kind, requestState }), points = useLocations(organization.id)
+  const query = useMemberProfileData(organization.id, memberId, { month, locationId: pointId, section: section === 'personnel' ? 'overview' : section, page, kind, requestState },mobile), points = useLocations(organization.id)
   const { apiRequest } = useAuth(), navigate = useNavigate()
   const data = query.data, member = data?.member
   const entryApplied = useRef(false)
@@ -88,9 +88,15 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
   const openShift = (id: string) => { setShiftPage(1); setShiftId(id) }
   const openSchedule = () => { if(mobile&&data?.capabilities.time){selectSection('time');return} const nextMonth = data?.overview?.upcoming?.[0] ? zonedDateAndTime(data.overview.upcoming[0].scheduledStartAt, timeZone).date.slice(0, 7) : zonedDateAndTime(new Date().toISOString(), timeZone).date.slice(0, 7); onClose(); navigate(`/app/organizations/${organization.id}/schedule?${new URLSearchParams({ location: pointId, month: nextMonth, ...(data?.own ? { view: 'mine' } : {}) })}`) }
   const openRequest = (id: string, status: string) => { if(!mobile)onClose(); navigate(`/app/organizations/${organization.id}/requests?tab=${data?.own ? 'mine' : status === 'PENDING' ? 'incoming' : 'history'}&request=${id}${mobile?'&location='+pointId:''}`) }
-  return <AnimatedOverlay variant="modal" className="member-profile-overlay" dismissible={!shiftId && !manage} onClose={onClose}>{close => <DocumentDialog title="Профиль сотрудника" eyebrow={organization.name} className={`member-profile-dialog${compact ? ' member-profile-dialog--compact' : ''}`} onClose={close} onEscape={shiftId || manage ? undefined : close}>
+  const period=data?.overview?.period
+  const actions=data&&(data.capabilities.managePositions||data.capabilities.manageAccess)?(<div className="member-profile-management-actions">{data.capabilities.managePositions && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('positions') }}><AccessIcon name="briefcase" />Должности</button>}{data.capabilities.manageAccess && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('access') }}><AccessIcon name="shield" />Доступ</button>}</div>):null
+  return <AnimatedOverlay variant="modal" className="member-profile-overlay" dismissible={!shiftId && !manage} onClose={onClose}>{close => <DocumentDialog headerContent={mobile?<div className="profile-bar">
+        <button type="button" onClick={close}>‹ Назад</button>
+        <strong>{member?.displayName??'Профиль'}</strong>
+        {actions&&<details><summary aria-label="Действия сотрудника">•••</summary>{actions}</details>}
+      </div>:undefined} title="Профиль сотрудника" eyebrow={organization.name} className={`member-profile-dialog${compact ? ' member-profile-dialog--compact' : ''}`} onClose={close} onEscape={shiftId || manage ? undefined : close}>
     {query.isPending && !data ? <ProfileSkeleton /> : query.isError || !data || !member ? <div className="app-state" role="alert"><p>{query.error?.message ?? 'Профиль недоступен.'}</p><button className="app-secondary" onClick={() => section === 'overview' ? void query.refetch() : selectSection('overview')}>{section === 'overview' ? 'Повторить' : 'Вернуться к обзору'}</button></div> : <>
-      <div className="member-profile-heading"><Avatar url={member.avatarUrl} name={member.displayName} className="app-avatar" /><div className="member-profile-identity"><h3>{member.displayName}{data.own && <small>это вы</small>}</h3><div className="member-profile-role">{!!member.positions?.length && <span>{member.positions.map(position => position.name).join(', ')}</span>}<RoleBadge role={member.role} name={member.roleName ?? undefined} /></div><p className={`member-profile-presence${member.online && !member.leftAt ? ' is-online' : ''}`} title="Присутствие на сайте, не отметка о выходе на смену"><i aria-hidden="true" />{member.leftAt ? 'Бывший сотрудник' : member.online ? 'Сейчас в сети' : member.lastSeenAt ? `Был в сети ${new Date(member.lastSeenAt).toLocaleString('ru-RU', { timeZone, dateStyle: 'short', timeStyle: 'short' })}` : 'Недавно не появлялся'}</p></div>{(data.capabilities.managePositions || data.capabilities.manageAccess) && <div className="member-profile-management-actions">{data.capabilities.managePositions && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('positions') }}><AccessIcon name="briefcase" />Должности</button>}{data.capabilities.manageAccess && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('access') }}><AccessIcon name="shield" />Доступ</button>}</div>}</div>
+      {!mobile&&<div className="member-profile-heading"><Avatar url={member.avatarUrl} name={member.displayName} className="app-avatar" /><div className="member-profile-identity"><h3>{member.displayName}{data.own && <small>это вы</small>}</h3><div className="member-profile-role">{!!member.positions?.length && <span>{member.positions.map(position => position.name).join(', ')}</span>}<RoleBadge role={member.role} name={member.roleName ?? undefined} /></div><p className={`member-profile-presence${member.online && !member.leftAt ? ' is-online' : ''}`} title="Присутствие на сайте, не отметка о выходе на смену"><i aria-hidden="true" />{member.leftAt ? 'Бывший сотрудник' : member.online ? 'Сейчас в сети' : member.lastSeenAt ? `Был в сети ${new Date(member.lastSeenAt).toLocaleString('ru-RU', { timeZone, dateStyle: 'short', timeStyle: 'short' })}` : 'Недавно не появлялся'}</p></div>{(data.capabilities.managePositions || data.capabilities.manageAccess) && <div className="member-profile-management-actions">{data.capabilities.managePositions && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('positions') }}><AccessIcon name="briefcase" />Должности</button>}{data.capabilities.manageAccess && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('access') }}><AccessIcon name="shield" />Доступ</button>}</div>}</div>}
       {availableSections.length > 1 && <SegmentedNav label="Разделы профиля">{availableSections.map(key => <button type="button" className={section === key ? 'active' : ''} aria-pressed={section === key} ref={section === key ? activeTab : undefined} key={key} onClick={() => selectSection(key)}>{mobile&&key==='time'?'Время':mobile&&key==='personnel'?'Кадры':sectionLabels[key]}</button>)}</SegmentedNav>}
       <div className="member-profile-workspace" ref={workspace}
        onTouchStart={e=>{
@@ -105,6 +111,33 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
          const next=availableSections[availableSections.indexOf(section)-Math.sign(dx)]
          if(next&&Math.abs(dx)>64&&Math.abs(dx)>Math.abs(dy)*1.6)selectSection(next)
        }}>
+      {mobile&&section==='overview'&&<div className="profile-intro">
+        <div className="member-profile-heading">
+          <Avatar url={member.avatarUrl} name={member.displayName} className="app-avatar" initials />
+          <h3>{member.displayName}</h3>
+          <span>{member.positions?.map(p=>p.name).join(' · ')||'Без должности'}</span>
+          <small>{member.leftAt?'В архиве':member.online?'Сейчас в сети':'Не в сети'}</small>
+        </div>
+        {(member.phone||member.email)&&<div className="profile-links">
+          {member.phone&&<a href={'tel:'+member.phone}>Позвонить</a>}
+          {member.email&&<a href={'mailto:'+member.email}>Написать</a>}
+        </div>}
+        {data.overview&&(period||data.overview.pendingRequests!=null)&&<>
+          <p>{new Date(month+'-01T12:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})} · {data.location.name}</p>
+          <div className="profile-metrics">
+            {period&&data.capabilities.time&&<>
+              <button onClick={()=>selectSection('time')}><b>{period.plannedShifts}</b>Смены</button>
+              <button onClick={()=>selectSection('time')}><b>{confirmedDuration(period.workedMinutes,period.confirmedShifts)}</b>Подтверждено</button>
+            </>}
+            {data.capabilities.requests&&data.overview.pendingRequests!=null&&<button onClick={()=>{selectSection('requests');setRequestState('pending')}}><b>{data.overview.pendingRequests}</b>На рассмотрении</button>}
+          </div>
+        </>}
+        <p>Роли и точки</p>
+        <div className="profile-roles">
+          <div>Роль <RoleBadge role={member.role} name={member.roleName??undefined}/></div>
+          {member.locations.map(point=><div key={point.id}>{point.name}<strong>{member.accessAssignments?.find(a=>a.locationId===point.id)?.roleName}</strong></div>)}
+        </div>
+      </div>}
       {section === 'overview' && <ProfileAbout data={data} />}
       <main className="member-profile-content" aria-busy={sectionLoading}>{(showMonth || showPoint) && <div className="member-profile-filters">{showMonth && <MonthPicker label="Период профиля" value={month} currentMonth={zonedDateAndTime(new Date().toISOString(), timeZone).date.slice(0, 7)} onChange={value => { setMonth(value); setPage(1) }} />}{showPoint && <div className="member-profile-point"><ModuleIcon section="location" /><Select aria-label="Точка профиля" value={pointId} onChange={event => { setPointId(event.target.value); setPage(1) }}>{!locationOptions.some(point => point.id === pointId) && <option value={pointId}>{data.location.name}</option>}{locationOptions.map(point => <option key={point.id} value={point.id}>{point.name}</option>)}</Select></div>}</div>}
       <AsyncPanel pending={sectionLoading} identity={`${section}:${kind}:${requestState}:${pointId}:${month}:${page}`} minHeight={compact ? 0 : 160}><div className="member-profile-panel">
@@ -126,6 +159,7 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
       {section === 'personnel' && data.capabilities.personnel && <MemberPersonnel organizationId={organization.id} memberId={memberId} locationId={pointId} own={data.own} />}
       {section === 'time' && data.time && <>
         <WorkTimeTotals metrics={data.time.period} />
+        {mobile && <WorkTimeRulesButton />}
         {data.time.history.length ? <div className="member-profile-table-scroll"><table className="member-profile-table"><thead><tr><th>Дата</th><th>Смена по плану</th><th>Расчёт и состояние</th><th>Источник</th><th><span className="member-profile-sr-only">Действия со сменой</span></th></tr></thead><tbody>{data.time.history.map(item => <tr key={item.id}>
           <td data-label="Дата"><strong>{dateLabel(item.scheduledStartAt, timeZone)}</strong><small>{new Date(item.scheduledStartAt).toLocaleDateString('ru-RU', { timeZone, weekday: 'long' })}</small></td>
           <td data-label="Смена по плану">{formatTime(item.scheduledStartAt, timeZone)}–{formatTime(item.scheduledEndAt, timeZone)}</td>
