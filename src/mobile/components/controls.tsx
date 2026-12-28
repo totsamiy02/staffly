@@ -1,8 +1,31 @@
 import { useEffect, useState } from 'react'
-import type { DocumentName } from '../platform/android'
-import { perform, messageOf } from '../platform/android'
+import type { DocumentName } from '../../platform/android'
+import { perform, messageOf } from '../../platform/android'
 
 const paths = {
+  menu: 'M3 4H21V20H3ZM9 4V20',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
+  moon: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2l-2 2v1M12 17v.1',
+  pc: 'M2 4H22V18H2ZM12 18V21M8 21H16',
+  phone: 'M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2M11 19H13',
+  home: 'M3 10l9-7 9 7v11h-7v-7h-4v7H3z',
+  cal: 'M4 5h16v16H4zM8 3v4m8-4v4M4 11h16m-10 5h4',
+  list: 'M5 4h14v17H5zM9 9h6m-6 4h6m-6 4h4',
+  file: 'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h5',
+  web: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',
+  book: 'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4Q17 2 12 6V21',
+  plus: 'M12 4v16M4 12h16',
+  clip: 'M21 11 11 21A6 6 0 0 1 3 13L14 2a4 4 0 0 1 6 6L9 19a2 2 0 0 1-3-3L16 6',
+  more: 'M5 12h.2M12 12h.2M19 12h.2',
+  camera: 'M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l4 2',
+  ok: 'M4 12l5 5L20 6',
+  down: 'M6 9l6 6 6-6',
+  send: 'M3 11 21 3l-7 18-3-8-8-2M11 13 21 3',
+  settings: 'M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z',
+
   bell: 'M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4',
   mail: 'M3 5h18v14H3z M3 6l9 7 9-7',
   lock: 'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M8 10V7a4 4 0 0 1 8 0v3M12 14v3',

@@ -1,12 +1,21 @@
-import { Skeleton } from './WorkspaceUI'
+import { AuthWave } from './features/auth/AuthWave'
 import { useEffect, useState, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
-import Auth from './Auth'
-import Organizations from './Organizations'
-import { Brand } from './controls'
+import Auth from './features/auth/Auth'
+import WorkspaceShell from './app/WorkspaceShell'
+import { Brand } from './components/controls'
 import { setBars, perform, messageOf, codeOf, type Identity } from '../platform/android'
-import './auth.css'
-import './organizations.css'
+
+import './styles/tokens.css'
+import './styles/base.css'
+import './styles/auth.css'
+import './styles/organizations.css'
+import './styles/controls.css'
+import './styles/header.css'
+import './styles/dock.css'
+import './styles/profile.css'
+import './styles/layout.css'
+import './styles/forms.css'
 
 document.documentElement.dataset.theme =
   localStorage.getItem('appearance') ??
@@ -32,6 +41,16 @@ export function MobileApp() {
         else setFailure(messageOf(e))
       })
   }, [attempt, exit])
+  if (user === undefined && !failure)
+    return (
+      <main id="flow" className="work entry">
+        <div className="splash">
+          <AuthWave />
+          <Brand />
+          <div className="progress" role="status" aria-label="Загрузка" />
+        </div>
+      </main>
+    )
   if (user === undefined)
     return (
       <main id="flow" className="entry">
@@ -60,13 +79,11 @@ export function MobileApp() {
               Выйти на этом устройстве
             </button>
           </>
-        ) : (
-          <Skeleton />
-        )}
+        ) : null}
       </main>
     )
   return user ? (
-    <Organizations user={user} onExit={exit} />
+    <WorkspaceShell user={user} onExit={exit} />
   ) : (
     <Auth notice={notice ?? ''} onSuccess={setUser} />
   )

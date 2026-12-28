@@ -18,8 +18,12 @@ function WaveLayer({ layer }: { layer: number }) {
       for (let column = 0; column < 136; column++) {
         const x = column * 8 + 4 * Math.sin(v * 4)
         const u = (x - 60) / 960
-        const y = layer * 208 - 70 + v * 214 +
-          86 * Math.sin(5.3 * u + layer * 2.7 + v * 1.7) + 39 * Math.cos(8 * u - 3 * v + layer)
+        const y =
+          layer * 208 -
+          70 +
+          v * 214 +
+          86 * Math.sin(5.3 * u + layer * 2.7 + v * 1.7) +
+          39 * Math.cos(8 * u - 3 * v + layer)
         ctx.moveTo(x + radius, y)
         ctx.arc(x, y, radius, 0, Math.PI * 2)
       }
@@ -32,7 +36,9 @@ function WaveLayer({ layer }: { layer: number }) {
 export function AuthWave() {
   return (
     <div className="auth-wave" aria-hidden="true">
-      {colors.map((color, layer) => <WaveLayer key={color} layer={layer} />)}
+      {colors.map((color, layer) => (
+        <WaveLayer key={color} layer={layer} />
+      ))}
     </div>
   )
 }

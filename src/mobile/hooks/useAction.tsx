@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState } from 'react'
-import { messageOf, codeOf } from '../platform/android'
+import { messageOf, codeOf } from '../../platform/android'
+
 export const Exit = createContext<(notice: string) => void>(() => {})
 export function useAction() {
   const exit = useContext(Exit),

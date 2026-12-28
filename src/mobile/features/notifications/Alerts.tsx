@@ -1,9 +1,11 @@
-import { useAction } from './useAction'
+import { useAction } from '../../hooks/useAction'
 import { useState } from 'react'
-import { perform } from '../platform/android'
-import { emailCategories, type EmailCategory } from '../app/notifications/email-preferences'
-import type { EmailSettings } from '../app/notifications/email-preferences-query'
-import { Load, Row, Tabs, Toggle } from './WorkspaceUI'
+import { perform } from '../../../platform/android'
+import { emailCategories, type EmailCategory } from '../../../app/notifications/email-preferences'
+import type { EmailSettings } from '../../../app/notifications/email-preferences-query'
+import { Load } from '../../components/Load'
+import { Row, Tabs, Toggle } from '../../components/Fields'
+
 const groups = {
   schedule: 'Расписание',
   requests: 'Заявки и отпуска',
@@ -21,10 +23,23 @@ function read(key: string): Local {
     return {}
   }
 }
-function Preferences({ user, id, initial }: { user: string; id: string; initial: EmailSettings }) {
+function Preferences({
+  user,
+  id,
+  initial,
+  setId,
+  tab,
+  select,
+}: {
+  setId: (id: string) => void
+  tab: number
+  select: (n: number) => void
+  user: string
+  id: string
+  initial: EmailSettings
+}) {
   const key = 'push:' + user + ':' + (id || 'all')
   const [settings, set] = useState(initial),
-    [tab, select] = useState(0),
     [push, store] = useState(() => read(key)),
     [confirm, ask] = useState(false)
   const { busy, run, error } = useAction()
@@ -48,55 +63,57 @@ function Preferences({ user, id, initial }: { user: string; id: string; initial:
   return (
     <fieldset disabled={busy}>
       <Tabs
-        labels={['На телефоне', 'На почту']}
+        labels={['Push', 'Почта']}
         index={tab}
         select={(i) => {
           ask(false)
           select(i)
         }}
       />
-      {local ? (
-        <>
-          <Row
-            click={() =>
-              run(async () => {
-                await perform('systemAlerts')
-              })
-            }
-          >
-            Уведомления Android
-          </Row>
-          <p>Настройки хранятся на телефоне. Доставка push пока не подключена.</p>
-        </>
-      ) : (
-        id && !settings.masterEnabled && <p>Письма отключены в общих настройках.</p>
-      )}
       <div className="group">
         <Toggle
-          label={local ? 'Push-уведомления' : 'Рабочие письма'}
+          label={local ? 'Разрешить Push' : 'Рабочие письма'}
           on={enabled}
           change={(on) => (local ? update({ enabled: on }) : on ? save({ enabled: true }) : ask(true))}
         />
         {confirm && (
           <>
+            <p className="formHint">Доставка push пока не подключена.</p>
             <Row danger click={() => save({ enabled: false, confirmDisable: true })}>
               Подтвердить отключение
             </Row>
+            <p className="formHint">Доставка push пока не подключена.</p>
             <Row click={() => ask(false)}>Отмена</Row>
           </>
         )}
         {local &&
-          enabled &&
           (['sound', 'vibration', 'preview'] as const).map((k, i) => (
             <Toggle
               key={k}
-              label={['Звук', 'Вибрация', 'Текст сообщения'][i]}
-              on={!!push[k]}
+              label={['Звук', 'Вибрация', 'Текст на экране блокировки'][i]}
+              disabled={!enabled}
+              on={push[k] ?? k !== 'preview'}
               change={(on) => update({ [k]: on })}
             />
           ))}
       </div>
       {error}
+      {!enabled && <p className="formHint">Уведомления отключены. Выбранные категории сохранены.</p>}
+      {local && <p className="formHint">Только для этого телефона.</p>}
+      <div className="group">
+        {' '}
+        <label className="fields">
+          Настройки для
+          <select value={id} onChange={(e) => setId(e.target.value)}>
+            <option value="">Все организации</option>
+            {settings.organizations.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {Object.entries(groups).map(([group, label]) => {
         const entries = emailCategories.filter(
           (e) => e.group === group && settings.availableCategories.includes(e.key),
@@ -120,27 +137,33 @@ function Preferences({ user, id, initial }: { user: string; id: string; initial:
           )
         )
       })}
+      {local ? (
+        <>
+          <p className="formHint">Доставка push пока не подключена.</p>
+          <Row
+            click={() =>
+              run(async () => {
+                await perform('systemAlerts')
+              })
+            }
+          >
+            Уведомления Android
+          </Row>
+        </>
+      ) : (
+        id && !settings.masterEnabled && <p>Письма отключены в общих настройках.</p>
+      )}
     </fieldset>
   )
 }
 export function Alerts({ user }: { user: string }) {
-  const [id, set] = useState('')
+  const [id, set] = useState(''),
+    [tab, select] = useState(0)
   return (
     <Load key={id} get={() => perform('mail', id ? { id } : {})}>
       {(data) => (
         <>
-          <label className="fields">
-            Организация
-            <select value={id} onChange={(e) => set(e.target.value)}>
-              <option value="">Общие настройки</option>
-              {data.organizations.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Preferences user={user} id={id} initial={data} />
+          <Preferences tab={tab} select={select} setId={set} user={user} id={id} initial={data} />
         </>
       )}
     </Load>

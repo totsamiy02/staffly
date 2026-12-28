@@ -1,0 +1,125 @@
+#flow.work .photoBar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 28px;
+}
+#flow.work .creator .me {
+  margin-bottom: 0;
+}
+#flow.work fieldset > .segments:first-child {
+  margin-top: 0;
+}
+#flow.work .splash {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  background: #030305;
+  color: white;
+  position: relative;
+  overflow: hidden;
+}
+#flow.work .group .option > svg:not(:last-child) {
+  flex-shrink: 0;
+}
+#flow.work .prefs .group .option > svg:first-child {
+  flex-basis: 30px;
+}
+#flow.work .group .option > svg:last-child {
+  flex-basis: auto;
+}
+#flow.work .orgEntry .moreOrg svg {
+  stroke-width: 3.6;
+}
+#flow.work .line button.unread::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  background: var(--a);
+  border: 2px solid var(--card);
+  border-radius: 50%;
+}
+#flow.work .group:has(.inviteChoice) {
+  padding: 15px;
+}
+#flow.work .inviteChoice {
+  display: flex;
+  gap: 10px;
+  border: 0;
+}
+#flow.work .inviteChoice button {
+  flex: 1;
+  justify-content: center;
+  min-height: 44px;
+  background: var(--bg);
+  color: var(--sub);
+  margin: 0;
+}
+#flow.work .inviteChoice button:first-child {
+  color: var(--a);
+  background: var(--tint);
+}
+#flow.work .group:has(.inviteChoice) p {
+  padding: 0;
+  margin: 0 0 12px;
+}
+#flow.work .creator > .group {
+  margin-bottom: 14px;
+}
+#flow.work .creator .colors button {
+  display: grid;
+  place-items: center;
+}
+#flow.work .page .scroll {
+  scroll-padding-bottom: 72px;
+}
+
+#flow.work details.day:first-of-type {
+  border-radius: 18px 18px 0 0;
+}
+#flow.work details.day:last-of-type {
+  border-radius: 0 0 18px 18px;
+  overflow: hidden;
+}
+#flow.work .day summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  min-height: 51px;
+  gap: 6px;
+  list-style: none;
+}
+#flow.work .day summary span + span {
+  font-size: 13px;
+  color: var(--sub);
+  text-align: right;
+}
+#flow.work .day[open] summary {
+  color: var(--a);
+}
+#flow.work .day select {
+  margin-block: 8px;
+}
+#flow.work .fields .day input[type='time'] {
+  width: 100%;
+  min-width: 0;
+}
+#flow.work .page .group .option span {
+  overflow-wrap: anywhere;
+}
+#flow.work .creator .group > label {
+  margin: 0;
+}
+#flow.work .creator > .group:empty {
+  display: none;
+}
+#flow.work .scroll > .group .option svg {
+  width: 20px;
+  height: 20px;
+}
+#flow.work .page .scroll .formHint {
+  line-height: 1.35;
+}

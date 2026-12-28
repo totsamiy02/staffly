@@ -1,0 +1,169 @@
+#flow.work .splash .brand {
+  font-size: 37px;
+  letter-spacing: -1.8px;
+}
+#flow.work .splash .silk {
+  height: 48%;
+  opacity: 1;
+}
+#flow.work .progress {
+  height: 3px;
+  border-radius: 5px;
+  overflow: hidden;
+  width: 105px;
+  background: #35323b;
+  margin: 28px auto;
+}
+#flow.work .progress:before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: #dac4ff;
+  animation: loadDemo 1.65s both;
+}
+@keyframes loadDemo {
+  from {
+    transform: translateX(-100%);
+  }
+}
+#flow.work .profileLink {
+  display: flex;
+  width: 100%;
+  gap: 13px;
+  align-items: center;
+  text-align: left;
+  background: var(--card);
+  border-radius: 20px;
+  padding: 16px;
+  margin: 0 0 16px;
+  color: var(--ink);
+}
+#flow.work .profileLink .face {
+  width: 58px;
+  height: 58px;
+  font-size: 20px;
+}
+#flow.work .profileLink strong {
+  font-size: 17px;
+}
+#flow.work .profileLink > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#flow.work .profileLink svg {
+  color: var(--sub);
+}
+#flow.work .prefs .option {
+  min-height: 51px;
+  gap: 11px;
+  padding: 11px 14px;
+}
+#flow.work .prefs .option > svg:first-child,
+#flow.work .themeIcon {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 9px;
+  background: var(--tint);
+  color: var(--a);
+}
+#flow.work .prefs .option:nth-child(2) > svg:first-child {
+  color: #366283;
+  background: #deebfa;
+}
+#flow.work .prefs .option:nth-child(3) > svg:first-child {
+  color: #955532;
+  background: #fbe7d9;
+}
+#flow.work .prefs .option:nth-child(4) > svg:first-child {
+  color: #297066;
+  background: #d5eee8;
+}
+#flow.work .prefs .group .option > svg:last-child {
+  width: 16px;
+  color: var(--sub);
+}
+#flow.work .prefs .group .option small {
+  margin-top: 1px;
+}
+#flow.work .field textarea {
+  font: inherit;
+  font-size: 15px;
+  width: 100%;
+  padding: 7px 0;
+  background: none;
+  color: var(--ink);
+  border: 0;
+  resize: vertical;
+  display: block;
+}
+#flow.work .field textarea:focus {
+  outline: none;
+}
+#flow.work .switch:has(:disabled) {
+  opacity: 0.5;
+}
+#flow.work .switch input {
+  flex-shrink: 0;
+}
+#flow.work .smallAction {
+  min-height: 44px;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 580;
+}
+#flow.work .formHint {
+  padding: 0 4px;
+  margin: 8px 0 15px;
+  font-size: 13px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+#flow.work .detail {
+  padding: 13px 15px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+#flow.work .prefs .switch {
+  gap: 11px;
+  padding: 10px 14px;
+}
+#flow.work .sheetHeading strong {
+  font-size: 18px;
+}
+#flow.work .orgPanel .group {
+  margin-bottom: 12px;
+}
+#flow.work .switch input {
+  transition: background 0.18s ease;
+}
+#flow.work .times input {
+  min-width: 0;
+}
+#flow.work .colors {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+#flow.work .checkday {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 44px;
+}
+#flow.work .colorChoice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+#flow.work .colorChoice input {
+  width: 42px;
+  height: 34px;
+}

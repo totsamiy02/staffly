@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { perform } from '../platform/android'
-import { Load, Row } from './WorkspaceUI'
-import { useAction } from './useAction'
+import { perform } from '../../../platform/android'
+import { Load } from '../../components/Load'
+import { Row } from '../../components/Fields'
+import { useAction } from '../../hooks/useAction'
+
 export function Inbox({ join, alerts }: { join: () => void; alerts: () => void }) {
   const [revision, refresh] = useState(0)
   const [pages, set] = useState<string[]>([''])

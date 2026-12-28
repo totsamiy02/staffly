@@ -82,9 +82,14 @@ router.patch('/profile', async (request, response) => {
     const current = await tx.user.findUniqueOrThrow({ where: { id: userId }, })
     if (expectedProfile) {
       const previous = profileUser(current)
-      if ((Object.keys(expectedProfile) as Array<keyof typeof expectedProfile>).some(key => previous[key] !== expectedProfile[key])) {
-        throw new ApiError(409, 'PROFILE_CHANGED', 'Профиль изменён на другом устройстве. Откройте его заново.')
+      // Only merge untouched fields from the other client while holding the row lock.
+      const conflict = () => new ApiError(409, 'PROFILE_CHANGED', 'Поле изменено на другом устройстве. Откройте профиль заново.')
+      for (const key of ['firstName', 'lastName', 'middleName', 'phone', 'bio'] as const) {
+        if (previous[key] === expectedProfile[key]) continue
+        if (fields[key] !== expectedProfile[key] && fields[key] !== previous[key]) throw conflict()
+        fields[key] = previous[key]
       }
+      if (avatarUploadId !== undefined && previous.avatarUrl !== expectedProfile.avatarUrl) throw conflict()
     }
     const avatarFileId = avatarUploadId === undefined ? current.avatarFileId : await bindProfileImage(tx, userId, current.avatarFileId, avatarUploadId)
     return tx.user.update({ where: { id: userId }, data: { ...fields, avatarFileId } })

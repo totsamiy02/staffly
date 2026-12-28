@@ -1,0 +1,92 @@
+#flow.work .tabs {
+  --pill: min(138px, calc(100% - 46px * var(--others)));
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 3px;
+  padding: 5px;
+  width: min(344px, 100% - 24px);
+  margin: 6px auto 12px;
+  border: 1px solid var(--hair);
+  background: var(--card);
+  border-radius: 35px;
+  box-shadow: 0 6px 24px #19112024;
+}
+#flow.work .tabs:before {
+  content: '';
+  position: absolute;
+  inset: 5px auto 5px 5px;
+  width: var(--pill);
+  border-radius: 30px;
+  background: var(--tint);
+  left: calc(5px + (100% - 10px - var(--pill)) * var(--index) / var(--others));
+}
+#flow.work .tabs button {
+  position: relative;
+  flex: 0 0 calc((100% - 3px * var(--others) - var(--pill)) / var(--others));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  color: var(--sub);
+  border-radius: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+}
+#flow.work .tabs button.active {
+  flex: 0 0 var(--pill);
+  color: var(--a);
+}
+#flow.work .tabs button span {
+  max-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  opacity: 0;
+}
+#flow.work .tabs button.active span {
+  max-width: 92px;
+  margin-left: 7px;
+  opacity: 1;
+}
+#flow.work .tabs svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+#flow.work .tabs button:not(.active) + button:not(.active):before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 15px;
+  height: 18px;
+  width: 1px;
+  background: var(--hair);
+}
+#flow.work .tabs button:focus-visible {
+  outline-offset: -3px;
+}
+#flow.work .tabs button:not(.active):hover {
+  background: color-mix(in srgb, var(--tint) 48%, transparent);
+}
+#flow.work .tabs button:active {
+  transform: scale(0.94);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #flow.work .tabs:before {
+    transition: left 0.4s var(--ease);
+  }
+  #flow.work .tabs button {
+    transition:
+      flex-basis 0.4s var(--ease),
+      color 0.22s,
+      transform 0.15s;
+  }
+  #flow.work .tabs button span {
+    transition:
+      max-width 0.32s ease,
+      opacity 0.22s ease,
+      margin 0.32s ease;
+  }
+}

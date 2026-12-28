@@ -1,0 +1,233 @@
+#flow.work.orgs {
+  padding: 0;
+  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+#flow.work :is(.rootScreen, .page, .listScreen) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#flow.work [hidden] {
+  display: none !important;
+}
+#flow.work .scroll {
+  overflow-wrap: anywhere;
+}
+#flow.work .headingOrg h1 {
+  font-size: clamp(24px, 7vw, 28px);
+  margin: 0;
+}
+#flow.work .line button.headlink {
+  font-weight: 600;
+  justify-content: flex-start;
+  font-size: 15px;
+}
+#flow.work .line .headlink svg {
+  width: 20px;
+  height: 20px;
+}
+#flow.work .line {
+  flex: none;
+}
+#flow.work .line button.avatar {
+  width: 44px;
+}
+#flow.work .muted {
+  margin: 4px 0 0;
+}
+#flow.work .themeIcon {
+  display: grid;
+  place-items: center;
+}
+#flow.work .themeIcon svg {
+  width: 18px;
+  height: 18px;
+}
+#flow.work .option svg {
+  flex: none;
+}
+#flow.work .group .option > svg:last-child {
+  height: 20px;
+}
+#flow.work .group .option > svg:first-child {
+  flex-shrink: 0;
+}
+#flow.work .profileLink .face {
+  border-radius: 50%;
+}
+#flow.work .profileLink strong {
+  font-weight: 650;
+}
+#flow.work .switch {
+  background: var(--card);
+}
+#flow.work .switch input {
+  margin: 0 0 0 auto;
+}
+#flow.work .group .switch {
+  min-height: 56px;
+}
+#flow.work .prefs .switch {
+  min-height: 53px;
+}
+#flow.work .me {
+  margin: 0 0 16px;
+}
+#flow.work .group .option span {
+  overflow-wrap: anywhere;
+}
+#flow.work .plusOrg {
+  border-radius: 50%;
+  background: var(--solid);
+  color: var(--on);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+#flow.work .orgEntry {
+  margin-bottom: 14px;
+}
+#flow.work .orgrow {
+  margin: 0;
+  text-align: left;
+  width: 100%;
+}
+#flow.work .orgEntry strong {
+  font-size: 18px;
+}
+#flow.work .orgEntry .moreOrg {
+  color: var(--sub);
+}
+#flow.work .smallAction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--a);
+}
+#flow.work .photoBar {
+  justify-content: center;
+  color: var(--a);
+  font-size: 14px;
+  min-height: 40px;
+  margin-bottom: 26px;
+}
+#flow.work .creator .me {
+  margin: 0;
+}
+#flow.work .fields label:not(.photoBar, .switch, .colorChoice),
+#flow.work label.fields {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  padding: 11px 15px 7px;
+  background: var(--card);
+}
+#flow.work .fields label:not(.photoBar, .switch, .colorChoice):focus-within {
+  box-shadow: inset 3px 0 var(--a);
+}
+#flow.work .fields :is(input:not([type='checkbox'], [type='file'], [type='color']), textarea, select),
+#flow.work label.fields select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  min-height: 34px;
+  border: none;
+  padding: 0;
+  outline: none;
+}
+#flow.work .fields > label:not(.switch),
+#flow.work .fields form > label {
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+#flow.work .colorChoice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+#flow.work .colorChoice input {
+  width: 42px;
+  height: 34px;
+}
+#flow.work .colors {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 12px;
+}
+#flow.work .colors button {
+  width: clamp(28px, 9vw, 34px);
+  height: clamp(28px, 9vw, 34px);
+  border-radius: 50%;
+  font-size: 19px;
+}
+#flow.work .segments {
+  margin: 4px 0 16px;
+  border: 4px solid var(--hair);
+}
+#flow.work .segments button {
+  min-height: 36px;
+  font-size: 13px;
+}
+#flow.work .creator details {
+  padding: 0 14px;
+  background: var(--card);
+}
+#flow.work .rootScreen:has(.tabs) > .scene {
+  flex: 1;
+  overflow: auto;
+  padding: 7px 17px;
+}
+#flow.work .rootScreen:has(.tabs) .listBack {
+  position: absolute;
+  left: 16px;
+  top: 56px;
+}
+#flow.work .rootScreen:has(.tabs) .line {
+  margin-bottom: 44px;
+}
+#flow.work .tabs:has(button:only-child) {
+  --pill: 100%;
+  width: 145px;
+}
+#flow.work .tabs button {
+  padding: 0;
+}
+#flow.work .pop {
+  margin-inline: 16px;
+  max-height: 40dvh;
+  overflow: auto;
+}
+#flow.work h3 {
+  font-size: 14px;
+  color: var(--sub);
+  margin: 18px 7px 8px;
+}
+#flow.work .group p {
+  padding: 5px 12px;
+}
+#flow.work .group > small {
+  display: block;
+  margin: 10px 14px;
+  color: var(--sub);
+}
+#flow.work .splash .brand {
+  position: relative;
+}
+#flow.work .fields:has([role='alert']) [role='alert'] {
+  position: sticky;
+  bottom: 2px;
+  background: var(--card);
+  color: var(--red);
+}
+

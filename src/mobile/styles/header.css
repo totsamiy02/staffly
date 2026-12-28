@@ -1,0 +1,175 @@
+#flow.work .scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  padding: 7px 17px 18px;
+}
+#flow.work .line {
+  padding: 5px 16px;
+  margin: 0;
+  min-height: 56px;
+  gap: 7px;
+}
+#flow.work .line .headlink {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  color: var(--a);
+  width: auto;
+  min-width: 0;
+  margin-right: auto;
+  border-radius: 0;
+}
+#flow.work .line .headlink strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 17px;
+}
+#flow.work .line .headlink .orglogo {
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+  border-radius: 11px;
+}
+#flow.work .line .plan {
+  font-weight: 620;
+  font-size: 11px;
+  letter-spacing: 0;
+  border-radius: 99px;
+  background: linear-gradient(110deg, #e7dafa, #ffdeca);
+  color: #654170;
+  width: auto;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+}
+#flow.work .line .avatar {
+  overflow: hidden;
+  padding: 0;
+}
+#flow.work img.pic {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+#flow.work .face,
+#flow.work .orglogo {
+  overflow: hidden;
+}
+#flow.work .headingOrg {
+  margin: 8px 0 15px;
+}
+#flow.work h1 {
+  font-size: 28px;
+  overflow-wrap: anywhere;
+  letter-spacing: -1.1px;
+}
+#flow.work h2 {
+  font-size: 19px;
+  letter-spacing: -0.6px;
+  line-height: 1.25;
+  margin: 21px 2px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#flow.work h2 button {
+  font-size: 14px;
+  font-weight: 530;
+  min-height: 34px;
+}
+#flow.work .group {
+  overflow: hidden;
+  margin: 0 0 14px;
+}
+#flow.work .group > .option,
+#flow.work .switch {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 14px;
+  min-height: 53px;
+  gap: 12px;
+  border-radius: 0;
+  font-size: 15px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+#flow.work .group > * + * {
+  border-top: 1px solid var(--hair);
+}
+#flow.work .group .option span {
+  flex: 1;
+  min-width: 0;
+}
+#flow.work .option small,
+#flow.work .muted {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 420;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+#flow.work .danger {
+  color: var(--red);
+  justify-content: center;
+}
+#flow.work .badge {
+  color: var(--a);
+  background: var(--tint);
+  font-size: 13px;
+  padding: 4px 9px;
+  border-radius: 20px;
+}
+#flow.work .me {
+  flex-direction: column;
+  text-align: center;
+  padding: 10px 0;
+}
+#flow.work .me strong {
+  display: block;
+  font-size: 21px;
+  letter-spacing: -0.65px;
+  overflow-wrap: anywhere;
+}
+#flow.work .face {
+  width: 78px;
+  height: 78px;
+  font-size: 26px;
+}
+#flow.work .me button {
+  min-height: 40px;
+  font-size: 14px;
+}
+#flow.work .field {
+  display: block;
+  font-size: 12px;
+  color: var(--sub);
+  padding: 11px 15px 7px;
+}
+#flow.work .field input,
+#flow.work select {
+  width: 100%;
+  border: 0;
+  display: block;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  height: 34px;
+  cursor: text;
+  outline-offset: 0;
+}
+#flow.work .field:focus-within {
+  box-shadow: inset 3px 0 var(--a);
+}
+#flow.work .field input:focus {
+  outline: none;
+}

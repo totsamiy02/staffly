@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { passwordValidationError } from '../app/auth/password-policy'
-import { perform, codeOf, messageOf, type Identity, type Versions } from '../platform/android'
-import yandex from '../assets/images/logo/yandex-mark.svg'
-import { Brand, CodeField, Icon, LegalLink, PasswordField } from './controls'
+import { passwordValidationError } from '../../../app/auth/password-policy'
+import { perform, codeOf, messageOf, type Identity, type Versions } from '../../../platform/android'
+import yandex from '../../../assets/images/logo/yandex-mark.svg'
+import { Brand, CodeField, Icon, LegalLink, PasswordField } from '../../components/controls'
 import { AuthWave } from './AuthWave'
-import { useBack } from './useBack'
+import { useBack } from '../../hooks/useBack'
 
 const titles = {
   register: 'Регистрация',
@@ -162,9 +162,15 @@ export default function Auth({ notice, onSuccess }: Props) {
         <Brand />
         <div className="choices">
           {hint && <div role="status">{hint}</div>}
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
           {browser ? (
-            <button className="ya" onClick={back}>Отменить вход через Яндекс</button>
+            <button className="ya" onClick={back}>
+              Отменить вход через Яндекс
+            </button>
           ) : (
             <button className="ya" disabled={busy} onClick={() => void run(startYandex)}>
               <img src={yandex} width="22" height="22" alt="" />

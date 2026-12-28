@@ -147,5 +147,10 @@ test('Web and mobile reject stale edits to the same account in both directions',
     assert.equal((await a(change)).status, 200)
     assert.equal((await b({ ...change, firstName: 'Антон' })).status, 409)
     assert.equal((await (await b()).json()).user.firstName, name)
+    const independent = await b({ ...expectedProfile, expectedProfile, bio: 'Описание ' + name })
+    assert.equal(independent.status, 200)
+    const merged = (await (await a()).json()).user
+    assert.equal(merged.firstName, name)
+    assert.equal(merged.bio, 'Описание ' + name)
   }
 })

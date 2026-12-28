@@ -1,0 +1,25 @@
+:root {
+  --bg: #f6f5f8;
+  --card: white;
+  --ink: #19181e;
+  --sub: #686472;
+  --hair: #e4e1e9;
+  --a: #76539b;
+  --tint: #eee7f6;
+  --solid: #19181d;
+  --on: #fff;
+  --red: #ad304d;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #151518;
+  --card: #222228;
+  --ink: #f0eff3;
+  --sub: #b0abb9;
+  --hair: #3c3944;
+  --a: #c4addc;
+  --tint: #332c40;
+  --solid: #eeebf3;
+  --on: #25212c;
+  --red: #ff9daf;
+}

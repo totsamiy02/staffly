@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { canAccess } from '../app/access/catalog'
-import { modulePermissions } from '../app/access/modules'
-import type { OrganizationSummary, OrganizationLocation } from '../app/organizations/types'
-import ModuleIcon from '../component/ui/module-icon'
-import { perform } from '../platform/android'
-import { Load, Row } from './WorkspaceUI'
+import { canAccess } from '../../app/access/catalog'
+import { modulePermissions } from '../../app/access/modules'
+import type { OrganizationSummary, OrganizationLocation } from '../../app/organizations/types'
+import ModuleIcon from '../../component/ui/module-icon'
+import { perform } from '../../platform/android'
+import { Load } from '../components/Load'
+import { Row } from '../components/Fields'
+
 const names = {
   '': 'Главная',
   schedule: 'График',
@@ -204,11 +206,21 @@ export function Workspace({
                 </div>
               )}
             </div>
-            <nav className="dock" aria-label="Навигация">
+            <nav
+              className="tabs"
+              style={
+                {
+                  '--index': pinned.indexOf(current),
+                  '--others': Math.max(1, pinned.length - 1),
+                } as React.CSSProperties
+              }
+              aria-label="Навигация"
+            >
               {pinned.map((x) => (
                 <button
                   key={x}
                   aria-label={names[x]}
+                  className={x === current ? 'active' : ''}
                   aria-current={x === current ? 'page' : undefined}
                   onClick={() => {
                     toggle(false)

@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "check:brief": "node scripts/check-brief.mjs",
     "admin:access": "node --import tsx scripts/admin-access.ts",
     "admin:maintenance": "node --import tsx scripts/admin-maintenance.ts",
     "test:admin:ui": "node --import tsx tests/performance/load-test.mjs --profile=admin",
