@@ -18,8 +18,8 @@
   margin: auto;
   text-align: left;
 }
-#flow button,
-#flow input {
+#flow button:where(:not(.sc-app *)),
+#flow input:where(:not(.sc-app *)) {
   font: inherit;
   cursor: pointer;
   background: none;

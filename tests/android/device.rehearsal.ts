@@ -70,6 +70,16 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await button('Создать организацию').click()
     await page.getByText('Маяк').waitFor()
     const org = await prisma.organization.findFirstOrThrow({ where: { createdByUserId: user.id } })
+    const plan = {
+      plan: 'BUSINESS',
+      periodStart: new Date(),
+      periodEnd: new Date(Date.now() + 86400000 * 30),
+    }
+    await prisma.organizationSubscription.upsert({
+      where: { organizationId: org.id },
+      create: { organizationId: org.id, ...plan },
+      update: plan,
+    })
     const location = await prisma.organizationLocation.findFirstOrThrow({ where: { organizationId: org.id } })
     const employee = await prisma.user.create({
       data: { email: 'team@example.test', firstName: 'Ирина', lastName: 'Белова', passwordHash: 'test' },
@@ -87,6 +97,84 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await button('Настройки').waitFor()
     await page.locator('.workspace-line .brand').filter({ hasText: 'Staffly' }).waitFor()
     await snap('dashboard')
+    await button('Расписание').click()
+    await page.locator('.schedule-day').first().waitFor()
+    assert.equal(await page.locator('.schedule-day').count(), 7)
+    await snap('schedule-week')
+    await button('Добавить смену').click()
+    await page.locator('.shift-form__fields').waitFor()
+    await snap('schedule-create')
+    const pause = page.getByLabel('Перерыв, мин')
+    await pause.fill('600')
+    await button('Создать смену').click()
+    await page
+      .locator('.shift-form .form-inline-error')
+      .filter({ hasText: 'Перерыв должен быть короче смены' })
+      .waitFor()
+    assert.equal(await prisma.workShift.count({ where: { organizationId: org.id } }), 0)
+    await pause.fill('30')
+    await button('Создать смену').click()
+    await page.locator('.shift-form__fields').waitFor({ state: 'detached' })
+    assert.equal(
+      await prisma.workShift.count({
+        where: { organizationId: org.id, locationId: location.id, breakMinutes: 30 },
+      }),
+      1,
+    )
+    await page.locator('.schedule-preview-shift').first().waitFor()
+    await snap('schedule-saved')
+    await button('Разделы расписания').click()
+    await snap('schedule-sections')
+    await button('Настроить Excel').click()
+    await page.locator('.report-dialog').waitFor()
+    await page.locator('.sc-report-content > .app-primary').waitFor()
+    await snap('schedule-report')
+    await page.getByText('Посмотреть перед выгрузкой', { exact: true }).click()
+    await page.locator('.report-workbook').waitFor()
+    await page.locator('.report-workbook').getByText('demo', { exact: true }).first().waitFor()
+    await snap('schedule-preview')
+    await page.keyboard.press('Escape')
+    await page.locator('.report-dialog').waitFor({ state: 'detached' })
+    for (const [tab, heading, file] of [
+      ['Рабочее время', 'Рабочее время', 'work-time'],
+      ['Статистика', 'Статистика смен', 'statistics'],
+      ['История смен', 'История смен', 'history'],
+      ['Табель', 'Табель рабочего времени', 'timesheet'],
+      ['Согласование графика', 'Согласование графика', 'drafts'],
+      ['Потребность', 'Потребность в сотрудниках', 'demand'],
+    ]) {
+      if (!(await page.locator('.sc-links').isVisible())) await button('Разделы расписания').click()
+      await page
+        .locator('.sc-links [title="' + tab + '"]')
+        .first()
+        .click()
+      await page.locator('.sc-tools strong').filter({ hasText: tab }).waitFor()
+      await page
+        .locator('.sc-app .workspace-page-heading')
+        .filter({ hasText: heading })
+        .waitFor({ state: 'attached' })
+      await page.locator('.sc-app > section').first().waitFor()
+      await snap('schedule-' + file)
+      assert.equal(
+        await page
+          .locator('.sc-app')
+          .getByText(/Сервер отклонил запрос|Недоступная операция/)
+          .count(),
+        0,
+      )
+    }
+    await page.locator('.sc-app a').filter({ hasText: 'Включить в настройках' }).click()
+    await page.locator('.planning-settings').waitFor()
+    await snap('schedule-settings')
+    const coverage = page.getByRole('switch', { name: 'Потребность и покрытие' })
+    assert.equal(await coverage.getAttribute('aria-checked'), 'false')
+    await coverage.click()
+    await page
+      .locator('.planning-settings [aria-label="Потребность и покрытие"][aria-checked=true]:enabled')
+      .waitFor()
+    await page.locator('.sc-back').click()
+    await page.locator('.schedule-day').first().waitFor()
+    await button('Главная').click()
     await page.locator('.workspace-line .plan').click()
     await snap('tariff')
     await button('Закрыть').click()

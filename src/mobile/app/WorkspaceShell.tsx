@@ -90,8 +90,15 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
               )
               return
             }
+            const back = document.querySelector<HTMLButtonElement>(
+              '.sc-app .sc-menu[aria-expanded=true],.sc-app:not(:has(.sc-links)) .sc-back',
+            )
+            if (back) {
+              back.click()
+              return
+            }
             const home = document.querySelector<HTMLButtonElement>(
-              '.rootScreen:has(.team-app) nav button[aria-label="Главная"]',
+              '.rootScreen:has(.team-app,.sc-app) nav button[aria-label="Главная"]',
             )
             if (home) home.click()
             else list()
@@ -103,7 +110,7 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
     let active = true
     const reload = () => {
       if (!document.hidden) {
-        if (!panel && !document.querySelector('.team-app')) setRevision((n) => n + 1)
+        if (!panel && !document.querySelector('.team-app,.sc-app')) setRevision((n) => n + 1)
         else
           void perform('profile')
             .then(({ user }) => {

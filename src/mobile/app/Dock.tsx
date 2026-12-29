@@ -167,6 +167,7 @@ export function Workspace({
   point?: string
   choose: (p: string) => void
 }) {
+  const [target, setTarget] = useState('')
   const [page, set] = useState<Item>(''),
     [popup, show] = useState<'more' | 'plan'>(),
     [expanded, expand] = useState(false)
@@ -176,6 +177,7 @@ export function Workspace({
   }
   function navigate(x: Item) {
     close()
+    setTarget('')
     set(x)
   }
   return (
@@ -265,7 +267,10 @@ export function Workspace({
                           aria-pressed={p.id === selected?.id}
                           onClick={() => {
                             close()
-                            if (p.id !== selected?.id) choose(p.id)
+                            if (p.id !== selected?.id) {
+                              setTarget('')
+                              choose(p.id)
+                            }
                           }}
                         >
                           <span>{p.name}</span>
@@ -305,9 +310,23 @@ export function Workspace({
               </WorkspaceDialog>
             )}
             <div className="scene" key={active}>
-              {active === 'employees' ? (
-                <Suspense fallback={<p role="status">Загружаем сотрудников…</p>}>
-                  <Employees key={org.id + org.locationId} organization={org} user={user} />
+              {active === 'employees' || active === 'schedule' ? (
+                <Suspense fallback={<p role="status">Загрузка…</p>}>
+                  <Employees
+                    key={org.id + org.locationId}
+                    organization={org}
+                    user={user}
+                    section={active}
+                    target={target}
+                    choose={(id) => {
+                      setTarget('')
+                      choose(id)
+                    }}
+                    go={(next, url) => {
+                      setTarget(url)
+                      set(next)
+                    }}
+                  />
                 </Suspense>
               ) : (
                 <h1>{names[active]}</h1>

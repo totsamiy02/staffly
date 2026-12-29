@@ -69,17 +69,17 @@ class StafflyPlugin : Plugin() {
         }
     }
 
-    private fun authorized(path: String, data: JSONObject? = null, method: String = "GET"): JSONObject {
+    private fun authorized(path: String, data: JSONObject? = null, method: String = "GET", output: (() -> java.io.OutputStream)? = null): JSONObject {
         val token = access
         if (token != null) {
             try {
-                return api.request(path, data, access = token, method = method)
+                return api.request(path, data, access = token, method = method, output = output)
             } catch (error: ApiFailure) {
                 if (error.status != 401) throw error
             }
         }
         refresh()
-        return api.request(path, data, access = access, method = method)
+        return api.request(path, data, access = access, method = method, output = output)
     }
 
     private fun logout(): JSONObject {
@@ -144,6 +144,17 @@ class StafflyPlugin : Plugin() {
     fun perform(call: PluginCall) {
         val action = call.getString("action")
         val payload = call.getObject("payload") ?: JSObject()
+        if (action == "saveWorkbook") {
+            val name = payload.optString("name")
+            if (!name.matches(Regex("Staffly[-_a-zA-Z0-9]{1,90}[.]xlsx"))) {
+                call.reject("Недопустимое имя файла.")
+                return
+            }
+            val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(XLSX_TYPE).putExtra(Intent.EXTRA_TITLE, name)
+            startActivityForResult(call, picker, "saveWorkbookResult")
+            return
+        }
         queue.execute {
             respond(call) {
                 when (action) {
@@ -190,12 +201,36 @@ class StafflyPlugin : Plugin() {
         }
     }
 
+    @com.getcapacitor.annotation.ActivityCallback
+    private fun saveWorkbookResult(call: PluginCall?, result: androidx.activity.result.ActivityResult) {
+        if (call == null) return
+        val uri = result.data?.data
+        if (result.resultCode != android.app.Activity.RESULT_OK || uri == null || uri.scheme != "content") {
+            call.reject("Сохранение отменено.", "CANCELLED")
+            return
+        }
+        queue.execute {
+            respond(call) {
+                val path = call.getObject("payload")?.getString("resource") ?: throw ApiFailure(400, "Не выбран отчёт.")
+                validateTeamRoute("XLSX", path)
+                authorized(path, output = { context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException() })
+            }
+        }
+    }
+
     private fun respond(call: PluginCall, operation: () -> JSONObject?) {
         try {
             val result = operation() ?: return
             call.resolve(JSObject.fromJSONObject(result))
         } catch (error: ApiFailure) {
-            call.reject(error.message ?: "Ошибка запроса", if (call.getString("action") == "team" && error.status != 401) error.reason ?: error.status.toString() else error.status.toString())
+            val code = if (call.getString("action") == "team" && error.status != 401) error.reason ?: error.status.toString() else error.status.toString()
+            val info = JSObject()
+            info.put("status", error.status)
+            if (call.getString("action") == "team") {
+                info.put("errors", error.details?.opt("errors"))
+                info.put("errorId", error.details?.opt("errorId"))
+            }
+            call.reject(error.message ?: "Ошибка запроса", code, info)
         } catch (_: IOException) {
             call.reject("Нет соединения с сервером Staffly. Повторите попытку.", "NETWORK")
         } catch (_: Exception) {

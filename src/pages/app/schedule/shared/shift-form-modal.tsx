@@ -29,6 +29,7 @@ import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx
 import DocumentDialog from '../../../../component/ui/modal/document-dialog.tsx'
 
 type Props = {
+  mobile?: boolean
   organization: OrganizationSummary
   members: OrganizationMember[]
   date: string
@@ -46,7 +47,7 @@ type Props = {
   }
 }
 
-export default function ShiftFormModal({ organization, members, date, shift, actual = false, onClose, draft }: Props) {
+export default function ShiftFormModal({ mobile=false, organization, members, date, shift, actual = false, onClose, draft }: Props) {
   const subscription = useSubscription()
   const toast = useToast()
   const { apiRequest } = useAuth()
@@ -60,6 +61,8 @@ export default function ShiftFormModal({ organization, members, date, shift, act
   const [startTime, setStartTime] = useState(actual ? actualStart.time : scheduledStart.time)
   const [endDate, setEndDate] = useState(actual ? actualEnd.date : scheduledEnd.date)
   const [endTime, setEndTime] = useState(actual ? actualEnd.time : scheduledEnd.time)
+  const [pause,setPause]=useState(String(shift?.breakMinutes??0))
+  const breakMinutes=mobile?Number(pause):0
   const [description, setDescription] = useState(shift?.description ?? '')
   const [reason, setReason] = useState('')
   const [attendance, setAttendance] = useState<'WORKED' | 'PARTIAL' | 'NO_SHOW'>(
@@ -151,7 +154,7 @@ export default function ShiftFormModal({ organization, members, date, shift, act
   }, [memberId, startDate, endDate, startTime, endTime, dates, overrides, batch])
   const safety = useFormSafety({
     scope: 'shift:' + organization.id + ':' + organization.locationId + ':' + (shift?.id ?? 'new'),
-    value: { memberId, startDate, startTime, endDate, endTime, description, reason, attendance, extendWindow, deadlineDate, deadlineTime, positionId, templateId, batch, batchMonth, dates, overrides },
+    value: { memberId, startDate, startTime, endDate, endTime, pause, description, reason, attendance, extendWindow, deadlineDate, deadlineTime, positionId, templateId, batch, batchMonth, dates, overrides },
     busy,
   })
   const initializeDefaults = safety.initialize
@@ -258,7 +261,7 @@ export default function ShiftFormModal({ organization, members, date, shift, act
         return {
           memberId, positionId: positionId || null, startDate: day,
           endDate: addDays(day, times.overnight ? 1 : 0),
-          startTime: times.startTime, endTime: times.endTime, breakMinutes: 0, description,
+          startTime: times.startTime, endTime: times.endTime, breakMinutes, description,
         }
       }) : []
       if (draft) {
@@ -284,7 +287,7 @@ export default function ShiftFormModal({ organization, members, date, shift, act
       } else {
         await apiRequest(`/organizations/${organization.id}/shifts${shift ? `/${shift.id}` : ''}`, {
           method: shift ? 'PATCH' : 'POST',
-          body: { availabilityConfirmation, availabilityReason, timesheetReason: reason, openingHoursConfirmation, acknowledgeAbsence, acknowledgeWorkload, positionId: positionId || null, memberId, startDate, startTime, endDate, endTime, breakMinutes: 0, description },
+          body: { availabilityConfirmation, availabilityReason, timesheetReason: reason, openingHoursConfirmation, acknowledgeAbsence, acknowledgeWorkload, positionId: positionId || null, memberId, startDate, startTime, endDate, endTime, breakMinutes, description },
         })
       }
       void invalidateOrganizationWork(queryClient, organization.id)
@@ -326,9 +329,9 @@ export default function ShiftFormModal({ organization, members, date, shift, act
         setAcknowledgeWorkload(false)
         if (workloadWarning) { setWorkloadWarning(false); setError('') }
       }} onSubmit={event => void submit(event, close)}>
-        <header>
-          <div><h2>{title}</h2><p>{draft ? 'Предварительный график. Основной календарь пока не изменится.' : actual ? 'План сохранится без изменений. Укажите фактическое время и причину.' : batch ? 'Одно время для всех дат. Отдельные дни можно изменить.' : 'Выберите сотрудника и время его работы.'}</p></div>
-          <button type="button" disabled={busy} aria-label="Закрыть" onClick={close}>×</button>
+        <header className={mobile?'sc-form-heading':undefined}>
+          <div><h2>{mobile&&!shift?'Добавление смен':title}</h2><p>{draft ? 'Предварительный график. Основной календарь пока не изменится.' : actual ? 'План сохранится без изменений. Укажите фактическое время и причину.' : batch ? 'Одно время для всех дат. Отдельные дни можно изменить.' : 'Выберите сотрудника и время его работы.'}</p></div>
+          <button type="button" disabled={busy} aria-label="Закрыть" onClick={close}>{mobile?"‹ Назад":"×"}</button>
         </header>
         <div className="shift-form__body" role="region" aria-label="Параметры смены" tabIndex={0}>
           <fieldset className="shift-form__fields" disabled={busy}>
@@ -348,6 +351,8 @@ export default function ShiftFormModal({ organization, members, date, shift, act
               <span className="shift-form__timeline-arrow">→</span>
               <fieldset><legend>Окончание смены</legend><label><span>Дата</span><DatePicker value={endDate} min={startDate} onChange={event => setEndDate(event.target.value)} required /></label><label><span>Время</span><TimeInput value={endTime} onChange={event => setEndTime(event.target.value)} required /></label></fieldset>
             </div>}
+            {mobile&&!actual&&!batch&&<label className="planning-checkbox"><input type="checkbox" checked={endDate>startDate} disabled={!startDate} onChange={event=>changeCommonTime({overnight:event.target.checked})}/><span>Окончание на следующий день</span></label>}
+            {mobile&&!actual&&<label className="shift-form__wide"><span>Перерыв, мин</span><input type="number" inputMode="numeric" min="0" max="10080" step="1" required value={pause} onChange={e=>setPause(e.target.value)}/><small>Перерыв входит в длительность смены.</small></label>}
             {batch && !shift && <>
               <section className="batch-common" aria-label="Общее время смен">
                 <h3>Общее время смен</h3>

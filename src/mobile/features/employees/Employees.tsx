@@ -31,11 +31,19 @@ const Availability = lazy(() => import('../../../pages/app/schedule/availability
 const Request = lazy(() =>
   import('../../../pages/app/requests/request-drawer').then((module) => ({ default: module.RequestDrawer })),
 )
-type Props = { user: Identity; organization: OrganizationSummary }
+const Schedule = lazy(() => import('../schedule/Schedule'))
+type Props = {
+  user: Identity
+  organization: OrganizationSummary
+  section: 'schedule' | 'employees'
+  target: string
+  choose: (id: string) => void
+  go: (item: 'schedule' | 'employees' | 'requests' | 'settings' | 'documents' | 'events', url: string) => void
+}
 async function unavailable(): Promise<never> {
   throw new Error('Эта операция доступна на сайте Staffly.')
 }
-export default function Employees({ user, organization }: Props) {
+export default function Employees({ user, organization, section, target, choose, go }: Props) {
   const org = organization.id,
     onExit = useContext(Exit)
   const [client] = useState(
@@ -45,15 +53,23 @@ export default function Employees({ user, organization }: Props) {
     createMemoryRouter(
       [
         {
-          path: '*',
+          path: '/app/organizations/:organizationId/:module/:section?/:draftId?/*',
           element: (
             <FormSafetyProvider>
-              <Directory data={organization} />
+              <Directory data={organization} section={section} choose={choose} go={go} />
             </FormSafetyProvider>
           ),
         },
       ],
-      { initialEntries: ['/app/organizations/' + org + '/members?location=' + organization.locationId] },
+      {
+        initialEntries: [
+          target ||
+            '/app/organizations/' +
+              org +
+              (section === 'schedule' ? '/schedule' : '/members') +
+              (organization.locationId ? '?location=' + organization.locationId : ''),
+        ],
+      },
     ),
   )
   useEffect(() => {
@@ -96,14 +112,22 @@ export default function Employees({ user, organization }: Props) {
               type: header.slice(5).split(';')[0],
             })
           },
-          downloadFile: unavailable,
+          async downloadFile(path, name, method) {
+            if (!path.startsWith('/organizations/' + org + '/') || (method && method !== 'GET'))
+              return unavailable()
+            await perform('saveWorkbook', { resource: path.slice(1), name })
+          },
           updateUser: unavailable,
           retryStartup: unavailable,
           async apiRequest<T>(
             path: string,
             options = {} as { signal?: AbortSignal; method?: string; body?: unknown },
           ) {
-            if (path.split(/[/?]/)[2] !== org) return unavailable()
+            if (
+              !path.startsWith('/organizations/' + org + '/') &&
+              path.split('?')[0] !== '/organizations/' + org
+            )
+              return unavailable()
             options.signal?.throwIfAborted()
             try {
               const result = await perform('team', {
@@ -115,6 +139,9 @@ export default function Employees({ user, organization }: Props) {
               return result as T
             } catch (e) {
               if (codeOf(e) === '401') onExit('Сессия завершена. Войдите снова.')
+              const info = (e as { data?: { status?: number; errors?: unknown; errorId?: string } })?.data
+              if (info && e instanceof Error)
+                Object.assign(e, { status: info.status, errors: info.errors, errorId: info.errorId })
               throw e
             }
           },
@@ -126,7 +153,12 @@ export default function Employees({ user, organization }: Props) {
   )
 }
 
-function Directory({ data }: { data: OrganizationSummary }) {
+function Directory({
+  data,
+  section,
+  choose,
+  go,
+}: { data: OrganizationSummary } & Pick<Props, 'section' | 'choose' | 'go'>) {
   const [params] = useSearchParams()
   const route = useLocation(),
     navigate = useNavigate()
@@ -135,19 +167,42 @@ function Directory({ data }: { data: OrganizationSummary }) {
   const scope = params.get('tab')
   const [notice, setNotice] = useState('')
   useEffect(() => {
-    if (!route.pathname.endsWith('/members') && !request && !availability) {
-      if (!route.pathname.endsWith('/schedule')) setNotice('Связанный раздел доступен на сайте Staffly.')
-      navigate(-1)
+    if (!notice) return
+    const timeout = setTimeout(() => setNotice(''), 4200)
+    return () => clearTimeout(timeout)
+  }, [notice])
+  const calendar = section === 'schedule'
+  const point = params.get('location')
+  const page = route.pathname.split('/')[4]
+  const pendingPoint = !!point && point !== data.locationId
+  const url = route.pathname + route.search
+  useEffect(() => {
+    if (pendingPoint) {
+      choose(point)
+      return
     }
-  }, [route.pathname, navigate, availability, request])
+    if (!point && data.locationId) {
+      const next = new URLSearchParams(params)
+      next.set('location', data.locationId)
+      navigate(route.pathname + '?' + next, { replace: true })
+      return
+    }
+    if (page === 'schedule' && !calendar && !availability) go('schedule', url)
+    else if ((page === 'employees' || page === 'members') && calendar) go('employees', url)
+    else if (page === 'settings' && params.get('section') === 'schedule' && calendar)
+      navigate('/app/organizations/' + data.id + '/schedule/settings' + route.search, { replace: true })
+    else if (page === 'requests' || page === 'settings' || page === 'documents' || page === 'events')
+      go(page, url)
+  }, [url])
+  if (pendingPoint || (!point && data.locationId)) return <p role="status">Загрузка точки…</p>
   return (
-    <section className="team-app">
+    <section className={calendar ? 'sc-app workspace-content' : 'team-app'}>
       {notice && (
         <button className="team-notice" onClick={() => setNotice('')}>
           {notice} ×
         </button>
       )}
-      {!canAccess(data, 'members.view') ? (
+      {!calendar && !canAccess(data, 'members.view') ? (
         <p>Нет доступа к сотрудникам этой точки.</p>
       ) : (
         <SubscriptionContext.Provider
@@ -161,14 +216,18 @@ function Directory({ data }: { data: OrganizationSummary }) {
           <ToastContext.Provider value={setNotice}>
             <TimeCorrectionProvider organization={data}>
               <MemberProfileProvider mobile organization={data}>
-                <OrganizationMembers organization={data} mobile />
                 <Suspense fallback={<p role="status">Загрузка…</p>}>
+                  {calendar ? (
+                    <Schedule organization={data} />
+                  ) : (
+                    <OrganizationMembers organization={data} mobile />
+                  )}
                   {availability && (
                     <Availability
                       organization={{ ...data, locationId: params.get('location') ?? data.locationId }}
                     />
                   )}
-                  {request && (
+                  {!calendar && request && (
                     <AnimatedOverlay variant="modal" onClose={() => navigate(-1)}>
                       {(close) => (
                         <Request

@@ -17,4 +17,23 @@ class TeamOperationTest {
         assertThrows(ApiFailure::class.java) { validateTeamRoute("GET", "auth/sessions") }
         assertThrows(ApiFailure::class.java) { validateTeamRoute("POST", "$base/../access") }
     }
+
+    @Test
+    fun scheduleRoutesCheckVerbResourceAndDownloadBoundary() {
+        val root = "organizations/$id"
+        validateTeamRoute("GET", "$root/schedule?from=2026-12-01&locationId=$id")
+        validateTeamRoute("POST", "$root/shifts/batch")
+        validateTeamRoute("GET", "$root/member-actions/candidates?kind=POSITION&targetId=$id&search=&locationId=$id")
+        assertThrows(ApiFailure::class.java) {
+            validateTeamRoute("GET", "$root/member-actions/candidates?kind=DOCUMENT&targetId=$id&search=")
+        }
+        validateTeamRoute("PUT", "$root/schedule/team-settings")
+        validateTeamRoute("POST", "$root/schedule/drafts/$id/proposals")
+        validateTeamRoute("XLSX", "$root/statistics/reports/exports/$id/content")
+        validateTeamRoute("XLSX", "$root/schedule/timesheets/2026-12/versions/1/content")
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("DELETE", "$root/shifts/$id") }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("GET", "$root/schedule/%2e%2e/members") }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("XLSX", "$root/members") }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("GET", "$root/statistics/reports/exports/$id/content") }
+    }
 }

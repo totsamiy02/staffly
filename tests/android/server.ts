@@ -1,3 +1,7 @@
+import memberBulkRouter from '../../src/server/organizations/member-bulk-routes.ts'
+import reportRouter from '../../src/server/schedule/reports/report-routes.ts'
+import timesheetRouter from '../../src/server/schedule/timesheets/routes.ts'
+import teamPlanningRouter from '../../src/server/schedule/planning/team-planning-routes.ts'
 import profile from '../../src/server/profile/routes.ts'
 import requestsRouter from '../../src/server/requests/routes.ts'
 import availabilityRouter from '../../src/server/schedule/availability/routes.ts'
@@ -68,11 +72,17 @@ export async function testServer(port = 0, providerEmail?: string) {
     accessRouter,
     organizations,
     scheduleRouter,
+    reportRouter,
+    timesheetRouter,
+    teamPlanningRouter,
+    memberBulkRouter,
     availabilityRouter,
     requestsRouter,
   )
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    res.status(error instanceof ApiError ? error.status : 500).json({ message: String(error) })
+    if (error instanceof ApiError)
+      res.status(error.status).json({ message: error.message, code: error.code, errors: error.details })
+    else res.status(500).json({ message: 'Ошибка тестового сервера' })
   })
   const server = app.listen(port, '127.0.0.1')
   await once(server, 'listening')

@@ -30,7 +30,8 @@ import './timesheet.scss';
 const statuses: Record<string, string> = { OPEN: 'Сверка', CLOSED: 'Зафиксирован' };
 const eventNames: Record<string, string> = { SUBMIT: 'Передан на проверку', RETURN: 'Возвращён в работу', CLOSE: 'Версия зафиксирована', REOPEN: 'Открыт повторно', CONFIRM: 'Факт подтверждён по плану', CORRECTION: 'Исправление', LATE_ABSENCE: 'Позднее изменение отсутствия', REVIEW_REMOVED: 'Открыт для сверки' };
 type Action = 'CLOSE' | 'REOPEN' | 'CONFIRM';
-export default function TimesheetPage({ organization }: {
+export default function TimesheetPage({ organization, mobile=false }: {
+  mobile?: boolean;
   organization: OrganizationSummary;
 }) {
   const [params, setParams] = useSearchParams();
@@ -87,7 +88,7 @@ export default function TimesheetPage({ organization }: {
     setOperation({ phase: 'downloading', message: `Закрытый табель · версия ${version}` });
     try {
       await downloadFile(`${base}/versions/${version}/content`, `Staffly-${month}-v${version}.xlsx`);
-      setOperation({ phase: 'completed', message: 'Файл передан браузеру.' });
+      setOperation({ phase: 'completed', message: mobile ? 'Файл сохранён.' : 'Файл передан браузеру.' });
     }
     catch (failure) {
       setOperation({ phase: 'failed', message: failure instanceof Error ? failure.message : 'Не удалось скачать табель.' });
@@ -112,7 +113,7 @@ export default function TimesheetPage({ organization }: {
   if ((!available || !permitted || tariffRejected) && reportsPermitted && subscription.available('reports')) {
     return <section className="schedule-page timesheet-page">
       <ScheduleSectionHeader organization={organization} title="Табель и отчёты" description="Проверьте часы и отсутствия в предпросмотре перед выгрузкой Excel" />
-      <TimesheetReports organization={organization} month={month} />
+      <TimesheetReports mobile={mobile} organization={organization} month={month} />
     </section>;
   }
   if (!available || tariffRejected) {
@@ -131,7 +132,7 @@ export default function TimesheetPage({ organization }: {
         </HelpTip>
         <div className="sheet-tools">
           <WorkTimeRulesButton />
-          {reportsPermitted && <TimesheetReports key={month} organization={organization} month={month} compact />}
+          {reportsPermitted && <TimesheetReports mobile={mobile} key={month} organization={organization} month={month} compact />}
         </div>
       </div>
       {query.isPending ? <ScheduleSkeleton view="sheet" /> : query.isError ? <>

@@ -12,6 +12,7 @@ try {
     [320, 'light'],
     [360, 'light'],
     [412, 'dark'],
+    [800, 'light'],
   ]) {
     const page = await browser.newPage({ viewport: { width, height: 730 }, colorScheme })
     page.setDefaultTimeout(4500)
@@ -86,6 +87,17 @@ try {
                     permissions: [],
                   },
                 }
+              if (url.pathname.endsWith('/schedule')) {
+                if (locationId !== '0') throw new Error('Неверная точка')
+                return { shifts: [], absences: [], timezone: 'Europe/Moscow' }
+              }
+              if (url.pathname.endsWith('/schedule/team-settings'))
+                return { coverageEnabled: false, discussionEnabled: false }
+              if (url.pathname.endsWith('/schedule/offers'))
+                return { offers: [], counts: { mine: 0, incoming: 0 } }
+              if (url.pathname.endsWith('/schedule/offer-settings'))
+                return { transferMode: 'DISABLED', swapMode: 'DISABLED' }
+              if (url.pathname.endsWith('/schedule/drafts')) return { drafts: [] }
               if (url.pathname.endsWith('/locations')) return { locations }
               if (url.pathname.endsWith('/access/roles'))
                 return { roles: [{ id: 'admin', name: 'Управляющий' }] }
@@ -122,12 +134,21 @@ try {
                   id: 'a',
                   name: 'Маяк',
                   role: 'ADMIN',
+                  timezone: 'Europe/Moscow',
                   organizationRole: payload.point === '0' ? 'ADMIN' : 'MEMBER',
                   locationId: payload.point,
                   permissions: [
                     'documents.view',
                     'timesheets.view',
-                    ...(payload.point === '0' ? ['members.view', 'members.assign'] : []),
+                    ...(payload.point === '0'
+                      ? [
+                          'members.view',
+                          'members.assign',
+                          'schedule.view',
+                          'schedule.create',
+                          'reports.preview',
+                        ]
+                      : []),
                   ],
                 },
               }
@@ -204,6 +225,31 @@ try {
     await page.getByText('Маяк').click()
     await expect(button('Настройки')).toBeVisible()
     await expect(page.locator('.workspace-line .brand')).toContainText('Staffly')
+    await button('Расписание').click()
+    await expect(page.locator('.schedule-day')).toHaveCount(7)
+    await expect(page.locator('.schedule-day--selected')).toHaveCount(1)
+    await expect(page.locator('.schedule-day-preview')).toBeVisible()
+    if (width >= 720) {
+      const grid = await page.locator('.schedule-calendar').boundingBox()
+      const preview = await page.locator('.schedule-day-preview').boundingBox()
+      assert(grid && preview && grid.x + grid.width <= preview.x)
+    }
+    await button('День').click()
+    await expect(page.locator('.schedule-workspace__main')).toHaveAttribute('data-view', 'day')
+    await button('Список').click()
+    await expect(page.locator('.schedule-workspace__main')).toHaveAttribute('data-view', 'list')
+    await button('Месяц').click()
+    await expect(page.locator('.schedule-day').first()).toBeVisible()
+    await expect.poll(() => page.locator('.schedule-day').count()).toBeGreaterThan(27)
+    await button('Неделя').click()
+    await button('Вся команда').click()
+    await expect(button('Мои смены')).toBeVisible()
+    await fits()
+    await button('Разделы расписания').click()
+    await button('Настроить Excel').click()
+    await expect(page.locator('.team-notice')).toContainText('тарифа')
+    await expect(page.locator('.report-dialog')).toHaveCount(0)
+    await button('Главная').click()
     await expect(page.locator('.listBack')).toHaveCount(0)
     await button('Ещё').click()
     await expect(page.locator('.placeCard')).toContainText('Маяк')

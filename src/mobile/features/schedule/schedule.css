@@ -1,0 +1,785 @@
+#flow.work:has(.sc-app) {
+  max-width: 1120px;
+}
+#flow .sc-app {
+  position: relative;
+  display: block;
+  padding: 0 0 20px;
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+  --theme-surface: var(--card);
+  --theme-border: var(--hair);
+  --theme-muted: var(--sub);
+  --theme-text: var(--ink);
+  --theme-accent: var(--a);
+  --theme-accent-bg: var(--tint);
+}
+#flow .sc-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+#flow .sc-tools button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  color: var(--a);
+  height: 40px;
+}
+#flow .sc-tools .sc-menu {
+  border-radius: 50%;
+  background: var(--card);
+  width: 40px;
+  justify-content: center;
+  margin-left: auto;
+}
+#flow .sc-app:has(.schedule-controls) .sc-tools {
+  position: absolute;
+  right: 0;
+  top: 2px;
+  z-index: 3;
+}
+#flow .sc-app:has(.schedule-controls .sc-scope):has(.schedule-header-actions) .sc-tools {
+  right: 48px;
+}
+#flow .sc-app .sc-links {
+  background: var(--card);
+  border-radius: 18px;
+  padding: 10px;
+  margin-bottom: 12px;
+}
+#flow .sc-app:has(.schedule-controls) .sc-links {
+  margin-top: 50px;
+}
+#flow .sc-links .schedule-module-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+  gap: 4px;
+  width: 100%;
+  overflow: visible;
+}
+#flow .sc-links .schedule-tab-label {
+  clip-path: none;
+  position: static;
+  width: auto;
+  height: auto;
+  white-space: normal;
+  font-size: 13px;
+}
+#flow .sc-links .timesheet-excel {
+  padding: 8px 0 0;
+}
+#flow .sc-app .schedule-section-header .schedule-navigation {
+  display: none;
+}
+#flow .sc-app .schedule-page:has(.schedule-controls) .schedule-section-header {
+  display: block;
+  margin: 0 0 6px;
+}
+#flow .sc-app .schedule-page:has(.schedule-controls) .schedule-section-heading {
+  display: flex;
+  flex-flow: row nowrap;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  gap: 0;
+  margin: 0;
+}
+#flow .sc-app .schedule-section-heading h1 {
+  font-size: clamp(23px, 7vw, 28px);
+  font-weight: 720;
+  letter-spacing: -1px;
+  margin: 0;
+  text-align: left;
+  color: var(--ink);
+}
+#flow .sc-app .schedule-section-heading p,
+#flow .sc-app .schedule-header-actions .app-primary svg {
+  display: none;
+}
+#flow .sc-app .schedule-page .workspace-page-heading__actions {
+  width: 40px;
+  flex: none;
+}
+#flow .sc-app .schedule-page .schedule-header-actions .app-primary {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 50%;
+  background: var(--solid);
+  color: var(--on);
+  font-size: 0;
+  gap: 0;
+  padding: 0;
+}
+#flow .sc-app .schedule-page .schedule-header-actions .app-primary:after {
+  content: '+';
+  font-size: 24px;
+  font-weight: 400;
+}
+#flow .sc-app .schedule-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 38px;
+  align-items: center;
+  gap: 9px 7px;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0 0 10px;
+}
+#flow .sc-app .schedule-point-filter {
+  grid-area: 1/1;
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+  align-items: center;
+}
+#flow .sc-app .schedule-point-filter > span:first-child {
+  display: none;
+}
+#flow .sc-app .schedule-point-filter .staffly-select {
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+}
+#flow .sc-app .schedule-point-filter button {
+  background: none;
+  border: none;
+  padding: 0 4px;
+  color: var(--ink);
+  font-size: 14px;
+}
+#flow .sc-app .sc-scope,
+#flow .sc-app .schedule-today {
+  background: var(--tint);
+  color: var(--a);
+  font-size: 13px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 11px;
+}
+#flow .sc-app .sc-scope {
+  grid-area: 1/2;
+}
+#flow .sc-app .schedule-display-options {
+  grid-area: 1/3;
+}
+#flow .sc-app .schedule-display-options summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  border: 0;
+  border-radius: 50%;
+  height: 38px;
+  min-height: 38px;
+  width: 38px;
+  padding: 0;
+  color: var(--a);
+}
+#flow .sc-app .schedule-display-options summary > * {
+  display: none;
+}
+#flow .sc-app .schedule-display-options summary:after {
+  content: '';
+  display: block;
+  width: 19px;
+  height: 19px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z'/%3E%3C/svg%3E")
+    center/contain;
+}
+#flow .sc-app .schedule-mode-switch {
+  grid-area: 2/1/3/-1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  border-radius: 14px;
+  padding: 4px;
+  background: var(--hair);
+  min-width: 0;
+}
+#flow .sc-app .schedule-mode-switch button {
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 13px;
+  min-height: 36px;
+  border-radius: 10px;
+}
+#flow .sc-app .schedule-mode-switch button[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--ink);
+}
+#flow .sc-app .schedule-toolbar {
+  grid-area: 3/1/4/-1;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+#flow .sc-app .schedule-today {
+  order: 4;
+  margin-left: 6px;
+}
+#flow .sc-app .schedule-toolbar__arrow {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--a);
+  border: none;
+  flex: none;
+}
+#flow .sc-app .schedule-toolbar__arrow:nth-of-type(3) {
+  order: 3;
+}
+#flow .sc-app .schedule-toolbar h2 {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  white-space: normal;
+  font-size: 16px;
+}
+#flow .sc-app .schedule-workspace {
+  display: block;
+}
+#flow .sc-app .schedule-workspace__main {
+  border: none;
+  background: none;
+  min-height: 0;
+}
+#flow .sc-app .schedule-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: auto;
+  gap: 2px;
+  background: var(--card);
+  border: 0;
+  border-radius: 18px;
+  padding: 8px 6px;
+  min-width: 0;
+}
+#flow .sc-app .schedule-calendar__weekday {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 24px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--sub);
+}
+#flow .sc-app .schedule-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  min-width: 0;
+  min-height: 46px;
+  height: auto;
+  padding: 3px;
+  gap: 4px;
+  border-radius: 12px;
+  color: var(--ink);
+}
+#flow .sc-app .schedule-day__number {
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  height: auto;
+  padding: 0;
+}
+#flow .sc-app .schedule-day[aria-pressed='true'] {
+  background: var(--a);
+  color: var(--card);
+}
+#flow .sc-app .schedule-day__mobile,
+#flow .sc-app .schedule-day__shifts {
+  display: none;
+}
+#flow .sc-app .schedule-day:after {
+  content: '';
+  border-radius: 50%;
+  width: 5px;
+  height: 5px;
+}
+#flow .sc-app .schedule-day:has(.schedule-day__count):after {
+  background: currentColor;
+}
+#flow .sc-app .schedule-day-preview {
+  display: block;
+  position: static;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 18px 0;
+  max-height: none;
+}
+#flow .sc-app .schedule-preview-list,
+#flow .sc-app .schedule-empty {
+  background: var(--card);
+  border-radius: 18px;
+  overflow: hidden;
+}
+#flow .sc-app .schedule-preview-shift {
+  border-bottom: 1px solid var(--hair);
+  padding: 12px;
+  font-size: 14px;
+}
+#flow .sc-app .schedule-mobile-hint {
+  display: none;
+}
+.team-open :is(.schedule-shift-dialog, .report-dialog, .day-schedule-dialog) {
+  background: var(--bg);
+  color: var(--ink);
+}
+.team-open
+  :is(
+    .shift-form__identity,
+    .shift-form__timeline,
+    .report-sidebar,
+    .report-preview,
+    .report-custom-filters,
+    .report-editor
+  ) {
+  background: var(--card);
+  border-radius: 18px;
+  border: 0;
+  padding: 14px;
+  min-width: 0;
+}
+.team-open :is(.report-dialog, .schedule-shift-dialog) :is(.app-primary, .app-secondary) {
+  border-radius: 14px;
+  min-height: 44px;
+}
+@media (max-width: 700px) {
+  .team-open :is(.report-dialog, .schedule-shift-dialog) {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    max-width: 100%;
+    border-radius: 0;
+  }
+  .team-open .report-dialog :is(.report-standard-layout, .report-custom-layout) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .team-open .report-dialog .report-body {
+    overflow: auto;
+  }
+  .team-open .report-dialog :is(.report-sidebar, .report-preview) {
+    max-height: none;
+    overflow: visible;
+  }
+  .team-open .shift-form__identity {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 720px) {
+  #flow .sc-app .schedule-workspace:has(.schedule-calendar) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(270px, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+  #flow .sc-app .schedule-day-preview {
+    margin: 0;
+  }
+}
+#flow .sc-app .schedule-day--selected,
+#flow .sc-app .schedule-day--selected .schedule-day__number {
+  background: var(--a);
+  color: var(--card);
+}
+#flow .sc-app .schedule-day--selected:after {
+  background: var(--card);
+}
+#flow .sc-app .schedule-page .schedule-day--outside:not(.schedule-day--selected) {
+  opacity: 0.6;
+}
+#flow .sc-app:has(.schedule-controls) .sc-links {
+  margin: 0 0 12px;
+}
+#flow .sc-app:has(.schedule-controls):has(.sc-links) {
+  padding-top: 50px;
+}
+#flow .sc-app .schedule-controls .schedule-toolbar {
+  padding: 0;
+  margin: 0;
+}
+#flow .sc-app .schedule-point-filter:before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 18px;
+  background: var(--a);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0'/%3E%3C/svg%3E")
+    center/contain;
+}
+.team-open .schedule-modal .request-modal:is(.sc-report, .schedule-shift-dialog) {
+  height: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  border: 0;
+}
+.team-open .sc-report .sc-report-top {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+  text-align: center;
+  padding: 8px 16px;
+}
+.team-open .sc-report .sc-report-top button,
+.team-open .sc-report-content > button:not(.app-primary) {
+  color: var(--a);
+  background: none;
+  border: 0;
+  min-height: 44px;
+  font-size: 14px;
+}
+.team-open .sc-report .sc-report-top button {
+  text-align: left;
+}
+.team-open .sc-report .sc-report-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 17px 30px;
+  max-width: 900px;
+  margin: auto;
+}
+.team-open .sc-report .sc-report-content h3 {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--sub);
+}
+.team-open .sc-report-content > section {
+  padding: 0 14px;
+  background: var(--card);
+  border-radius: 18px;
+  min-width: 0;
+}
+.team-open .sc-report-content .report-period {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 0 0;
+}
+.team-open .sc-report-content small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+  margin: 6px 0 0;
+}
+.team-open .sc-report-content section > small {
+  margin: 0 0 14px;
+}
+.team-open .sc-report-content details + details {
+  border-top: 1px solid var(--hair);
+}
+.team-open .sc-report-content summary {
+  padding: 19px 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: 16px;
+  font-weight: 560;
+}
+.team-open .sc-report-content section summary:after {
+  content: '›';
+  font-size: 22px;
+  font-weight: 400;
+  position: absolute;
+  top: 15px;
+  right: 2px;
+  color: var(--a);
+}
+.team-open .sc-report-content section summary {
+  position: relative;
+  padding-right: 24px;
+}
+.team-open .sc-report-content details[open] summary:after {
+  transform: rotate(90deg);
+}
+.team-open .sc-report-content details[open] {
+  padding-bottom: 14px;
+}
+.team-open .sc-report-content .sc-preview > summary {
+  text-align: center;
+  color: var(--a);
+  font-size: 14px;
+  padding: 10px;
+}
+.team-open .sc-report-content > .app-primary {
+  width: 100%;
+  min-height: 52px;
+  font-size: 16px;
+  border-radius: 16px;
+}
+.team-open .sc-report-content > .app-primary svg {
+  display: none;
+}
+.team-open .sc-report-content :is(.report-templates, .report-editor, .report-employees) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 100%;
+  padding: 8px 0;
+}
+.team-open .sc-report-content .report-workbook {
+  max-width: 100%;
+  min-height: 270px;
+  overflow: auto;
+}
+.team-open .sc-report-content .report-points {
+  max-height: 300px;
+  overflow: auto;
+}
+.team-open .schedule-shift-dialog .shift-form__identity .shift-form__location {
+  order: -1;
+  background: none;
+  border: 0;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--hair);
+}
+.team-open .schedule-shift-dialog .shift-form__fields .shift-form__timeline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.team-open .schedule-shift-dialog .shift-form__timeline fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  border: none;
+  padding: 0;
+}
+.team-open .schedule-shift-dialog .shift-form__timeline-arrow {
+  display: none;
+}
+.team-open .schedule-shift-dialog .shift-form__selectors,
+.team-open .schedule-shift-dialog .shift-form__batch-toggle {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 14px;
+}
+@media (min-width: 720px) {
+  .team-open .schedule-modal .request-modal:is(.sc-report, .schedule-shift-dialog) {
+    max-height: 94%;
+    border-radius: 24px;
+    width: min(94vw, 900px);
+  }
+}
+
+.team-open .sc-report .sc-report-top button {
+  width: auto;
+  white-space: nowrap;
+  display: block;
+  padding: 0;
+}
+.team-open .schedule-shift-dialog .shift-form .sc-form-heading {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+  text-align: center;
+  padding: 10px 16px;
+  background: var(--bg);
+  border: none;
+}
+.team-open .schedule-shift-dialog .sc-form-heading > div {
+  grid-column: 2;
+  grid-row: 1;
+}
+.team-open .schedule-shift-dialog .sc-form-heading h2 {
+  font-size: 16px;
+}
+.team-open .schedule-shift-dialog .sc-form-heading > button {
+  grid-column: 1;
+  grid-row: 1;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--a);
+  width: auto;
+  justify-content: flex-start;
+  background: none;
+}
+.team-open .schedule-shift-dialog .sc-form-heading p {
+  display: none;
+}
+.team-open .schedule-shift-dialog .shift-form .shift-form__body {
+  background: var(--bg);
+  padding: 10px 16px 20px;
+}
+.team-open .schedule-shift-dialog .shift-form .shift-form__fields {
+  background: none;
+  gap: 8px;
+  padding: 0;
+}
+.team-open
+  .schedule-shift-dialog
+  .shift-form
+  .shift-form__fields
+  > :is(
+    .shift-form__wide,
+    .planning-checkbox,
+    .shift-form__selectors,
+    .shift-form__timeline,
+    .shift-form__identity
+  ) {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+.team-open .schedule-shift-dialog .shift-form__fields .shift-form__identity {
+  gap: 10px;
+}
+.team-open .sc-report .report-body .report-controls {
+  padding: 0;
+}
+#flow .sc-app .schedule-toolbar h2 {
+  display: block;
+  text-align: center;
+}
+#flow .sc-app .schedule-calendar__weekday {
+  color: var(--sub);
+}
+#flow .sc-app .schedule-calendar__weekday:is(:nth-child(6), :nth-child(7)) {
+  color: var(--a);
+}
+#flow.work .rootScreen:has(.sc-tools[data-inner]) > .workspace-line {
+  display: none;
+}
+#flow .sc-app .sc-tools[data-inner] {
+  display: grid;
+  grid-template-columns: 24% 52% 24%;
+  align-items: center;
+  text-align: center;
+  gap: 0;
+}
+#flow .sc-tools[data-inner] strong {
+  font-size: 15px;
+  grid-column: 2;
+}
+#flow .sc-tools[data-inner] .sc-back {
+  padding: 0;
+  gap: 0;
+  font-size: 14px;
+}
+#flow .sc-tools[data-inner] .sc-menu {
+  background: none;
+}
+#flow .sc-app:has(.sc-tools[data-inner]) .schedule-section-heading > div:first-child {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+#flow
+  .sc-app:has(.sc-tools[data-inner])
+  .schedule-section-header:not(:has(.workspace-page-heading__actions)) {
+  display: none;
+}
+#flow .sc-app .sc-settings,
+#flow .sc-links .timesheet-excel button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  background: var(--tint);
+  border-radius: 14px;
+  border: none;
+  color: var(--a);
+  font-size: 14px;
+  width: 100%;
+  margin-top: 8px;
+}
+#flow .sc-links .timesheet-excel {
+  display: block;
+  width: 100%;
+  padding: 0;
+}
+#flow .sc-app .work-time-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  background: var(--card);
+  border-radius: 18px;
+  border: 0;
+  padding: 14px 2px;
+}
+#flow .sc-app .work-time-totals article {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  padding: 0 3px;
+  text-align: center;
+  min-width: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+#flow .sc-app .work-time-totals article + article {
+  border-left: 1px solid var(--hair);
+}
+#flow .sc-app .work-time-totals article strong {
+  order: -1;
+  font-size: 17px;
+}
+#flow .sc-app .work-time-totals article span {
+  font-size: 12px;
+}
+#flow .sc-app .work-time-totals article small {
+  font-size: 11px;
+}
+#flow
+  .sc-app
+  :is(
+    .statistics-filters,
+    .statistics-month,
+    .statistics-sort,
+    .statistics-table__row,
+    .planning-option,
+    .planning-empty,
+    .schedule-empty
+  ) {
+  border-radius: 18px;
+  background: var(--card);
+  border: 0;
+  padding: 12px;
+  min-width: 0;
+}
+#flow .sc-app .team-notice {
+  position: fixed;
+  bottom: calc(90px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  border: 0;
+  width: max-content;
+  max-width: 90vw;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--solid);
+  color: var(--on);
+  font-size: 14px;
+}

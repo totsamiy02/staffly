@@ -7,9 +7,11 @@ import AnimatedOverlay from '../../../../component/ui/modal/animated-overlay.tsx
 
 const ReportDialog = lazy(() => import('../reports/report-dialog.tsx'))
 
-export default function TimesheetReports({ organization, month, compact = false }: {
+export default function TimesheetReports({ organization, month, mobile=false,onTimesheet, compact = false }: {
   organization: OrganizationSummary
   month: string
+  mobile?:boolean
+  onTimesheet?:()=>void
   compact?: boolean
 }) {
   const subscription = useSubscription()
@@ -36,7 +38,7 @@ export default function TimesheetReports({ organization, month, compact = false 
         <AnimatedOverlay variant="modal" dismissible={!busy} onClose={() => setOpen(false)}>
           {close => (
             <Suspense fallback={<Skeleton label="Загружаем отчёт…" variant="page" className="route-loading" />}>
-              <ReportDialog organization={organization} month={month} onClose={close} onBusy={setBusy} />
+              <ReportDialog mobile={mobile} onTimesheet={onTimesheet} organization={organization} month={month} onClose={close} onBusy={setBusy} />
             </Suspense>
           )}
         </AnimatedOverlay>

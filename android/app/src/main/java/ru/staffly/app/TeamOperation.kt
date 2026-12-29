@@ -2,14 +2,18 @@ package ru.staffly.app
 
 import org.json.JSONObject
 
-// Only these employee operations may use the native session.
+// Only these employee and schedule operations may use the native session.
 internal class TeamOperation(input: JSONObject) {
     val path = input.getString("resource")
     val verb = input.getString("verb")
     val body = if (verb == "GET") null else input.optJSONObject("body") ?: JSONObject()
 
     init {
+        if (verb == "XLSX") throw ApiFailure(400, "Выберите файл для сохранения.")
         validateTeamRoute(verb, path)
+        if (path.substringBefore('?').endsWith("/member-actions") && body?.optString("kind") != "POSITION") {
+            throw ApiFailure(400, "Доступно только назначение должности.")
+        }
     }
 }
 
@@ -18,15 +22,30 @@ internal fun validateTeamRoute(verb: String, path: String) {
     val org = "organizations/$id"
     val member = "members/$id"
     val correction = "schedule/shifts/$id/time-correction"
+    if (verb == "GET" && Regex("$org/member-actions/candidates[?]kind=POSITION&targetId=$id&search=[a-zA-Z0-9%+_.~*-]*(?:&locationId=$id)?").matches(path)) return
+    val month = "[0-9]{4}-(?:0[1-9]|1[0-2])"
+    val draft = "schedule/drafts/$id"
+    val reports = "statistics/reports"
+    val sheet = "schedule/timesheets/$month"
+    val schedule = when (verb) {
+        "GET" -> "schedule(?:/(?:history|mine/upcoming|team-settings|demand|coverage|offer-settings|offer-candidates/$id|offers(?:/$id)?|drafts|discussions))?|$draft(?:/validation)?|$sheet|absences|(?:me|$member)/work-time|statistics/work-time|$reports/(?:options|exports/(?:request/)?$id)"
+        "POST" -> "member-actions|shifts(?:/batch|/$id/(?:cancel|actual))?|absences/(?:sick|report|$id/cancel)|schedule/(?:positions|templates|shifts/$id/attendance|offers(?:/$id/action)?|partial-offers|demand/versions|drafts)|$draft/(?:proposals|action|response|comments(?:/$id)?)|$sheet/action|$reports/(?:members|preview|export|templates)"
+        "PATCH" -> "(?:absences|shifts)/$id|schedule/(?:positions|templates)/$id|$draft"
+        "PUT" -> "schedule/(?:offer-settings|team-settings|workload|demand/(?:dates|exception))|$reports/templates/$id"
+        "DELETE" -> "$reports/templates/$id"
+        "XLSX" -> "$reports/exports/$id/content|$sheet/versions/[1-9][0-9]*/content"
+        else -> throw ApiFailure(400, "Неизвестная операция.")
+    }
     val suffix = when (verb) {
         "GET" -> "(?:/(?:availability-members|availability/$id(?:/history)?|availability-shifts/$id/candidates|requests/$id(?:/reviewer-candidates|/task-assignee)?|members|locations|access/roles|schedule/planning|invitations|shifts/$id|$correction|$member/(?:access|profile|personnel|departure(?:/candidates)?)))?"
         "POST" -> "/(?:availability/$id(?:/preview)?|availability-shifts/$id|requests/$id/(?:approve|reject|respond|cancel|transfer-review|task-assignee|return|amend|submit)|locations/$id/members|invitations/(?:code|email|$id/resend)|$member/departure|$correction)"
         "PUT" -> "/$member/(?:access|positions)"
         "PATCH" -> "/$member/personnel"
         "DELETE" -> "/invitations/$id"
+        "XLSX" -> "/(?:$schedule)"
         else -> throw ApiFailure(400, "Неизвестная операция.")
     }
-    if (!Regex("$org$suffix(?:[?][a-zA-Z0-9%&=+_.~*-]*)?").matches(path)) {
-        throw ApiFailure(400, "Недоступная операция с сотрудниками.")
+    if (!Regex("$org(?:$suffix|/(?:$schedule))(?:[?][a-zA-Z0-9%&=+_.~*-]*)?").matches(path)) {
+        throw ApiFailure(400, "Недоступная операция.")
     }
 }

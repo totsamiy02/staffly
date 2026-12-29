@@ -13,7 +13,7 @@ function readIntent(key: string, userId: string, organizationId: string): Intent
     return value && value.userId === userId && value.organizationId === organizationId && uuid.test(value.requestKey) && (!value.job || uuid.test(value.job.id)) && isCurrentTabRecord(value.createdAt, 'report') && value.input && typeof value.input === 'object' ? value : null
   } catch { return null }
 }
-export function useReportExport(organizationId: string) {
+export function useReportExport(organizationId: string, mobile = false) {
   const { user, apiRequest, downloadFile } = useAuth()
   const userId = user?.id ?? '', key = 'staffly:report-job:' + userId + ':' + organizationId
   const [intent, setIntent] = useState<Intent | null>(() => readIntent(key, userId, organizationId))
@@ -40,7 +40,7 @@ export function useReportExport(organizationId: string) {
     if (!uuid.test(job.id)) { setState({ phase: 'failed', message: 'Некорректный ответ сервера.' }); return }
     if (intent.job?.id !== job.id) setIntent(current => current ? { ...current, job } : null)
     if (job.status === 'FAILED'||job.status === 'CANCELLED') setState({ phase: 'failed', message: job.message ?? 'Выгрузка не завершена. Параметры сохранены, можно повторить.', errorId: job.errorId ?? job.id, jobId: job.id })
-    else if (job.status === 'READY') setState({ phase: 'ready', message: 'Отчёт за ' + intent.input.from + ' — ' + intent.input.to + (recoverable ? ' готов к скачиванию.' : ' готов. Скачайте файл перед закрытием: номер операции не сохраняется в браузере.'), jobId: job.id })
+    else if (job.status === 'READY') setState({ phase: 'ready', message: 'Отчёт за ' + intent.input.from + ' — ' + intent.input.to + (recoverable ? ' готов к скачиванию.' : ' готов. Скачайте файл перед закрытием: номер операции не сохраняется.'), jobId: job.id })
     else setState({ phase: job.status === 'PENDING' ? 'queued' : 'running', message: recoverable ? 'Можно закрыть окно. При следующем открытии состояние восстановится в этой вкладке.' : 'Браузер не сохраняет номер операции. Оставьте окно открытым до скачивания файла.', jobId: job.id })
   }, [query.data, query.dataUpdatedAt, submitting, intent, recoverable])
   useEffect(() => {
@@ -68,7 +68,7 @@ export function useReportExport(organizationId: string) {
     lock.current = true; setState({ phase: 'downloading', jobId: job.id })
     try {
       await downloadFile(base + '/exports/' + job.id + '/content', 'Staffly_' + intent!.input.from + '_' + intent!.input.to + '.xlsx')
-      if (mounted.current) setState({ phase: 'completed', message: 'Файл передан браузеру. При необходимости его можно скачать ещё раз.', jobId: job.id })
+      if (mounted.current) setState({ phase: 'completed', message: mobile ? 'Файл сохранён.' : 'Файл передан браузеру. При необходимости его можно скачать ещё раз.', jobId: job.id })
     } catch (failure) {
       const error = failure as Error & { errorId?: string }
       if (mounted.current) setState({ phase: 'paused', message: error.message, errorId: error.errorId, jobId: job.id })
