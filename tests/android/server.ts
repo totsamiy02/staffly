@@ -1,3 +1,4 @@
+import selfExitWorkRouter from '../../src/server/organizations/self-exit-work-routes.ts'
 import memberBulkRouter from '../../src/server/organizations/member-bulk-routes.ts'
 import reportRouter from '../../src/server/schedule/reports/report-routes.ts'
 import timesheetRouter from '../../src/server/schedule/timesheets/routes.ts'
@@ -76,6 +77,7 @@ export async function testServer(port = 0, providerEmail?: string) {
     timesheetRouter,
     teamPlanningRouter,
     memberBulkRouter,
+    selfExitWorkRouter,
     availabilityRouter,
     requestsRouter,
   )

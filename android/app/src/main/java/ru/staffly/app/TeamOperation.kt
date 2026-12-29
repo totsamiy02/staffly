@@ -24,12 +24,13 @@ internal fun validateTeamRoute(verb: String, path: String) {
     val correction = "schedule/shifts/$id/time-correction"
     if (verb == "GET" && Regex("$org/member-actions/candidates[?]kind=POSITION&targetId=$id&search=[a-zA-Z0-9%+_.~*-]*(?:&locationId=$id)?").matches(path)) return
     val month = "[0-9]{4}-(?:0[1-9]|1[0-2])"
+    val exit = "self-exits/$id"
     val draft = "schedule/drafts/$id"
     val reports = "statistics/reports"
     val sheet = "schedule/timesheets/$month"
     val schedule = when (verb) {
-        "GET" -> "schedule(?:/(?:history|mine/upcoming|team-settings|demand|coverage|offer-settings|offer-candidates/$id|offers(?:/$id)?|drafts|discussions))?|$draft(?:/validation)?|$sheet|absences|(?:me|$member)/work-time|statistics/work-time|$reports/(?:options|exports/(?:request/)?$id)"
-        "POST" -> "member-actions|shifts(?:/batch|/$id/(?:cancel|actual))?|absences/(?:sick|report|$id/cancel)|schedule/(?:positions|templates|shifts/$id/attendance|offers(?:/$id/action)?|partial-offers|demand/versions|drafts)|$draft/(?:proposals|action|response|comments(?:/$id)?)|$sheet/action|$reports/(?:members|preview|export|templates)"
+        "GET" -> "$exit(?:/$id/candidates)?|schedule(?:/(?:history|mine/upcoming|team-settings|demand|coverage|offer-settings|offer-candidates/$id|offers(?:/$id)?|drafts|discussions))?|$draft(?:/validation)?|$sheet|absences|(?:me|$member)/work-time|statistics/work-time|$reports/(?:options|exports/(?:request/)?$id)"
+        "POST" -> "$exit/shifts/$id|member-actions|shifts(?:/batch|/$id/(?:cancel|actual))?|absences/(?:sick|report|$id/cancel)|schedule/(?:positions|templates|shifts/$id/attendance|offers(?:/$id/action)?|partial-offers|demand/versions|drafts)|$draft/(?:proposals|action|response|comments(?:/$id)?)|$sheet/action|$reports/(?:members|preview|export|templates)"
         "PATCH" -> "(?:absences|shifts)/$id|schedule/(?:positions|templates)/$id|$draft"
         "PUT" -> "schedule/(?:offer-settings|team-settings|workload|demand/(?:dates|exception))|$reports/templates/$id"
         "DELETE" -> "$reports/templates/$id"

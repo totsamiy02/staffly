@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { prisma } from '../../src/server/db.ts'
 import { passwordHash } from '../../src/server/auth/passwords.ts'
+import { previewSelfExit, leaveOrganization } from '../../src/server/organizations/self-exit-service.ts'
 import { testServer } from './server.ts'
 
 test('Installed debug APK on a dedicated test emulator', async (t) => {
@@ -104,6 +105,12 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await button('Добавить смену').click()
     await page.locator('.shift-form__fields').waitFor()
     await snap('schedule-create')
+    await page.locator('.shift-form .employee-picker button[role=combobox]').click()
+    const search = page.getByLabel('Поиск сотрудника', { exact: true })
+    await search.fill('никого-нет-123')
+    await page.locator('.staffly-select__empty').waitFor()
+    await search.fill('demo')
+    await page.locator('.staffly-select__options [role=option]').filter({ hasText: 'demo' }).first().click()
     const pause = page.getByLabel('Перерыв, мин')
     await pause.fill('600')
     await button('Создать смену').click()
@@ -154,6 +161,14 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
         .filter({ hasText: heading })
         .waitFor({ state: 'attached' })
       await page.locator('.sc-app > section').first().waitFor()
+      if (file === 'timesheet') {
+        await page.locator('.sheet-tools').getByText('Правила расчёта').waitFor()
+        await page.locator('.sheet-tools').getByText('Настроить Excel').waitFor()
+      }
+      if (file === 'statistics') {
+        await page.locator('.work-time-breakdown summary').click()
+        await page.getByText('Отклонение по подтверждённым').waitFor()
+      }
       await snap('schedule-' + file)
       assert.equal(
         await page
@@ -174,6 +189,44 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
       .waitFor()
     await page.locator('.sc-back').click()
     await page.locator('.schedule-day').first().waitFor()
+    const former = await prisma.user.create({ data: { email: 'former@example.test' } })
+    const departing = await prisma.organizationMember.create({
+      data: { organizationId: org.id, userId: former.id },
+    })
+    await prisma.locationMember.create({
+      data: { organizationId: org.id, memberId: departing.id, locationId: location.id },
+    })
+    const start = new Date(Date.now() + 7 * 86400000)
+    const orphan = await prisma.workShift.create({
+      data: {
+        organizationId: org.id,
+        locationId: location.id,
+        memberId: departing.id,
+        createdByMemberId: (
+          await prisma.organizationMember.findFirstOrThrow({
+            where: { userId: user.id, organizationId: org.id },
+          })
+        ).id,
+        scheduledStartAt: start,
+        scheduledEndAt: new Date(+start + 3600000),
+      },
+    })
+    const departure = await previewSelfExit(former.id, org.id)
+    await leaveOrganization(former.id, org.id, departure.employmentPeriodId)
+    await button('Следующий период').click()
+    await page.locator('.unassigned-shifts-notice a').click()
+    await button('Подобрать замену').click()
+    await page.locator('.self-exit-search input').fill('Белова')
+    await page.locator('.self-exit-candidates label').filter({ hasText: 'Белова' }).click()
+    await snap('schedule-replacement')
+    await button('Назначить').click()
+    await page.getByText('Смен, требующих замены, нет.').waitFor()
+    const replaced = await prisma.workShift.findUniqueOrThrow({ where: { id: orphan.id } })
+    assert.equal(replaced.memberId, member.id)
+    assert.equal(replaced.status, 'SCHEDULED')
+    assert.equal(replaced.selfExitId, null)
+    await page.keyboard.press('Escape')
+    await page.locator('.left-shifts-list').waitFor({ state: 'detached' })
     await button('Главная').click()
     await page.locator('.workspace-line .plan').click()
     await snap('tariff')
@@ -218,11 +271,14 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
           await button('К сменам').click()
           await page.getByText('2. Смены').waitFor()
           await snap('shifts-' + theme)
+          await button('Отменить все доступные').click()
+          await page.getByLabel('Причина отмены смен').fill('Проверка последствий ухода')
           await button('К проверке').click()
           await page.getByText('3. Итоговая проверка').waitFor()
           await snap('review-' + theme)
         }
         await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+        if (file === 'exclude') await button('Выйти без сохранения').click()
         await page.locator(selector).waitFor({ state: 'detached' })
       }
       await page.locator('.member-profile-trigger').filter({ hasText: 'Белова' }).click()

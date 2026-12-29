@@ -88,6 +88,8 @@ it('statistics, previews, Excel data and timesheet share facts, missing marks an
   assert.equal(stats.period?.estimatedMinutes, 1050);
   assert.equal(stats.period?.workedMinutes, 510);
   assert.equal(stats.period?.confirmedShifts, 2);
+  assert.equal(stats.period?.confirmedPlanMinutes, 1080);
+  assert.equal(stats.period?.unconfirmedShifts, 1);
   assert.equal(stats.period?.pendingShifts, 1);
   assert.equal(stats.history.find(row => row.id === pending.id)?.actualMinutes, null);
   let report = await f.report();

@@ -125,6 +125,22 @@ describe('optional demand and draft schedule lifecycle',{concurrency:false},()=>
     await assert.rejects(at(()=>team.getDraft(people.alien.id,org,d.id)),code('ORGANIZATION_NOT_FOUND'))
     await assert.rejects(at(()=>team.getDraft(owner(),org,d.id),second),code('DRAFT_NOT_FOUND'))
   })
+  it('removes only the new proposal and preserves the published shift',async()=>{
+    const day='2038-02-20'
+    const original=await at(()=>createShift(owner(),org,input(day)))
+    const draft=await makeDraft(true,day)
+    await propose(draft.id,[input(addDays(day,1))])
+    const view=await detail(draft.id)
+    const added=view.proposals.find(p=>p.kind==='CREATE')
+    assert.ok(added)
+    const remove=schema.draftProposalBody.parse({revision:view.revision,kind:'REMOVE',proposalId:added.id})
+    await assert.rejects(at(()=>team.changeDraftProposals(people.alien.id,org,draft.id,remove)),code('ORGANIZATION_NOT_FOUND'))
+    await at(()=>team.changeDraftProposals(owner(),org,draft.id,remove))
+    const result=await detail(draft.id)
+    assert.equal(result.counts.create,0)
+    assert.deepEqual(result.shifts.map(s=>s.id),[original.id])
+    assert.equal((await prisma.workShift.findUniqueOrThrow({where:{id:original.id}})).status,'SCHEDULED')
+  })
   it('loads current shifts without duplicates and empty drafts never cancel unspecified shifts',async()=>{
     const day='2038-03-01',s=await at(()=>createShift(owner(),org,input(day))),d=await makeDraft(true,day)
     const view=await detail(d.id);assert.equal(view.proposals[0].kind,'KEEP');assert.equal(view.shifts.filter(s=>s.id===view.proposals[0].sourceShiftId).length,1)

@@ -9,10 +9,14 @@ type Metrics = {
   estimatedMinutes: number;
   workedMinutes: number;
   confirmedShifts: number;
+  confirmedPlanMinutes?: number;
+  unconfirmedShifts?: number;
 };
 
 export function WorkTimeTotals({ metrics }: { metrics?: Metrics | null }) {
-  return <div className="work-time-totals">
+  const remaining = metrics ? metrics.estimatedMinutes - metrics.workedMinutes : 0;
+  const delta = metrics && metrics.confirmedPlanMinutes != null ? metrics.workedMinutes - metrics.confirmedPlanMinutes : null;
+  return <><div className="work-time-totals">
     <article>
       <span>По плану</span>
       <strong>{formatDuration(metrics?.plannedMinutes ?? 0)}</strong>
@@ -27,7 +31,18 @@ export function WorkTimeTotals({ metrics }: { metrics?: Metrics | null }) {
       <strong>{confirmedDuration(metrics?.workedMinutes ?? 0, metrics?.confirmedShifts ?? 0)}</strong>
       <small>Результатов: {metrics?.confirmedShifts ?? 0}</small>
     </article>
-  </div>;
+  </div>
+    {metrics && <details className="work-time-breakdown">
+      <summary>Как рассчитаны часы</summary>
+      <dl>
+        <div><dt>Подтверждённые смены · {metrics.confirmedShifts}</dt><dd>{formatDuration(metrics.workedMinutes)}</dd></div>
+        <div><dt>Без подтверждения{metrics.unconfirmedShifts != null && ` · ${metrics.unconfirmedShifts}`}</dt><dd>{formatDuration(remaining)}</dd></div>
+        <div><dt>Оценка за период</dt><dd>{formatDuration(metrics.estimatedMinutes)}</dd></div>
+        {delta !== null && <div><dt>Отклонение по подтверждённым</dt><dd>{delta < 0 ? '−' : delta > 0 ? '+' : ''}{formatDuration(Math.abs(delta))}</dd></div>}
+      </dl>
+      <p>Без отметок берём часы по плану. При одной отметке недостающее время берём из расписания. Перерывы входят в расчёт. Отменённые смены и смены без сотрудника не учитываются.</p>
+    </details>}
+  </>;
 }
 
 export function WorkTimeRulesButton() {

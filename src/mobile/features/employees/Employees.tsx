@@ -31,6 +31,7 @@ const Availability = lazy(() => import('../../../pages/app/schedule/availability
 const Request = lazy(() =>
   import('../../../pages/app/requests/request-drawer').then((module) => ({ default: module.RequestDrawer })),
 )
+const SelfExitWorkspace = lazy(() => import('../../../pages/app/organizations/self-exit-work'))
 const Schedule = lazy(() => import('../schedule/Schedule'))
 type Props = {
   user: Identity
@@ -218,7 +219,10 @@ function Directory({
               <MemberProfileProvider mobile organization={data}>
                 <Suspense fallback={<p role="status">Загрузка…</p>}>
                   {calendar ? (
-                    <Schedule organization={data} />
+                    <>
+                      <Schedule organization={data} />
+                      {params.has('selfExit') && <SelfExitWorkspace organization={data} shiftsOnly />}
+                    </>
                   ) : (
                     <OrganizationMembers organization={data} mobile />
                   )}

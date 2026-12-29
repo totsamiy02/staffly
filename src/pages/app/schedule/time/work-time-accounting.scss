@@ -40,3 +40,16 @@
 .accounting-history-row { border-bottom: 1px solid var(--theme-border, #ddd); padding: 14px 0; > footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; > small { color: var(--theme-muted, #666); font-size: 11px; } .time-correction-action { margin-left: auto; } } }
 .accounting-history-summary { display: grid; grid-template-columns: minmax(130px, 1.3fr) repeat(3, minmax(75px, 1fr)); gap: 12px; width: 100%; padding: 0; text-align: left; border: 0; background: transparent; color: var(--theme-text-strong, #222); > span { display: grid; gap: 5px; align-content: start; min-width: 0; } small { font-size: 11px; color: var(--theme-muted, #666); } strong { font-size: 13px; font-weight: 500; } &:disabled { opacity: 1; cursor: default; } }
 @media (max-width: 650px) { .accounting-history-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); .accounting-history-date { grid-column: 1 / -1; } } }
+
+.work-time-breakdown {
+  min-width: 0;
+  padding: 0 16px;
+  border: 1px solid var(--theme-border, #ddd);
+  border-radius: 14px;
+  color: var(--theme-text, inherit);
+  summary { padding: 14px 0; cursor: pointer; font-weight: 600; }
+  dl { margin: 0; }
+  dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--theme-border, #ddd); }
+  dd { margin: 0 0 0 auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+  p { margin: 4px 0 16px; color: var(--theme-muted, #666); font-size: 13px; line-height: 1.5; }
+}

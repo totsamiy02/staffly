@@ -726,3 +726,19 @@
   border-radius: 16px;
   background: var(--card);
 }
+
+.team-open .work-time-breakdown {
+  background: var(--card);
+  border: none;
+  border-radius: 18px;
+  color: var(--ink);
+  font-size: 15px;
+  margin-block: 12px;
+  display: flow-root;
+}
+.team-open .work-time-breakdown dl > div {
+  border-color: var(--hair);
+}
+.team-open .work-time-breakdown p {
+  color: var(--sub);
+}

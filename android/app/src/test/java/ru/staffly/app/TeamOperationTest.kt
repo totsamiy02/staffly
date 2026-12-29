@@ -22,6 +22,12 @@ class TeamOperationTest {
     fun scheduleRoutesCheckVerbResourceAndDownloadBoundary() {
         val root = "organizations/$id"
         validateTeamRoute("GET", "$root/schedule?from=2026-12-01&locationId=$id")
+        val exit = "$root/self-exits/$id"
+        validateTeamRoute("GET", exit)
+        validateTeamRoute("GET", "$exit/$id/candidates?kind=shift&search=&page=1")
+        validateTeamRoute("POST", "$exit/shifts/$id")
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("POST", "$exit/tasks/$id") }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("DELETE", "$exit/shifts/$id") }
         validateTeamRoute("POST", "$root/shifts/batch")
         validateTeamRoute("GET", "$root/member-actions/candidates?kind=POSITION&targetId=$id&search=&locationId=$id")
         assertThrows(ApiFailure::class.java) {

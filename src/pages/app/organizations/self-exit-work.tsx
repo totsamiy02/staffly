@@ -17,12 +17,12 @@ import './self-exit-work.scss'
 
 type Selection = { id: string; kind: 'shift' | 'task'; updatedAt: string }
 
-export default function SelfExitWorkspace({ organization }: { organization: OrganizationSummary }) {
+export default function SelfExitWorkspace({ organization, shiftsOnly = false }: { shiftsOnly?: boolean; organization: OrganizationSummary }) {
   const [params, setParams] = useSearchParams()
   const exitId = params.get('selfExit')
   if (!exitId || !/^[0-9a-f-]{36}$/i.test(exitId)) return null
   return <ExitWorkDialog
-    key={exitId}
+    key={exitId} shiftsOnly={shiftsOnly}
     organization={organization}
     exitId={exitId}
     onClose={() => {
@@ -31,7 +31,7 @@ export default function SelfExitWorkspace({ organization }: { organization: Orga
   />
 }
 
-function ExitWorkDialog({ organization, exitId, onClose }: { organization: OrganizationSummary; exitId: string; onClose: () => void }) {
+function ExitWorkDialog({ organization, exitId, onClose, shiftsOnly }: { shiftsOnly: boolean; organization: OrganizationSummary; exitId: string; onClose: () => void }) {
   const { apiRequest, locationId } = useAuth()
   const client = useQueryClient()
   const [tab, setTab] = useState<'shifts' | 'tasks'>('shifts')
@@ -82,11 +82,11 @@ function ExitWorkDialog({ organization, exitId, onClose }: { organization: Organ
             </div>
           </div>
           <p className="leave-intro">Передайте оставшиеся назначения действующим сотрудникам.</p>
-          {!data.shifts.length && !data.tasks.length ? <p className="self-exit-empty" role="status">Все доступные рабочие назначения обработаны.</p> : <>
-            <SegmentedNav className="remaining-tabs" label="Рабочие назначения">
+          {!data.shifts.length && (shiftsOnly || !data.tasks.length) ? <p className="self-exit-empty" role="status">{shiftsOnly ? 'Смен, требующих замены, нет.' : 'Все доступные рабочие назначения обработаны.'}</p> : <>
+            {!shiftsOnly && <SegmentedNav className="remaining-tabs" label="Рабочие назначения">
               <button aria-pressed={tab === 'shifts'} onClick={() => setTab('shifts')}>Смены · {data.shifts.length}</button>
               <button aria-pressed={tab === 'tasks'} onClick={() => setTab('tasks')}>Задачи · {data.tasks.length}</button>
-            </SegmentedNav>
+            </SegmentedNav>}
             {tab === 'shifts' ? <div className="left-shifts-list">
               {!data.shifts.length && <p className="self-exit-empty">Смен, требующих замены, нет.</p>}
               {data.shifts.map(shift => <article key={shift.id}>

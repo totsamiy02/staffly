@@ -36,6 +36,8 @@ type Row = IdentityRow & {
   plannedShifts: number;
   estimatedMinutes: number;
   confirmedShifts: number;
+  confirmedPlanMinutes: number;
+  unconfirmedShifts: number;
   pendingShifts: number;
   futureMinutes: number;
   firstPendingShiftId: string | null;
@@ -66,7 +68,7 @@ async function aggregate(organizationId: string, _timezone: string, options: Pic
     `);
     const rows = new Map<string, Row>(identities.map(identity => [identity.memberId, {
       ...identity, workedMinutes: 0, workedShifts: 0, plannedMinutes: 0, plannedShifts: 0,
-      estimatedMinutes: 0, confirmedShifts: 0, pendingShifts: 0, futureMinutes: 0, firstPendingShiftId: null,
+      estimatedMinutes: 0, confirmedShifts: 0, confirmedPlanMinutes: 0, unconfirmedShifts: 0, pendingShifts: 0, futureMinutes: 0, firstPendingShiftId: null,
     }]));
     if (!rows.size) return [];
     const where = await statisticsShiftWhere(db, organizationId, options.from, options.to);
@@ -86,8 +88,9 @@ async function aggregate(organizationId: string, _timezone: string, options: Pic
         if (time.confirmedMinutes !== null) {
           row.workedMinutes += time.confirmedMinutes;
           row.confirmedShifts++;
+          row.confirmedPlanMinutes += time.plannedMinutes;
           if (time.state !== 'NO_SHOW') row.workedShifts++;
-        }
+        } else row.unconfirmedShifts++;
         if (time.pending) {
           row.pendingShifts++;
           row.firstPendingShiftId ??= shift.id;
@@ -130,6 +133,8 @@ export async function organizationStatistics(userId: string, organizationId: str
   return {
     summary: {
       estimatedMinutes: rows.reduce((sum, row) => sum + row.estimatedMinutes, 0),
+      confirmedPlanMinutes: rows.reduce((sum, row) => sum + row.confirmedPlanMinutes, 0),
+      unconfirmedShifts: rows.reduce((sum, row) => sum + row.unconfirmedShifts, 0),
       confirmedShifts: rows.reduce((sum, row) => sum + row.confirmedShifts, 0),
       pendingShifts: rows.reduce((sum, row) => sum + row.pendingShifts, 0),
       futureMinutes: rows.reduce((sum, row) => sum + row.futureMinutes, 0),

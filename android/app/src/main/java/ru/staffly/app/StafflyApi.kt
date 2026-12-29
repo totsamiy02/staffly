@@ -13,6 +13,8 @@ internal const val XLSX_TYPE = "application/vnd.openxmlformats-officedocument.sp
 
 internal class StafflyApi {
     private val http = OkHttpClient.Builder()
+        // Retire idle sockets before the API closes them after five seconds.
+        .connectionPool(okhttp3.ConnectionPool(5, 4, TimeUnit.SECONDS))
         .callTimeout(20, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
