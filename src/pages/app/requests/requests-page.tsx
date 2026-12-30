@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { RequestHeader } from './requests-workspace.tsx'
+import { RequestHeader } from './request-header-context.ts'
 import { RequestsSkeleton } from '../shared/list-skeleton.tsx'
 import ModuleIcon from '../../../component/ui/module-icon.tsx'
 import type { RequestListState } from './requests-route.tsx'

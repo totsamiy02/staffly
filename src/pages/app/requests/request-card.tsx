@@ -1,5 +1,5 @@
 import {useContext} from 'react'
-import {RequestHeader} from './requests-workspace.tsx'
+import {RequestHeader} from './request-header-context.ts'
 import RequestIcon from './request-icon.tsx'
 import MemberAvatar from '../../../component/ui/member-avatar.tsx'
 import ActionSurface from '../../../component/ui/action-surface.tsx'

@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { RequestHeader } from './requests-workspace.tsx'
+import { RequestHeader } from './request-header-context.ts'
 import { withLocationScope } from '../../../app/organizations/location-scope.ts'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import OperationStatus from '../../../component/ui/operation-status.tsx'

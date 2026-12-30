@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { RequestHeader } from './requests-workspace.tsx'
+import { RequestHeader } from './request-header-context.ts'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import RequestAssignment from './reviewer-transfer.tsx'
 import { openingHoursConfirmationFrom } from '../../../shared/organization-display.ts'

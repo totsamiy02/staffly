@@ -1,5 +1,5 @@
 import RequestIcon from './request-icon.tsx'
-import { RequestHeader } from './requests-workspace.tsx'
+import { RequestHeader } from './request-header-context.ts'
 import {createContext, useContext, type ComponentType} from 'react'
 import ProgressiveImage from '../../../component/ui/progressive-image.tsx'
 import ConfirmationDialog from '../../../component/ui/modal/confirmation-dialog.tsx'

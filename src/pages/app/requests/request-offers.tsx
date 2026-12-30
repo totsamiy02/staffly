@@ -1,6 +1,6 @@
 import PagedList from '../../../component/ui/paged-list.tsx'
 import Skeleton from '../../../component/ui/skeleton.tsx'
-import { RequestHeader } from './requests-workspace.tsx'
+import { RequestHeader } from './request-header-context.ts'
 import { useContext, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { canAccess } from '../../../app/access/catalog.ts'

@@ -1,6 +1,6 @@
 import { withLocationScope } from '../../../app/organizations/location-scope.ts'
 import VacationBalancePreview from './vacations/vacation-balance-card.tsx'
-import { RequestHeader } from './requests-workspace.tsx'
+import { RequestHeader } from './request-header-context.ts'
 import { useContext, useState } from 'react'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'

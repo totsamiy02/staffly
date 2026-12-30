@@ -1,5 +1,5 @@
 import Skeleton from '../../../../component/ui/skeleton.tsx'
-import { RequestHeader } from '../requests-workspace.tsx'
+import { RequestHeader } from '../request-header-context.ts'
 import { useContext, useEffect, useId, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'

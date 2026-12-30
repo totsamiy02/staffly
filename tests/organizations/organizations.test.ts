@@ -28,6 +28,7 @@ import sharp from 'sharp'
 import { stageStoredFile, cleanupPendingFiles, removeOrganizationLogo, removeUserAvatar, replaceOrganizationLogo, replaceUserAvatar } from '../../src/server/storage/image-service.ts'
 import { deleteObject, readObject, storageRoot, writeObject } from '../../src/server/storage/local-file-storage.ts'
 import { formatRussianPhone, normalizeRussianPhone } from '../../src/app/profile/phone.ts'
+import { reconcileShiftRequests } from '../../src/server/requests/shift-conflicts.ts'
 import { respondToStaffing, cancelRequest, createRequest, createRequestType, getRequest, listRequests, listRequestTypes, resolveRequest, updateRequest, updateRequestType } from '../../src/server/requests/service.ts'
 import { addRequestAttachment, deleteRequestAttachment, downloadRequestAttachment } from '../../src/server/requests/attachment-service.ts'
 import { createRequestBody } from '../../src/server/requests/schemas.ts'
@@ -918,11 +919,16 @@ describe('pending shift-request lifecycle regressions', { concurrency: false }, 
     const expired = await proposal(shift.id, '2039-05-02')
     await prisma.organizationRequest.update({ where: { id: expired.id }, data: { proposedStartAt: new Date('2020-01-01T10:00:00Z') } })
     await getRequest(member.id, organization.id, expired.id)
-    await assertCancelled(expired.id) // List/get reconciliation is the catch-up mechanism.
+    assert.equal((await prisma.organizationRequest.findUniqueOrThrow({ where: { id: expired.id } })).status, 'PENDING')
+    await reconcileShiftRequests(organization.id)
+    await assertCancelled(expired.id)
     const external = await proposal(shift.id, '2039-05-03')
     await prisma.workShift.update({ where: { id: shift.id }, data: { scheduledStartAt: new Date('2039-05-01T05:00:00Z') } })
     await getRequest(member.id, organization.id, external.id)
+    assert.equal((await prisma.organizationRequest.findUniqueOrThrow({ where: { id: external.id } })).status, 'PENDING')
+    await reconcileShiftRequests(organization.id)
     await assertCancelled(external.id)
+    await reconcileShiftRequests(organization.id)
     await getRequest(member.id, organization.id, external.id)
     assert.equal(await prisma.requestEvent.count({ where: { requestId: external.id, type: 'INVALID' } }), 1)
   })

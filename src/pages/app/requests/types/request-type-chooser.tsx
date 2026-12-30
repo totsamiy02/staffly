@@ -1,6 +1,6 @@
 import Skeleton from '../../../../component/ui/skeleton.tsx'
 import { mobileCaption, mobileIcon, mobileOrder } from './mobile-types.ts'
-import { RequestHeader } from '../requests-workspace.tsx'
+import { RequestHeader } from '../request-header-context.ts'
 import { useContext, useState } from 'react'
 import type { RequestType } from '../../../../app/requests/types.ts'
 import DocumentDialog from '../../../../component/ui/modal/document-dialog.tsx'

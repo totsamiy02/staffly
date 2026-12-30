@@ -1,11 +1,10 @@
+import { RequestHeader } from './request-header-context.ts'
 import PageHeading from '../../../component/ui/page-heading/page-heading.tsx'
-import { createContext, useContext, type ComponentType, type ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { requestSections, type RequestTab } from '../../../app/requests/navigation.ts'
 import type { OrganizationSummary } from '../../../app/organizations/types.ts'
 import SegmentedNav from '../../../component/ui/segmented-nav/segmented-nav.tsx'
-
-export const RequestHeader = createContext<ComponentType<{organization:OrganizationSummary; section:RequestTab; actions?:ReactNode; toolbar?:ReactNode}> | null>(null)
 
 const descriptions: Record<RequestTab, string> = {
   mine: 'Ваши обращения и их статусы.', incoming: 'Заявки, ожидающие решения.', history: 'Решённые и отменённые обращения.', staffing: 'Открытые смены в других точках.', vacations: 'Планирование отпусков и пожелания команды.', offers: 'Предложите будущую смену коллеге или обменяйтесь сменами.',
