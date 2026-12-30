@@ -1,5 +1,6 @@
 import Skeleton from '../../../../component/ui/skeleton.tsx'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { RequestHeader } from '../requests-workspace.tsx'
+import { useContext, useEffect, useId, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../../app/auth/auth-context.tsx'
@@ -28,6 +29,7 @@ type List = { members: VacationBalanceRow[]; standardDays: number; pagination: P
 
 type History = { balance: VacationBalance; items: VacationBalanceHistoryItem[]; pagination: Pagination }
 export default function VacationBalances({ organization, header }: { organization: OrganizationSummary; header?: (action: ReactNode) => ReactNode }) {
+  const mobile = !!useContext(RequestHeader)
   const { apiRequest, locationId, user } = useAuth()
   const subscription = useSubscription()
   const [opened, setOpened] = useState(false)
@@ -66,11 +68,25 @@ export default function VacationBalances({ organization, header }: { organizatio
   >Остатки сотрудников {!subscription.pending && !subscription.error && !available && <LockBadge plan="BUSINESS" />}
   </button> : null
   return <>
-    {header ? header(action) : action}
+    {header ? header(mobile ? null : action) : action}
+    {mobile && header && <section className="rq-balance">
+      <details>
+        <summary>О планировании отпусков</summary>
+        <p>Календарь показывает согласованные отпуска. Сбор приглашает сотрудников предложить даты. Каждый период рассматривается отдельно. Кадровые документы оформляются вне приложения.</p>
+      </details>
+      {ownAvailable && own.isSuccess && own.data && <details>
+        <summary>Ваш остаток отпуска<strong>{own.data.balance.configured ? balanceDays(own.data.balance.remaining) + ' дн.' : 'Не настроен'}</strong></summary>
+        <VacationBalanceCard balance={own.data.balance}/>
+      </details>}
+      {(ownRow || action) && <div>
+        {ownRow && <button onClick={() => setOwnHistory(true)}>История</button>}
+        {action}
+      </div>}
+    </section>}
     {canReadOwn && subscription.error && <RequestErrorState error={subscription.error} onRetry={() => subscription.refresh?.()} />}
     {ownAvailable && own.isLoading && <p role="status" className="vacation-balance-caption">Рассчитываем остаток…</p>}
     {ownAvailable && own.isError && <RequestErrorState error={own.error} onRetry={() => void own.refetch()} />}
-    {ownAvailable && own.isSuccess && own.data && <VacationBalanceCard balance={own.data.balance} onHistory={ownRow ? () => setOwnHistory(true) : undefined} />}
+    {(!mobile || !header) && ownAvailable && own.isSuccess && own.data && <VacationBalanceCard balance={own.data.balance} onHistory={ownRow ? () => setOwnHistory(true) : undefined} />}
     {available && manage && opened && <BalanceWorkspace organization={organization} onClose={() => setOpened(false)} />}
     {ownAvailable && ownHistory && ownRow && <BalanceWorkspace organization={organization} initialMember={ownRow} onClose={() => setOwnHistory(false)} />}
   </>

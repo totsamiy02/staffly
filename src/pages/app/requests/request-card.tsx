@@ -1,3 +1,5 @@
+import {useContext} from 'react'
+import {RequestHeader} from './requests-workspace.tsx'
 import RequestIcon from './request-icon.tsx'
 import MemberAvatar from '../../../component/ui/member-avatar.tsx'
 import ActionSurface from '../../../component/ui/action-surface.tsx'
@@ -9,10 +11,13 @@ import DocumentActionsMenu from '../documents/document-actions-menu.tsx'
 import { shiftWindow, requestStatusLabel, periodLabel } from './request-format.ts'
 
 export default function RequestCard({ request, incoming, onOpen }: { request: StaffRequest; incoming: boolean; onOpen: () => void }) {
+  const mobile = !!useContext(RequestHeader)
   const locationAccent = useLocationAccent()
-  const unread = incoming && request.status === 'PENDING' && !request.readByViewer
+  const unread = (mobile || incoming) && request.status === 'PENDING' && !request.readByViewer
   const original = request.originalStartAt && request.originalEndAt ? shiftWindow(request.originalStartAt, request.originalEndAt, request.timezone) : 'Исходная смена не указана'
-  return <div className="request-table-item">
+  const count = request.attachments?.length ?? 0
+  const due = mobile && request.status === 'PENDING' && request.dueAt ? new Date(request.dueAt) : null
+  return <div className={mobile && !incoming ? 'request-table-item rq-mine' : 'request-table-item'}>
     <ActionSurface
       type="button"
       className={`request-card request-row${unread ? ' request-card--unread' : ''}`}
@@ -32,7 +37,7 @@ export default function RequestCard({ request, incoming, onOpen }: { request: St
             </MemberProfileLink>
           </strong>
           <small>
-            {request.creatorEmail}
+            {mobile ? [request.locationName,new Date(request.createdAt).toLocaleDateString('ru-RU')].filter(Boolean).join(' · ') : request.creatorEmail}
           </small>
         </span>
         {unread && <i
@@ -51,7 +56,7 @@ export default function RequestCard({ request, incoming, onOpen }: { request: St
       </span>
       <span className="request-row__period">
         <strong>
-          {periodLabel(request)}
+          {periodLabel(request)}{mobile && request.startDate && ' · '+absenceDays(request.startDate, request.endDate ?? request.startDate)+' дн.'}
         </strong>
         {request.systemCodeSnapshot === 'SHIFT_CHANGE' && <small>Исходная: {original}</small>}
         {request.systemCodeSnapshot === 'DAY_OFF' && request.relatedShiftId && <small>Смена: {original}</small>}
@@ -59,6 +64,10 @@ export default function RequestCard({ request, incoming, onOpen }: { request: St
           {request.comment}
         </small>}
       </span>
+      {due && <span className="rq-deadline" data-late={due.getTime() < Date.now()}>
+        {due.getTime() < Date.now() ? 'Просрочено · до ' : 'До '}{due.toLocaleDateString('ru-RU', { timeZone: request.timezone })}
+      </span>}
+      {mobile && count > 0 && <span className="rq-files"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h4"/></svg>{count} влож.</span>}
       <span className="request-row__duration">
         {request.startDate ? `${absenceDays(request.startDate, request.endDate ?? request.startDate)} дн.` : '—'}
       </span>

@@ -1,3 +1,4 @@
+import { BackChevron } from '../../../../component/ui/back-chevron.tsx'
 import ProfileSkeleton from './profile-skeleton.tsx'
 import { AvailabilityIcon } from '../../schedule/availability/availability-elements.tsx'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
@@ -91,7 +92,7 @@ export default function MemberProfileDialog({ organization, memberId, initialLoc
   const period=data?.overview?.period
   const actions=data&&(data.capabilities.managePositions||data.capabilities.manageAccess)?(<div className="member-profile-management-actions">{data.capabilities.managePositions && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('positions') }}><AccessIcon name="briefcase" />Должности</button>}{data.capabilities.manageAccess && <button type="button" className="app-secondary" onClick={event => { managementTrigger.current = event.currentTarget; event.currentTarget.focus(); setManage('access') }}><AccessIcon name="shield" />Доступ</button>}</div>):null
   return <AnimatedOverlay variant="modal" className="member-profile-overlay" dismissible={!shiftId && !manage} onClose={onClose}>{close => <DocumentDialog headerContent={mobile?<div className="profile-bar">
-        <button type="button" onClick={close}>‹ Назад</button>
+        <button type="button" onClick={close} aria-label="Назад"><BackChevron /></button>
         <strong>{member?.displayName??'Профиль'}</strong>
         {actions&&<details><summary aria-label="Действия сотрудника">•••</summary>{actions}</details>}
       </div>:undefined} title="Профиль сотрудника" eyebrow={organization.name} className={`member-profile-dialog${compact ? ' member-profile-dialog--compact' : ''}`} onClose={close} onEscape={shiftId || manage ? undefined : close}>

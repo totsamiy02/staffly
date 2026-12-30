@@ -9,7 +9,7 @@ export async function maintainRequests(now=new Date(),shouldContinue=()=>true){
   const orgs=await prisma.organization.findMany({where:{deletedAt:null,OR:[{serviceState:'ACTIVE'},{serviceUntil:{lte:now}}]},select:{id:true}})
   for(const org of orgs){
     if (!shouldContinue()) return
-    await reconcileShiftRequests(org.id,true)
+    await reconcileShiftRequests(org.id)
     await prisma.$transaction(async tx=>{
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${org.id},1))::text`
       const expired=await tx.organizationRequest.findMany({where:{organizationId:org.id,status:'PENDING',systemCodeSnapshot:{in:['SHIFT_PROPOSAL','STAFFING','STAFFING_RESPONSE']},proposedStartAt:{lte:now}},include:{creator:true},orderBy:[{proposedStartAt:'asc'},{id:'asc'}],take:100})

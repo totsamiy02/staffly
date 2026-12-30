@@ -20,9 +20,8 @@
   margin: 0;
 }
 #flow.work .line button.headlink {
-  font-weight: 600;
-  justify-content: flex-start;
-  font-size: 15px;
+  width: 44px;
+  justify-content: center;
 }
 #flow.work .line .headlink svg {
   width: 20px;

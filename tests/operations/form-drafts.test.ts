@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, before, it } from 'node:test'
-import { readDraft, writeDraft, draftKey, clearFormDrafts, compatibleDraft } from '../../src/app/forms/draft-storage.ts'
+import { changeTabSession, readDraft, writeDraft, draftKey, clearFormDrafts, compatibleDraft } from '../../src/app/forms/draft-storage.ts'
 import { moduleRoute, rememberModuleRoute } from '../../src/app/workspace/module-route.ts'
-import { isCurrentTabRecord } from '../../src/app/workspace/tab-storage.ts'
+import { writeTabValue, isCurrentTabRecord } from '../../src/app/workspace/tab-storage.ts'
 import { readJson, connectionError } from '../../src/app/auth/session-transport.ts'
 const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
 const memory: Record<string, string> = {}
@@ -86,4 +86,24 @@ it('shows a bounded support reference while keeping temporary failures recoverab
   })
   assert.match(connectionError(new TypeError('Failed to fetch'), true).message, /подтверждение/)
   assert.match(connectionError(new TypeError('Failed to fetch'), false).message, /соединение/)
+})
+
+it('restores own drafts and blocks delayed writes after logout and account switch', async () => {
+  const key = draftKey('a', 'schedule')
+  const report = 'staffly:report-job:a:org'
+  changeTabSession('a')
+  assert.ok(writeDraft(key, 'schedule', { text: 'a' }))
+  assert.ok(writeTabValue(report, JSON.stringify({ createdAt: Date.now() })))
+  changeTabSession('a')
+  assert.ok(readDraft(key))
+  assert.ok(memory[report])
+  const late = Promise.resolve().then(() => writeTabValue(report, 'late'))
+  changeTabSession(null)
+  assert.equal(writeDraft(key, 'schedule', {}), false)
+  changeTabSession('ab')
+  assert.equal(await late, false)
+  assert.equal(memory[key], undefined)
+  assert.equal(memory[report], undefined)
+  assert.ok(writeDraft(draftKey('ab', 'schedule'), 'schedule', {}))
+  changeTabSession(null)
 })

@@ -3,6 +3,7 @@ import ConfirmationDialog from '../../../../component/ui/modal/confirmation-dial
 import HelpTip from '../../../../component/ui/help-tip/help-tip.tsx'
 import { useFormSafety } from '../../../../app/forms/use-form-safety.ts'
 import FormDraftNotice from '../../../../component/ui/form-draft-notice.tsx'
+import { mobileOrder } from './mobile-types.ts'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -23,7 +24,7 @@ import './workflow.scss'
 
 const blank = () => ({ submissionKey: crypto.randomUUID() as string, name: '', description: '', dateMode: 'NONE' as RequestDateMode, requiresComment: false, allowsAttachments: false, definition: definitionOf({}) })
 
-export default function RequestTypesSettings({ organization, onMessage, onError }: { organization: OrganizationSummary; onMessage: (value: string) => void; onError: (value: string) => void }) {
+export default function RequestTypesSettings({ organization, onMessage, onError, mobile = false }: { mobile?: boolean; organization: OrganizationSummary; onMessage: (value: string) => void; onError: (value: string) => void }) {
   const { apiRequest } = useAuth()
   const queryClient = useQueryClient()
   const types = useRequestTypes(organization.id, true)
@@ -72,12 +73,13 @@ export default function RequestTypesSettings({ organization, onMessage, onError 
     finally { setBusy(false) }
   }
   const system = types.data?.types.filter(type => type.systemCode) ?? []
+  if (mobile) system.sort(mobileOrder)
   const custom = types.data?.types.filter(type => !type.systemCode) ?? []
   return <article className="request-types-settings">
-    <header><div><h2>Типы заявок</h2><p>Отключение блокирует новые обращения. При удалении типа прежние заявки сохраняются.</p></div><button className="app-primary" onClick={() => startEdit()}>Создать тип</button></header>
+    <header><div><h2>{mobile ? 'Системные типы' : 'Типы заявок'}</h2><p>{mobile ? 'Отключение блокирует новые обращения. История сохраняется.' : 'Отключение блокирует новые обращения. При удалении типа прежние заявки сохраняются.'}</p></div><button className="app-primary" onClick={() => startEdit()}>Создать тип</button></header>
     {types.isLoading ? <Skeleton label="Загружаем данные…" /> : types.isError ? <div className="app-state"><p>Не удалось загрузить типы заявок.</p><button className="app-secondary" onClick={() => void types.refetch()}>Повторить</button></div> : <>
       <section><h3>Системные</h3>{system.map(type => <div className={`request-type-row${type.isActive ? '' : ' is-inactive'}`} key={type.id}><div><strong>{type.name}</strong><span>{type.description}</span></div><small>{type.isActive ? 'Доступен' : 'Подача отключена'}</small><button disabled={busy} onClick={() => void toggle(type)}>{type.isActive ? 'Отключить подачу' : 'Включить подачу'}</button></div>)}</section>
-      <section><h3>Пользовательские</h3>{custom.length ? custom.map(type => <div className={`request-type-row${type.isActive ? '' : ' is-inactive'}`} key={type.id}><div><strong>{type.name}</strong><span>{type.description || 'Без описания'}</span></div><small>{type.isActive ? 'Доступен' : 'Подача отключена'}</small><button disabled={busy} onClick={() => startEdit(type)}>Изменить</button><button disabled={busy} onClick={() => void toggle(type)}>{type.isActive ? 'Отключить подачу' : 'Включить подачу'}</button><button className="request-type-delete" disabled={busy} onClick={() => { setDialogError(''); setDeleting(type) }}>Удалить</button></div>) : <p className="request-types-empty">Пользовательских типов пока нет. Создайте свой, если стандартных обращений недостаточно.</p>}</section>
+      <section><h3>{mobile ? 'Пользовательские типы' : 'Пользовательские'}</h3>{custom.length ? custom.map(type => <div className={`request-type-row${type.isActive ? '' : ' is-inactive'}`} key={type.id}><div><strong>{type.name}</strong><span>{type.description || 'Без описания'}</span></div><small>{type.isActive ? 'Доступен' : 'Подача отключена'}</small><button disabled={busy} onClick={() => startEdit(type)}>Изменить</button><button disabled={busy} onClick={() => void toggle(type)}>{type.isActive ? 'Отключить подачу' : 'Включить подачу'}</button><button className="request-type-delete" disabled={busy} onClick={() => { setDialogError(''); setDeleting(type) }}>Удалить</button></div>) : <p className="request-types-empty">Пользовательских типов пока нет. Создайте свой, если стандартных обращений недостаточно.</p>}</section>
     </>}
     <VacationSettings organizationId={organization.id} canCollect={canAccess(organization, 'vacations.collect')} onMessage={onMessage} onError={onError}/>
     {open && <AnimatedOverlay variant="modal" dismissible={!busy} beforeClose={safety.confirmClose} onClose={() => setOpen(false)}>{close => <DocumentDialog title={editing ? 'Изменить тип заявки' : 'Новый тип заявки'} eyebrow="Заявки" className="request-form-dialog request-builder-dialog" busy={busy} onClose={close}>

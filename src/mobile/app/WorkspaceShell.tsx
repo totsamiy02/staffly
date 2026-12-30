@@ -1,4 +1,5 @@
 import { Load } from '../components/Load'
+import type { InboxTarget } from '../features/notifications/target'
 import { Inbox } from '../features/notifications/Inbox'
 import { Exit } from '../hooks/useAction'
 import { useEffect, useState } from 'react'
@@ -44,10 +45,12 @@ type Props = { user: Identity; onExit: (notice: string) => void }
 
 export default function WorkspaceShell({ user: initial, onExit }: Props) {
   const [user, update] = useState<Identity & { avatarUrl?: string | null }>(initial)
+  const [destination, setDestination] = useState<InboxTarget>()
   const [workspace, enter] = useState('')
   const [point, choose] = useState<string>()
   const [leaveId, leave] = useState('')
   function list() {
+    setDestination(undefined)
     remember([])
     enter('')
     choose(undefined)
@@ -91,14 +94,14 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
               return
             }
             const back = document.querySelector<HTMLButtonElement>(
-              '.sc-app .sc-menu[aria-expanded=true],.sc-app:not(:has(.sc-links)) .sc-back',
+              '.rq-back,.rq-menu[aria-expanded=true],.sc-app .sc-menu[aria-expanded=true],.sc-app:not(:has(.sc-links)) .sc-back',
             )
             if (back) {
               back.click()
               return
             }
             const home = document.querySelector<HTMLButtonElement>(
-              '.rootScreen:has(.team-app,.sc-app) nav button[aria-label="Главная"]',
+              '.rootScreen:has(.team-app,.sc-app,.rq-app) nav button[aria-label="Главная"]',
             )
             if (home) home.click()
             else list()
@@ -110,7 +113,7 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
     let active = true
     const reload = () => {
       if (!document.hidden) {
-        if (!panel && !document.querySelector('.team-app,.sc-app')) setRevision((n) => n + 1)
+        if (!panel && !document.querySelector('.team-app,.sc-app,.rq-app')) setRevision((n) => n + 1)
         else
           void perform('profile')
             .then(({ user }) => {
@@ -205,6 +208,7 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
               <Workspace
                 key={workspace + revision}
                 id={workspace}
+                destination={destination?.org === workspace ? destination : undefined}
                 user={user}
                 list={list}
                 header={header}
@@ -309,7 +313,6 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
             <div className="line">
               <button className="headlink" aria-label="Назад" onClick={dismiss}>
                 <Icon name="back" />
-                Назад
               </button>
               {header}
             </div>
@@ -521,7 +524,21 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
                   dismiss()
                 }}
               />
-              {panel === 'notifications' && <Inbox join={() => open('join')} alerts={() => open('alerts')} />}
+              {panel === 'notifications' && (
+                <Inbox
+                  follow={(target) => {
+                    remember([])
+                    setDestination(target)
+                    enter(target.org)
+                    choose(target.point)
+                    setError('')
+                    setRevision((n) => n + 1)
+                    setPanel(undefined)
+                  }}
+                  join={() => open('join')}
+                  alerts={() => open('alerts')}
+                />
+              )}
             </div>
           </div>
         )}

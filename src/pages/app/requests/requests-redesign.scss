@@ -227,3 +227,5 @@
     button { min-height: 32px; padding: 0 7px; }
   }
 }
+
+.request-form-point { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:12px; font-size:14px; overflow-wrap:anywhere; }

@@ -82,7 +82,7 @@ function newToken() {
 function setRefreshCookie(response: Response, token: string) {
   response.cookie(COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: process.env.NODE_ENV === 'production' || response.req.secure,
     sameSite: 'lax',
     path: COOKIE_PATH,
     maxAge: ABSOLUTE_MS,
@@ -90,7 +90,7 @@ function setRefreshCookie(response: Response, token: string) {
 }
 
 export function clearRefreshCookie(response: Response) {
-  response.clearCookie(COOKIE_NAME, { path: COOKIE_PATH, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
+  response.clearCookie(COOKIE_NAME, { path: COOKIE_PATH, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' || response.req.secure })
 }
 
 function publicUser(user: { id: string; publicId:number; email: string; firstName?: string | null; lastName?: string | null; middleName?: string | null; phone?: string | null; bio?: string | null; avatarFileId?: string | null }) {
@@ -143,7 +143,7 @@ export async function createSession(user: User, request: Request, response: Resp
       refreshToken: rawToken, deviceToken: browserToken }
   }
   setRefreshCookie(response, rawToken)
-  response.cookie(BROWSER_COOKIE_NAME, browserToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: COOKIE_PATH, maxAge: 365 * 24 * 60 * 60 * 1000 })
+  response.cookie(BROWSER_COOKIE_NAME, browserToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production' || response.req.secure, sameSite: 'lax', path: COOKIE_PATH, maxAge: 365 * 24 * 60 * 60 * 1000 })
   return { user: publicUser(account), accessToken: await accessToken(account.id, session.id) }
 }
 

@@ -32,6 +32,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run audit:code
+      - run: node --test tests/operations/android-release.test.mjs
       - run: npm run build
       - run: node node_modules/typescript/bin/tsc -p tsconfig.test.json --pretty false
       - name: Validate migration history

@@ -1,6 +1,7 @@
 import PagedList from '../../../component/ui/paged-list.tsx'
 import Skeleton from '../../../component/ui/skeleton.tsx'
-import { useState } from 'react'
+import { RequestHeader } from './requests-workspace.tsx'
+import { useContext, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { canAccess } from '../../../app/access/catalog.ts'
 import type { OrganizationSummary } from '../../../app/organizations/types.ts'
@@ -13,6 +14,7 @@ import DocumentDialog from '../../../component/ui/modal/document-dialog.tsx'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 
 export default function RequestOffers({ organization }: { organization: OrganizationSummary }) {
+  const mobile = !!useContext(RequestHeader)
   const [params, setParams] = useSearchParams(), [choosing, setChoosing] = useState(false), [shift, setShift] = useState<WorkShift | null>(null)
   const create = canAccess(organization, 'offers.transfer') || canAccess(organization, 'offers.swap')
   const upcoming = useMyUpcomingShifts(organization.id, choosing && create)
@@ -20,12 +22,13 @@ export default function RequestOffers({ organization }: { organization: Organiza
   return <RequestsWorkspace
     organization={organization}
     section="offers"
-    actions={create && <button className="app-primary" onClick={() => setChoosing(true)}>Предложить смену</button>}
+    actions={create && <button aria-label="Предложить смену" className="app-primary" onClick={() => setChoosing(true)}>Предложить смену</button>}
   >
     <div className="request-offers">
       <ShiftOffersPanel
         organization={organization}
         embedded
+        scrollTabs={mobile}
         offerId={params.get('offer')}
         onOffer={selectOffer}
         onClose={() => selectOffer(null)}

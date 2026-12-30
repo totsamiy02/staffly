@@ -52,6 +52,7 @@ const secret = randomUUID() + randomUUID()
 const origin = 'http://localhost:5173'
 const env = { PATH: process.env.PATH, LANG: 'C', USER: process.env.USER, TMPDIR: temporary,
   TZ: processTimezone,
+  STAFFLY_RQ_SIZES: process.env.STAFFLY_RQ_SIZES === '1' ? '1' : '0',
   NODE_ENV: 'test', JWT_SECRET: secret, APP_ORIGIN: origin, LOCAL_STORAGE_ROOT: storage, ISOLATED_TEST_CLUSTER: 'true', PG_BIN: bin,
   SMTP_USER: '', SMTP_APP_PASSWORD: '', YANDEX_CLIENT_ID: '', YANDEX_CLIENT_SECRET: '', STORAGE_DRIVER: 'local', LIVE_DATABASE_URL: '', TRUST_PROXY: 'false', API_WARMUP: 'false' }
 if (options['legacy-backup']) {

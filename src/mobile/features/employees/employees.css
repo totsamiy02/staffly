@@ -42,14 +42,15 @@
 }
 #flow .team-panel header {
   display: grid;
-  grid-template-columns: 24% 52% 24%;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   text-align: center;
   margin: 0 0 16px;
   font-size: 15px;
 }
 #flow .team-panel header button {
-  text-align: left;
+  text-align: center;
+  padding: 0;
   color: var(--a);
   min-height: 44px;
 }
@@ -548,7 +549,7 @@
 .team-open .profile-bar {
   position: relative;
   display: grid;
-  grid-template-columns: 24% 52% 24%;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   text-align: center;
   min-height: 52px;
@@ -556,7 +557,8 @@
 }
 .team-open .profile-bar > button {
   color: var(--a);
-  text-align: left;
+  text-align: center;
+  padding: 0;
   min-height: 44px;
 }
 .team-open .profile-bar > strong {

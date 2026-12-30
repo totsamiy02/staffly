@@ -15,6 +15,7 @@ type Profile = { user: AuthUser }
 type Challenge = { challengeId: string; expiresAt: string }
 type Upload = Write<{ uploadId: string }>
 export type WorkspaceOperations = {
+  saveAttachment: [{ resource: string; name: string }, object]
   saveWorkbook: [{ resource: string; name: string }, object]
   team: [{ resource: string; verb: string; body?: unknown }, unknown]
   inbox: [{ cursor: string }, NotificationPage]

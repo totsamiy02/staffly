@@ -1,3 +1,4 @@
+import { changeTabSession } from '../app/forms/draft-storage'
 import { AuthWave } from './features/auth/AuthWave'
 import { useEffect, useState, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -29,18 +30,25 @@ export function MobileApp() {
   const [notice, setNotice] = useState<string>()
   const [failure, setFailure] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const install = useCallback((identity: Identity | null) => {
+    changeTabSession(identity?.id ?? null)
+    setUser(identity)
+  }, [])
   const exit = useCallback((message: string) => {
     setNotice(message)
-    setUser(null)
-  }, [])
+    install(null)
+  }, [install])
   useEffect(() => {
+    let active = true
     perform('restore')
-      .then((result) => setUser(result.user ?? null))
+      .then((result) => active && install(result.user ?? null))
       .catch((e) => {
+        if (!active) return
         if (codeOf(e) === '401') exit('Войдите снова.')
         else setFailure(messageOf(e))
       })
-  }, [attempt, exit])
+    return () => { active = false }
+  }, [attempt, exit, install])
   if (user === undefined && !failure)
     return (
       <main id="flow" className="work entry">
@@ -83,9 +91,9 @@ export function MobileApp() {
       </main>
     )
   return user ? (
-    <WorkspaceShell user={user} onExit={exit} />
+    <WorkspaceShell key={user.id} user={user} onExit={exit} />
   ) : (
-    <Auth notice={notice ?? ''} onSuccess={setUser} />
+    <Auth notice={notice ?? ''} onSuccess={install} />
   )
 }
 createRoot(document.getElementById('root')!).render(<MobileApp />)

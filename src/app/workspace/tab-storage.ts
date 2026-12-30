@@ -1,5 +1,18 @@
-export function readTabValue(key: string): string | null { try { return sessionStorage.getItem(key) } catch { return null } }
-export function writeTabValue(key: string, value: string): boolean { try { sessionStorage.setItem(key, value); return true } catch { return false } }
+let privateOwner: string | null | undefined
+export const privatePrefixes = ['staffly:form-draft:', 'staffly:module-filters:', 'staffly:module-route:', 'staffly:report-job:']
+
+export function bindTabOwner(userId: string | null) {
+  privateOwner = userId
+}
+
+function accessible(key: string) {
+  if (privateOwner === undefined) return true
+  const prefix = privatePrefixes.find(item => key.startsWith(item))
+  return !prefix || (privateOwner !== null && key.startsWith(prefix + privateOwner + ':'))
+}
+
+export function readTabValue(key: string): string | null { try { return accessible(key) ? sessionStorage.getItem(key) : null } catch { return null } }
+export function writeTabValue(key: string, value: string): boolean { if (!accessible(key)) return false; try { sessionStorage.setItem(key, value); return true } catch { return false } }
 export function removeTabValue(key: string) { try { sessionStorage.removeItem(key) } catch { /* The browser may deny storage access. */ } }
 export function tabKeys(): string[] { try { return Object.keys(sessionStorage) } catch { return [] } }
 

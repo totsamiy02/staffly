@@ -12,8 +12,9 @@ import { assertRequestFileAccess } from './service.ts'
 import { freshFileAccess } from '../storage/guarded-delivery.ts'
 import { getMembership } from '../organizations/access/permissions.ts'
 
-export const MAX_REQUEST_FILE_BYTES = 10 * 1024 * 1024
-const allowed = new Map([['application/pdf', 'pdf'], ['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp']])
+import { MAX_REQUEST_FILE_BYTES, MAX_REQUEST_FILES, requestFormats as allowed } from '../../shared/request-files.ts'
+export { MAX_REQUEST_FILE_BYTES }
+
 
 export function canDeleteRequestAttachment(actor: Awaited<ReturnType<typeof getMembership>>, item: { createdByMemberId: string; authorMemberId: string | null; locationId: string; status: string }) {
   return ['PENDING', 'DRAFT', 'RETURNED'].includes(item.status) && (item.createdByMemberId === actor.id || item.authorMemberId === actor.id)
@@ -53,7 +54,7 @@ export async function addRequestAttachment(userId: string, organizationId: strin
   const type = await prisma.requestType.findUniqueOrThrow({ where: { id: item.requestTypeId } })
   if (!(definitionOf(item.formSnapshot).allowsAttachments??type.allowsAttachments)) throw new ApiError(400, 'ATTACHMENTS_NOT_ALLOWED', 'Этот тип заявки не поддерживает вложения.')
   const count = await prisma.requestAttachment.count({ where: { requestId } })
-  if (count >= 5) throw new ApiError(409, 'ATTACHMENT_LIMIT', 'К одной заявке можно добавить не больше пяти файлов.')
+  if (count >= MAX_REQUEST_FILES) throw new ApiError(409, 'ATTACHMENT_LIMIT', 'К одной заявке можно добавить не больше пяти файлов.')
   if (!Buffer.isBuffer(input)) throw new ApiError(400, 'EMPTY_ATTACHMENT', 'Выберите файл для загрузки.')
   const contents = await validateContents(input, mimeType) ?? input
   if (contents.length > MAX_REQUEST_FILE_BYTES) throw new ApiError(413, 'ATTACHMENT_TOO_LARGE', 'Изображение после обработки превышает допустимый размер.')
@@ -72,7 +73,7 @@ export async function addRequestAttachment(userId: string, organizationId: strin
       if(!(definitionOf(fresh.formSnapshot).allowsAttachments??fresh.requestType.allowsAttachments))throw new ApiError(400,'ATTACHMENTS_NOT_ALLOWED','Вложения недоступны.')
       const duplicate=await tx.requestAttachment.findFirst({where:{requestId,fileName,storedFile:{checksumSha256:staged.checksumSha256}},include:{storedFile:true}})
       if(duplicate)return duplicate
-      if(await tx.requestAttachment.count({where:{requestId}})>=5)throw new ApiError(409,'ATTACHMENT_LIMIT','Можно добавить не больше пяти файлов.')
+      if(await tx.requestAttachment.count({where:{requestId}})>=MAX_REQUEST_FILES)throw new ApiError(409,'ATTACHMENT_LIMIT','Можно добавить не больше пяти файлов.')
       const file = await tx.storedFile.update({ where: { id: staged.id }, data: { pendingDeletionAt: null } })
       const attachment=await tx.requestAttachment.create({ data: { requestId, storedFileId: file.id, fileName }, include: { storedFile: true } })
       const updated=await tx.organizationRequest.update({where:{id:requestId},data:{approvalStep:0,updatedAt:new Date()}})

@@ -25,7 +25,8 @@ const typesResponse = (items: RequestType[]): RequestTypesResponse => ({ types: 
 const router = Router()
 const mutationLimiter = accountRateLimit('requests', 60, 60000)
 const uploadLimiter = accountRateLimit('request-uploads', 20, 900000)
-const fileBody = express.raw({ type: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], limit: MAX_REQUEST_FILE_BYTES })
+import { requestFormats } from '../../shared/request-files.ts'
+const fileBody = express.raw({ type: [...requestFormats.keys()], limit: MAX_REQUEST_FILE_BYTES })
 router.use(requireAuth)
 
 function auth(request: Request) { return (request as AuthenticatedRequest).auth! }

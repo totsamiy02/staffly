@@ -2,11 +2,11 @@ package ru.staffly.app
 
 import org.json.JSONObject
 
-// Only these employee and schedule operations may use the native session.
+// Only these employee, request and schedule operations may use the native session.
 internal class TeamOperation(input: JSONObject) {
     val path = input.getString("resource")
     val verb = input.getString("verb")
-    val body = if (verb == "GET") null else input.optJSONObject("body") ?: JSONObject()
+    val body = if (verb == "GET" || verb == "PREVIEW") null else input.optJSONObject("body") ?: JSONObject()
 
     init {
         if (verb == "XLSX") throw ApiFailure(400, "Выберите файл для сохранения.")
@@ -20,6 +20,17 @@ internal class TeamOperation(input: JSONObject) {
 internal fun validateTeamRoute(verb: String, path: String) {
     val id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
     val org = "organizations/$id"
+    val attachment = "requests/$id/attachments"
+    val requestRoute = when (verb) {
+        "GET" -> "requests/(?:mine|staffing|incoming|history)|request-types|vacation-balance|vacation-balances(?:/$id/history)?|vacation-settings|vacation-warnings|vacations"
+        "POST" -> "requests|requests/$id/complete-task|request-types|vacation-balances/$id(?:/changes)?|vacation-campaigns(?:/$id/(?:answer|close))?"
+        "PATCH" -> "(?:requests|request-types)/$id"
+        "PUT" -> "vacation-settings|$attachment"
+        "DELETE" -> "request-types/$id|$attachment/$id"
+        "PREVIEW" -> "$attachment/$id"
+        else -> null
+    }
+    if (requestRoute != null && Regex("$org/(?:$requestRoute)(?:[?][a-zA-Z0-9%&=+_.~*-]*)?").matches(path)) return
     val member = "members/$id"
     val correction = "schedule/shifts/$id/time-correction"
     if (verb == "GET" && Regex("$org/member-actions/candidates[?]kind=POSITION&targetId=$id&search=[a-zA-Z0-9%+_.~*-]*(?:&locationId=$id)?").matches(path)) return

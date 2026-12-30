@@ -8,6 +8,31 @@ import { passwordHash } from '../../src/server/auth/passwords.ts'
 import { previewSelfExit, leaveOrganization } from '../../src/server/organizations/self-exit-service.ts'
 import { testServer } from './server.ts'
 
+// A local single-page document with no external assets.
+function samplePdf() {
+  const commands = '0 0 1 rg 20 20 80 80 re f'
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 120 120] /Resources << >> /Contents 4 0 R >>',
+    '<< /Length ' + commands.length + ' >>\nstream\n' + commands + '\nendstream',
+  ]
+  let pdf = '%PDF-1.4\n'
+  const entries = objects.map((body, i) => {
+    const offset = pdf.length
+    pdf += i + 1 + ' 0 obj\n' + body + '\nendobj\n'
+    return String(offset).padStart(10, '0') + ' 00000 n \n'
+  })
+  return Buffer.from(
+    pdf +
+      'xref\n0 5\n0000000000 65535 f \n' +
+      entries.join('') +
+      'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' +
+      pdf.length +
+      '\n%%EOF',
+  )
+}
+
 test('Installed debug APK on a dedicated test emulator', async (t) => {
   const [device, ...others] = await _android.devices({ omitDriverInstall: true })
   assert(device && !others.length && device.serial().startsWith('emulator-'))
@@ -40,6 +65,25 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
   const snap = async (name: string) => {
     await page.waitForTimeout(500)
     mkdirSync('artifacts/android', { recursive: true })
+    if (name.startsWith('requests-')) {
+      const metrics = await page.evaluate(() => {
+        const selectors = [
+          '.workspace-line', '.rq-heading', '.request-list-toolbar', '.request-row', '.request-row__person',
+          '.request-type-label', '.request-status', '.request-modal > header', '.request-form-purpose',
+          '.request-form-point', 'label:has(textarea)', '.rq-upload button', '.rq-upload > div',
+          '.dialog-form-actions .app-primary', '.request-summary-card', '.request-detail-person',
+          '.rq-summary', '.request-detail-grid', '.request-type-choice-tools', '.request-type-choice-list button',
+          '.request-filter-dialog-fields', '.rq-balance', '.vacation-overview', '.vacation-calendar',
+        ]
+        return { width: innerWidth, boxes: selectors.flatMap((selector) => {
+          const el = document.querySelector(selector)
+          if (!el) return []
+          const {x,y,width,height} = el.getBoundingClientRect()
+          return [[selector,...[x,y,width,height].map(Math.round)]]
+        }) }
+      })
+      writeFileSync('artifacts/android/' + name + '.json', JSON.stringify(metrics))
+    }
     writeFileSync('artifacts/android/' + name + '.png', adb('exec-out', 'screencap', '-p'))
   }
   try {
@@ -98,6 +142,160 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await button('Настройки').waitFor()
     await page.locator('.workspace-line .brand').filter({ hasText: 'Staffly' }).waitFor()
     await snap('dashboard')
+    await button('Заявки').click()
+    await page.locator('.rq-create button').click()
+    await page.locator('.request-type-choice-group').first().waitFor()
+    await snap('requests-choose')
+    await page.locator('.request-type-choice-group button').filter({ hasText: 'Другое' }).click()
+    const comment = page.getByPlaceholder('Опишите детали заявки')
+    await comment.waitFor()
+    const upload = page.locator('.rq-upload')
+    await upload.getByText('0 из 5').waitFor()
+    const inset = await upload.evaluate((element) => element.getBoundingClientRect().left)
+    assert(inset >= 16, 'У формы заявки должны быть боковые отступы')
+    await snap('requests-create')
+    await comment.fill('Прошу предоставить доступ к обучению')
+    const file = page.locator('.request-form-dialog input[type=file]')
+    await file.setInputFiles({ name: 'bad.txt', mimeType: 'text/plain', buffer: Buffer.from('test') })
+    await button('Отправить заявку').click()
+    await page.getByText('Доступны PDF, JPEG, PNG и WebP.').first().waitFor()
+    assert.equal(await prisma.organizationRequest.count({ where: { organizationId: org.id } }), 0)
+    await page.locator('.staffly-file-picker__files button').first().click()
+    await file.setInputFiles({
+      name: 'пример.png',
+      mimeType: 'image/png',
+      buffer: adb('exec-out', 'screencap', '-p'),
+    })
+    await file.setInputFiles({ name: 'пример.pdf', mimeType: 'application/pdf', buffer: samplePdf() })
+    await button('Отправить заявку').click()
+    const row = page.locator('.request-row').filter({ hasText: 'Прошу предоставить доступ' })
+    await row.waitFor({ timeout: 15000 })
+    const savedRequest = await prisma.organizationRequest.findFirstOrThrow({
+      where: {
+        organizationId: org.id,
+        locationId: location.id,
+        comment: 'Прошу предоставить доступ к обучению',
+      },
+      include: { attachments: true },
+    })
+    assert.equal(savedRequest.attachments.length, 2)
+    assert.equal(savedRequest.status, 'PENDING')
+    await snap('requests-mine')
+    await button('Фильтры').click()
+    await page.locator('.request-filters-dialog').waitFor()
+    await snap('requests-filter')
+    await page.locator('.request-filters-dialog button[aria-label="Показывать по"]').click()
+    await page.getByRole('option', { name: '10', exact: true }).click()
+    await button('Готово').click()
+    await button('Фильтры').click()
+    assert.equal(
+      (await page.locator('.request-filters-dialog button[aria-label="Показывать по"]').innerText()).trim(),
+      '10',
+    )
+    await button('Готово').click()
+    await row.click()
+    await page.locator('.request-attachment').first().waitFor()
+    await page.getByRole('heading', { name: 'Карточка заявки' }).waitFor()
+    assert(await page.locator('.request-summary-card').evaluate((card) =>
+      card.querySelector('.rq-summary')!.getBoundingClientRect().top <
+      card.querySelector('.request-detail-person')!.getBoundingClientRect().top,
+    ), 'Статус и тип должны находиться над автором')
+    const dates = page.locator('.rq-dates summary')
+    await dates.click()
+    const sizes = await page.locator('.request-summary-card .request-detail-grid > div').evaluateAll(
+      (rows) => rows.map((row) => row.getBoundingClientRect().height),
+    )
+    assert(sizes.length >= 3 && sizes.every((height) => height >= 40), 'Строки дат и точки сжались')
+    await dates.click()
+    await snap('requests-card')
+    await page.locator('.request-attachment summary').filter({ hasText: 'пример.png' }).click()
+    await page
+      .locator('.request-attachment')
+      .filter({ hasText: 'пример.png' })
+      .getByText('Посмотреть', { exact: true })
+      .click()
+    await page.locator('.request-preview img').waitFor()
+    await button('Закрыть просмотр').click()
+    await page.locator('.request-attachment summary').filter({ hasText: 'пример.pdf' }).click()
+    await page
+      .locator('.request-attachment')
+      .filter({ hasText: 'пример.pdf' })
+      .getByText('Посмотреть', { exact: true })
+      .click()
+    await page.locator('.request-preview canvas').waitFor({ timeout: 15000 })
+    await snap('requests-pdf')
+    await page.keyboard.press('Escape')
+    if (await page.locator('.request-detail-dialog').isVisible()) await page.keyboard.press('Escape')
+    await page.locator('.request-detail-dialog').waitFor({ state: 'detached' })
+    for (const [name, selector, screenshot] of [
+      ['Подмены', '.requests-workspace', 'staffing'],
+      ['На рассмотрении', '.request-list-area', 'incoming'],
+      ['Архив заявок', '.requests-workspace', 'archive'],
+      ['Отпуска и сбор дат', '.vacation-calendar', 'vacations'],
+      ['Передача и обмен', '.request-offers', 'offers'],
+      ['Настройки заявок', '.request-type-row', 'settings'],
+    ]) {
+      await button('Разделы заявок').click()
+      if (screenshot === 'staffing') await snap('requests-menu')
+      await page.locator('.rq-sections a').filter({ hasText: name }).click()
+      await page.locator(selector).first().waitFor()
+      await snap('requests-' + screenshot)
+      if (screenshot === 'incoming') {
+        await button('Фильтры').click()
+        await page.locator('.request-filters-dialog').waitFor()
+        await snap('requests-incoming-filter')
+        await button('Готово').click()
+      }
+      assert.equal(await page.getByText(/Сервер отклонил запрос|Недоступная операция/).count(), 0)
+    }
+    await page.locator('.rq-back').waitFor()
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+    await page.locator('.rq-back').waitFor({ state: 'detached' })
+    // Resolve the APK submission from an independent browser session.
+    const login = await fetch(base + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    assert.equal(login.status, 200)
+    const web = await login.json()
+    const result = await fetch(
+      base +
+        '/organizations/' +
+        org.id +
+        '/requests/' +
+        savedRequest.id +
+        '/approve?locationId=' +
+        location.id,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + web.accessToken },
+        body: JSON.stringify({ comment: 'Доступ предоставлен' }),
+      },
+    )
+    assert.equal(result.status, 200)
+    await button('Разделы заявок').click()
+    await page.locator('.rq-sections a').filter({ hasText: 'Мои заявки' }).click()
+    await row.locator('.request-status--approved').waitFor()
+    await snap('requests-approved')
+    if (process.env.STAFFLY_RQ_SIZES === '1') {
+      const initial = adb('shell', 'wm', 'size').toString().match(/Override size: (\d+x\d+)/)?.[1]
+      try {
+        for (const [size, label] of [['560x1260', 'compact'], ['1400x2100', 'tablet']]) {
+          adb('shell', 'wm', 'size', size)
+          await page.waitForFunction((width) => Math.abs(innerWidth - width) < 3, label === 'tablet' ? 800 : 320)
+          for (const mode of ['light', 'dark']) {
+            await page.evaluate((theme) => { document.documentElement.dataset.theme = theme }, mode)
+            await row.waitFor()
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+            await snap('requests-' + label + '-' + mode)
+          }
+        }
+      } finally {
+        adb('shell', 'wm', 'size', initial ?? 'reset')
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+      }
+    }
     await button('Расписание').click()
     await page.locator('.schedule-day').first().waitFor()
     assert.equal(await page.locator('.schedule-day').count(), 7)

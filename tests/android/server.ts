@@ -90,5 +90,5 @@ export async function testServer(port = 0, providerEmail?: string) {
   await once(server, 'listening')
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Missing port')
-  return { mail, base: 'http://127.0.0.1:' + address.port + '/api', close: () => server.close() }
+  return { app, mail, base: 'http://127.0.0.1:' + address.port + '/api', close: () => server.close() }
 }

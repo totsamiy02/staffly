@@ -2,7 +2,7 @@ import { clearSessionQueries, refreshLiveQueries } from './query-cache.ts'
 import { startClientDiagnostics } from '../support/client-diagnostics.ts'
 import { readTabValue } from '../workspace/tab-storage.ts'
 import { documentMime } from '../file-preview/formats.ts'
-import { clearFormDrafts } from '../forms/draft-storage.ts'
+import { changeTabSession } from '../forms/draft-storage.ts'
 import { useLocation } from 'react-router-dom'
 import { authPost, requestWithSession, readJson, refreshSession } from './session-transport.ts'
 import { guardRequest, invalidResponseError, requestSignal } from './request-errors.ts'
@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const accept = useCallback((result: AuthResult) => {
     if (!result || typeof result.accessToken !== 'string' || !result.accessToken || !result.user || typeof result.user.id !== 'string' || !result.user.id || typeof result.user.displayName !== 'string') throw invalidResponseError()
-    if (userIdRef.current !== result.user.id) { clearSessionQueries(queryClient); clearFormDrafts(result.user.id) }
+    if (userIdRef.current !== result.user.id) { clearSessionQueries(queryClient); changeTabSession(result.user.id) }
     userIdRef.current = result.user.id
     authVersion.current += 1
     tokenRef.current = result.accessToken
@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   const clear = useCallback(() => {
-    clearFormDrafts()
+    changeTabSession(null)
     authVersion.current += 1
     tokenRef.current = null
     userIdRef.current = null

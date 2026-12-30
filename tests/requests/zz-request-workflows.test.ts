@@ -19,6 +19,8 @@ import { reportBody } from '../../src/server/schedule/reports/report-schemas.ts'
 import { defaultReportConfig } from '../../src/app/schedule/reports/reporting.ts'
 import { addRequestAttachment } from '../../src/server/requests/attachment-service.ts'
 import { definitionOf, vacationDays } from '../../src/app/requests/workflow.ts'
+import { assertRequestFileAccess } from '../../src/server/requests/request-access.ts'
+import { reconcileShiftRequests } from '../../src/server/requests/shift-conflicts.ts'
 import { maintainRequests } from '../../src/server/requests/worker.ts'
 import { changeAbsence } from '../../src/server/schedule/absence-service.ts'
 import { saveAccessRole, saveMemberAccess } from '../../src/server/organizations/access/access-service.ts'
@@ -38,6 +40,31 @@ after(async()=>{
   await prisma.$disconnect()
 })
 describe('request refactor: processes, roles, files and accounting',()=>{
+  it('does not reconcile other shift proposals during reads, even when access is denied', async () => {
+    const type = (await listRequestTypes(owner,org)).find(t => t.systemCode === 'SHIFT_CHANGE')!
+    const pending = await prisma.organizationRequest.create({data:{
+      organizationId:org, locationId:point, createdByMemberId:employeeMember, requestTypeId:type.id,
+      typeNameSnapshot:type.name, systemCodeSnapshot:'SHIFT_CHANGE', status:'PENDING', relatedShiftId:null,
+    }})
+    const where = {requestId:pending.id}
+    try {
+      await assert.rejects(getRequest(owner,org,randomUUID()),code('REQUEST_NOT_FOUND'))
+      await assert.rejects(assertRequestFileAccess(other,org,pending.id),code('REQUEST_NOT_FOUND'))
+      for(let i=0;i<3;i++) {
+        await listRequests(employee,org,'mine',{page:1,pageSize:5})
+        await assertRequestFileAccess(employee,org,pending.id)
+      }
+      const state = () => prisma.organizationRequest.findUniqueOrThrow({where:{id:pending.id}})
+      assert.equal((await state()).status,'PENDING')
+      assert.equal(await prisma.requestEvent.count({where}),0)
+      await reconcileShiftRequests(org)
+      await reconcileShiftRequests(org)
+      assert.equal((await state()).status,'CANCELLED')
+      assert.equal(await prisma.requestEvent.count({where}),1)
+    } finally {
+      await prisma.organizationRequest.delete({where:{id:pending.id}})
+    }
+  })
   it('records one first read when several tabs open the same request concurrently', async () => {
     const request = await prisma.organizationRequest.create({ data: {
       organizationId: org, locationId: point, createdByMemberId: employeeMember,

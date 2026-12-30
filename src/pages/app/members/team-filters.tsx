@@ -1,3 +1,4 @@
+import { BackChevron } from '../../../component/ui/back-chevron.tsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOrganizationMembers } from '../../../app/organizations/queries'
 
@@ -126,7 +127,7 @@ function Panel({
           if (e.changedTouches[0].clientY - start.current > 55) close()
         }}
       >
-        <button onClick={close}>‹ Назад</button>
+        <button onClick={close} aria-label="Назад"><BackChevron /></button>
         <strong>Фильтры</strong>
       </header>
       {fields.map(([key, label, all, items]) => (

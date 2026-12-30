@@ -442,7 +442,7 @@
 }
 .team-open .sc-report .sc-report-top {
   display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   text-align: center;
   padding: 8px 16px;
@@ -456,7 +456,7 @@
   font-size: 14px;
 }
 .team-open .sc-report .sc-report-top button {
-  text-align: left;
+  text-align: center;
 }
 .team-open .sc-report .sc-report-content {
   display: grid;
@@ -597,7 +597,7 @@
 }
 .team-open .schedule-shift-dialog .shift-form .sc-form-heading {
   display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   text-align: center;
   padding: 10px 16px;
@@ -618,7 +618,9 @@
   font-size: 14px;
   color: var(--a);
   width: auto;
-  justify-content: flex-start;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
   background: none;
 }
 .team-open .schedule-shift-dialog .sc-form-heading p {
@@ -669,7 +671,7 @@
 }
 #flow .sc-app .sc-tools[data-inner] {
   display: grid;
-  grid-template-columns: 24% 52% 24%;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   text-align: center;
   gap: 0;
@@ -679,9 +681,10 @@
   grid-column: 2;
 }
 #flow .sc-tools[data-inner] .sc-back {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
   padding: 0;
-  gap: 0;
-  font-size: 14px;
 }
 #flow .sc-tools[data-inner] .sc-menu {
   background: none;

@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { RequestHeader } from './requests-workspace.tsx'
 import { RequestsSkeleton } from '../shared/list-skeleton.tsx'
 import ModuleIcon from '../../../component/ui/module-icon.tsx'
 import type { RequestListState } from './requests-route.tsx'
@@ -48,6 +50,7 @@ export default function RequestsPage(props: Props) {
 }
 
 function RequestListPage({ organization, state }: { organization: OrganizationSummary; state: RequestListState }) {
+  const mobile = !!useContext(RequestHeader)
   const { scope, filters, list, debouncedSearch, reviewer } = state
   const [params, setParams] = useSearchParams()
   const points = useLocations(organization.id)
@@ -58,6 +61,7 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
   const filterMembers = members.data?.members.filter(member => member.locations.some(point => pointId === 'all' || !pointId || point.locationId === pointId)) ?? []
   const [memberId, setMemberId] = filters.field('memberId')
   const [from, setFrom] = filters.field('from'), [to, setTo] = filters.field('to')
+  const [pageSize,setPageSize]=filters.field('pageSize')
   const [page, setPage] = filters.field('page')
   const [typeId, setTypeId] = filters.field('typeId')
   const [role, setRole] = filters.field('role')
@@ -86,13 +90,31 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
 
   const allPoints = !pointId || pointId === 'all'
   const filteredPoint = points.data?.locations.find(point => point.id === pointId)
-  const appliedFilters = [from, to, memberId, role, typeId, status, search, scope === 'incoming' && !allPoints].filter(Boolean).length
+  const activeLabels = [
+    typeId && (types.data?.types.find(item => item.id === typeId)?.name ?? 'Тип заявки'),
+    status && (statusLabels[status as keyof typeof statusLabels] ?? 'Статус'),
+    role && (role === 'OWNER' ? 'Владелец' : accessRoles.data?.roles.find(item => item.id === role)?.name ?? 'Роль автора'),
+    memberId && (filterMembers.find(item => item.id === memberId)?.displayName ?? 'Сотрудник'),
+    search,
+    (from || to) && [from, to].map(date => date ? date.split('-').reverse().join('.') : '…').join(' – '),
+  ].filter(Boolean)
+  const appliedFilters = mobile ? activeLabels.length : [from, to, memberId, role, typeId, status, search, !mobile && scope === 'incoming' && !allPoints].filter(Boolean).length
   function resetPoint() {
     setPointId('all')
     setMemberId('')
     setPage(1)
   }
-  const createAction = (scope === 'mine' && canAccess(organization, 'requests.create') && (organization.assignedToLocation !== false || organization.owner) || scope === 'staffing' && canAccess(organization, 'staffing.create')) && <button className="app-primary app-action-icon" onClick={() => {
+  function resetFilters() {
+    setFrom('')
+    setTo('')
+    setMemberId('')
+    setRole('')
+    setTypeId('')
+    setStatus('')
+    setSearch('')
+    resetPoint()
+  }
+  const createAction = (scope === 'mine' && canAccess(organization, 'requests.create') && (organization.assignedToLocation !== false || organization.owner) || scope === 'staffing' && canAccess(organization, 'staffing.create')) && <button aria-label="Создать заявку" className="app-primary app-action-icon" onClick={() => {
       if (scope === 'staffing') setParams(current => {
         const next = new URLSearchParams(current)
         next.set('staffing', '1')
@@ -107,9 +129,16 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
     actions={createAction}
     toolbar={<div className="request-list-toolbar">
       <span>
-        {list.data ? requestCountLabel(list.data.pagination.total) : 'Заявки'}
+        {list.data ? mobile ? 'Заявок · ' + list.data.pagination.total : requestCountLabel(list.data.pagination.total) : 'Заявки'}
       </span>
-      {scope === 'incoming' && <span className="request-list-area">
+      {mobile ? <span className="request-list-area">
+        <button className="rq-scope" type="button" aria-label="Фильтр по точке" onClick={() => setExtraFilters(true)}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 21V3h11v18M14 8h6v13M1 21h22M7 7h3M7 11h3M7 15h3"/></svg>
+          <span>{allPoints ? authorFilters ? 'Все управляемые точки' : 'Все точки' : filteredPoint?.name ?? organization.location?.name ?? 'Выбранная точка'}</span>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        {!allPoints && <button type="button" className="rq-clear" onClick={resetPoint} aria-label="Сбросить фильтр точки">×</button>}
+      </span> : scope === 'incoming' && <span className="request-list-area">
         <span aria-label={allPoints ? 'Область входящих заявок: все управляемые точки' : undefined}>
           {allPoints ? 'Все точки' : filteredPoint?.name ?? 'Выбранная точка'}
         </span>
@@ -128,11 +157,15 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
           stroke="currentColor"
           strokeWidth="1.7"
           aria-hidden="true">
-          <path d="M4 6h16M7 12h10M10 18h4" />
+          {mobile ? <><path d="M2 7h5m5 0h10M2 17h10m5 0h5"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></> : <path d="M4 6h16M7 12h10M10 18h4" />}
         </svg>Фильтры{appliedFilters > 0 && <small aria-hidden="true">
           {appliedFilters}
         </small>}</button>
     </div>}>
+    {mobile && activeLabels.length > 0 && <div className="rq-tags">
+      {activeLabels.map((label, index) => <button key={index} onClick={() => setExtraFilters(true)}>{label}</button>)}
+      <button onClick={resetFilters}>Сбросить все</button>
+    </div>}
     {extraFilters && <AnimatedOverlay variant="modal" onClose={() => setExtraFilters(false)}>
       {close => <DocumentDialog
         title="Фильтры"
@@ -142,31 +175,22 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
         onClose={close}
         footer={
           <footer>
-            <button className="app-secondary" onClick={() => {
-              setFrom('')
-              setTo('')
-              setMemberId('')
-              setRole('')
-              setTypeId('')
-              setStatus('')
-              setSearch('')
-              resetPoint()
-            }}>Сбросить</button>
+            <button className="app-secondary" onClick={resetFilters}>Сбросить</button>
             <button className="app-primary" onClick={close}>Готово</button>
           </footer>
         }>
         <div className="request-filter-dialog-fields filter-grid">
           {authorFilters && <>
             <label className={scope === 'incoming' ? 'filter-grid__wide' : undefined}>
-              <span>Поиск заявки</span>
+              <span>{mobile ? 'Имя, фамилия или почта' : 'Поиск заявки'}</span>
               <input
-                type="search"
+                type="search" maxLength={100}
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value)
                   setPage(1)
                 }}
-                placeholder="Имя, фамилия или почта"
+                placeholder={mobile ? undefined : 'Имя, фамилия или почта'}
                 autoComplete="off" />
             </label>
           </>}
@@ -237,20 +261,25 @@ function RequestListPage({ organization, state }: { organization: OrganizationSu
           </>}
           <label>
             <span>Период с</span>
-            <DatePicker value={from} onChange={event => {
+            <DatePicker placeholder={mobile ? 'ДД.ММ.ГГГГ' : undefined} value={from} onChange={event => {
               setFrom(event.target.value)
               setPage(1)
             }} />
           </label>
           <label>
             <span>По</span>
-            <DatePicker
+            <DatePicker placeholder={mobile ? 'ДД.ММ.ГГГГ' : undefined}
               min={from}
               value={to}
               onChange={event => {
                 setTo(event.target.value)
                 setPage(1)
               }} />
+          </label>
+          <label><span>{mobile ? 'Записей на странице' : 'Показывать по'}</span>
+            <Select aria-label="Показывать по" value={String(pageSize)} onChange={event=>{setPageSize(Number(event.target.value));setPage(1)}}>
+              {[5,10,20,50].map(n=><option key={n} value={String(n)}>{n}</option>)}
+            </Select>
           </label>
         </div>
       </DocumentDialog>}

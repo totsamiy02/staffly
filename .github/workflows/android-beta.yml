@@ -1,0 +1,87 @@
+name: Android beta
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful CI run ID for this exact commit
+        required: true
+        type: string
+      attempt:
+        description: CI attempt
+        required: true
+        type: string
+      notes:
+        description: Beta release notes
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: staffly-android-beta
+  cancel-in-progress: false
+jobs:
+  beta:
+    if: github.ref == 'refs/heads/diploma-work'
+    environment: android-beta
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      CI_RUN_ID: ${{ inputs.run_id }}
+      CI_ATTEMPT: ${{ inputs.attempt }}
+      STAFFLY_NOTES: ${{ inputs.notes }}
+      STAFFLY_CERT_SHA256: ${{ vars.STAFFLY_CERT_SHA256 }}
+      STAFFLY_MANIFEST_PUBLIC_KEY: ${{ vars.STAFFLY_MANIFEST_PUBLIC_KEY }}
+      STAFFLY_API_CONTRACT: ${{ vars.STAFFLY_API_CONTRACT }}
+      ORG_GRADLE_PROJECT_stafflyOrigin: ${{ vars.STAFFLY_BETA_ORIGIN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Verify the CI gate before installing dependencies
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module -e '
+            import {releaseContext,cleanSource} from "./scripts/android-release.mjs"
+            import {verifyReleaseEvidence} from "./scripts/verify-release-evidence.ts"
+            const {sha,evidence}=releaseContext(process.env)
+            cleanSource(sha)
+            await verifyReleaseEvidence(evidence,sha)'
+      - name: Build unsigned from verified checkout
+        id: build
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
+          npm ci
+          npx prisma generate
+          npm run android:release
+          echo "digest=$(sha256sum artifacts/android/unsigned/*.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Sign and validate APK and manifest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UNSIGNED_HASH: ${{ steps.build.outputs.digest }}
+          STAFFLY_KEYSTORE_BASE64: ${{ secrets.STAFFLY_KEYSTORE_BASE64 }}
+          STAFFLY_KEY_ALIAS: ${{ secrets.STAFFLY_KEY_ALIAS }}
+          STAFFLY_KEY_PASSWORD: ${{ secrets.STAFFLY_KEY_PASSWORD }}
+          STAFFLY_STORE_PASSWORD: ${{ secrets.STAFFLY_STORE_PASSWORD }}
+          STAFFLY_MANIFEST_SIGNING_KEY: ${{ secrets.STAFFLY_MANIFEST_SIGNING_KEY }}
+        run: |
+          umask 077
+          export STAFFLY_KEYSTORE="$RUNNER_TEMP/staffly.jks"
+          trap 'rm -f "$STAFFLY_KEYSTORE"' EXIT
+          printf '%s' "$STAFFLY_KEYSTORE_BASE64" | base64 --decode > "$STAFFLY_KEYSTORE"
+          unset STAFFLY_KEYSTORE_BASE64
+          node scripts/android-sign.mjs sign
+      - name: Recheck gate and signature before creating an immutable beta tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/android-sign.mjs publish
+

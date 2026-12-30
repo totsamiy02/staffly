@@ -97,6 +97,7 @@ export default function Schedule({ organization: o }: { organization: Organizati
         {part !== first && (
           <button
             className="sc-back"
+            aria-label="Назад"
             onClick={async () => {
               if (await safety.confirm([...safety.guards.values()]))
                 navigate(
@@ -105,7 +106,6 @@ export default function Schedule({ organization: o }: { organization: Organizati
             }}
           >
             <Icon name="back" />
-            Назад
           </button>
         )}
         {part && <strong>{titles[part]}</strong>}

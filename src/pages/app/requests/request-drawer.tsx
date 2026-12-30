@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { RequestHeader } from './requests-workspace.tsx'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import RequestAssignment from './reviewer-transfer.tsx'
 import { openingHoursConfirmationFrom } from '../../../shared/organization-display.ts'
@@ -51,6 +53,7 @@ const eventLabels = {
 } as const
 
 export function RequestDrawer({ organization, requestId, scope, onEdit, onClose }: { organization: OrganizationSummary; requestId: string; scope: 'mine' | 'incoming' | 'history' | 'staffing'; onEdit: (request: StaffRequest) => void; onClose: () => void }) {
+  const mobile = !!useContext(RequestHeader)
   const toast = useToast()
   const { apiRequest, user } = useAuth()
   const queryClient = useQueryClient()
@@ -161,64 +164,8 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
   const showClosedNotice = request?.systemCodeSnapshot === 'SICK' && !['PENDING', 'REGISTERED', 'APPROVED'].includes(request.status)
   const showActions = canDecide || canOpenIncoming || canEditOwnRequest || showClosedNotice
 
-  return <DocumentDialog
-    formRef={reviewSafety.ref}
-    className="request-detail-dialog"
-    title="Заявка"
-    eyebrow="Заявки"
-    onClose={onClose}
-    scrollBody
-    footer={request && showActions && <footer className="dialog-form-actions request-detail-actions">
-          {canDecide && <button className="app-primary" onClick={() => setReviewOpen(true)}><RequestIcon />Рассмотреть заявку</button>}
-          {canOpenIncoming && <Link className="request-related-shift" to={requestLink('incoming', request.id)}>Открыть во вкладке «На рассмотрении»</Link>}
-          {canEditOwnRequest && <div className="request-own-actions">
-            {!['STAFFING', 'STAFFING_RESPONSE'].includes(request.systemCodeSnapshot ?? '') && <button className="app-secondary" onClick={() => void reviewSafety.close(() => onEdit(request))}>Изменить заявку</button>}
-            <button
-              className="request-cancel"
-              disabled={cancel.isPending}
-              onClick={() => setCancelOpen(true)}>Отменить заявку</button>
-          </div>}
-          {!(request.status === 'PENDING' || (request.systemCodeSnapshot === 'SICK' && ['REGISTERED', 'APPROVED'].includes(request.status))) && <p>Заявка закрыта. Решение и история сохранены.</p>}
-        </footer>}
-    headerContent={request ? <header>
-        <div>
-          <p className="app-eyebrow">Заявка</p>
-          <h2>Заявка · {request.typeNameSnapshot}</h2>
-          <span className={`request-status request-status--${request.status.toLowerCase()}`}>
-            {requestStatusLabel(request)}
-          </span>
-        </div>
-        <button aria-label="Закрыть" onClick={onClose}>×</button>
-      </header> : undefined}>
-    {detail.isLoading ? <Skeleton label="Загружаем заявку…" /> : detail.isError || !request ? <div className="app-state">
-      <p>Не удалось открыть заявку.</p>
-      <button className="app-secondary" onClick={() => void detail.refetch()}>Повторить</button>
-    </div> : <>
-
-      <div className="request-summary-card">
-        <section className="request-detail-person">
-          <MemberAvatar
-            memberId={request.createdByMemberId}
-            locationId={request.locationId}
-            url={request.creatorAvatarUrl}
-            name={request.creatorName}
-            className="app-avatar" />
-          <div>
-            <MemberProfileLink memberId={request.createdByMemberId} locationId={request.locationId}>
-              <strong>
-                {request.creatorName}
-              </strong>
-            </MemberProfileLink>
-            <span><RoleBadge role={request.creatorRole} name={request.creatorRoleName} /> {request.creatorEmail && <span>{request.creatorEmail}</span>}</span>
-            <span className="request-type-label">
-              <RequestIcon code={request.systemCodeSnapshot} />
-              {request.typeNameSnapshot}
-            </span>
-            {request.startDate && <span className="request-summary-period">{periodLabel(request)} · {absenceDays(request.startDate, request.endDate ?? request.startDate)} дн.</span>}
-          </div>
-        </section>
-        <dl className="request-detail-grid">
-          <div><dt>Точка заявки</dt><dd>{request.locationName}</dd></div>
+  const dates = request && <dl className="request-detail-grid">
+          {!mobile && <div><dt>Точка заявки</dt><dd>{request.locationName}</dd></div>}
           <div>
             <dt>Отправлена</dt>
             <dd>
@@ -240,8 +187,81 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
             </dd>
           </div>}
         </dl>
+  const operations = request && <>
+          <RequestAssignment request={request} onTransferred={onClose} />
+          <RequestOperations
+            organization={requestOrganization}
+            request={request}
+            onEdit={() => void reviewSafety.close(() => onEdit(request))} />
+  </>
+  return <DocumentDialog
+    formRef={reviewSafety.ref}
+    className="request-detail-dialog"
+    title="Заявка"
+    eyebrow="Заявки"
+    onClose={onClose}
+    scrollBody
+    footer={request && showActions && <footer className="dialog-form-actions request-detail-actions">
+          {canDecide && <button className="app-primary" onClick={() => setReviewOpen(true)}><RequestIcon />Рассмотреть заявку</button>}
+          {canOpenIncoming && <Link className="request-related-shift" to={requestLink('incoming', request.id)}>Открыть во вкладке «На рассмотрении»</Link>}
+          {canEditOwnRequest && <div className="request-own-actions">
+            {!['STAFFING', 'STAFFING_RESPONSE'].includes(request.systemCodeSnapshot ?? '') && <button className="app-secondary" onClick={() => void reviewSafety.close(() => onEdit(request))}>Изменить заявку</button>}
+            <button
+              className="request-cancel"
+              disabled={cancel.isPending}
+              onClick={() => setCancelOpen(true)}>Отменить заявку</button>
+          </div>}
+          {!(request.status === 'PENDING' || (request.systemCodeSnapshot === 'SICK' && ['REGISTERED', 'APPROVED'].includes(request.status))) && <p>Заявка закрыта. Решение и история сохранены.</p>}
+        </footer>}
+    headerContent={mobile ? <header><div><h2>Карточка заявки</h2></div><button aria-label="Закрыть" onClick={onClose}>×</button></header> : request ? <header>
+        <div>
+          <p className="app-eyebrow">Заявка</p>
+          <h2>Заявка · {request.typeNameSnapshot}</h2>
+          <span className={`request-status request-status--${request.status.toLowerCase()}`}>
+            {requestStatusLabel(request)}
+          </span>
+        </div>
+        <button aria-label="Закрыть" onClick={onClose}>×</button>
+      </header> : undefined}>
+    {detail.isLoading ? <Skeleton label="Загружаем заявку…" /> : detail.isError || !request ? <div className="app-state">
+      <p>Не удалось открыть заявку.</p>
+      <button className="app-secondary" onClick={() => void detail.refetch()}>Повторить</button>
+    </div> : <>
+
+      <div className="request-summary-card">
+        {mobile && <div className="rq-summary">
+          <strong>{request.typeNameSnapshot}</strong>
+          <small>{periodLabel(request)}{request.startDate && ' · '+absenceDays(request.startDate, request.endDate ?? request.startDate)+' дн.'}</small>
+          <span className={`request-status request-status--${request.status.toLowerCase()}`}>{requestStatusLabel(request)}</span>
+        </div>}
+        <section className="request-detail-person">
+          <MemberAvatar
+            memberId={request.createdByMemberId}
+            locationId={request.locationId}
+            url={request.creatorAvatarUrl}
+            name={request.creatorName}
+            className="app-avatar" />
+          <div>
+            <MemberProfileLink memberId={request.createdByMemberId} locationId={request.locationId}>
+              <strong>
+                {request.creatorName}
+              </strong>
+            </MemberProfileLink>
+            <span><RoleBadge role={request.creatorRole} name={request.creatorRoleName} /> {request.creatorEmail && <span>{request.creatorEmail}</span>}</span>
+            {!mobile && <span className="request-type-label">
+              <RequestIcon code={request.systemCodeSnapshot} />
+              {request.typeNameSnapshot}
+            </span>}
+            {!mobile && request.startDate && <span className="request-summary-period">{periodLabel(request)} · {absenceDays(request.startDate, request.endDate ?? request.startDate)} дн.</span>}
+          </div>
+        </section>
+        {mobile && <dl className="request-detail-grid"><div><dt>Точка заявки</dt><dd>{request.locationName}</dd></div></dl>}
+        {mobile ? <details className="rq-dates"><summary>Даты и сведения</summary>{dates}</details> : dates}
       </div>
-      <div className="request-detail-main">
+      {mobile && request.status === 'PENDING' && request.dueAt && Date.parse(request.dueAt) < Date.now() &&
+        <section className="rq-late"><strong>Срок рассмотрения прошёл</strong>
+          <p>До {new Date(request.dueAt).toLocaleDateString('ru-RU', { timeZone: request.timezone })}. Заявка остаётся открытой до решения.</p>
+        </section>}      <div className="request-detail-main">
           {request.systemCodeSnapshot === 'SICK_LEAVE' && request.status === 'PENDING' && <p className="absence-note">Старая заявка на больничный. Теперь болезнь сообщается без согласования через «Сообщить об отсутствии». Эту заявку можно отменить; её история сохранится.</p>}
           {request.systemCodeSnapshot === 'SICK' && request.absenceReason && <section className="request-detail-block">
             <h3>Причина отсутствия</h3>
@@ -250,11 +270,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
             </p>
             <p>Сообщение зарегистрировано без согласования.</p>
           </section>}
-          <RequestAssignment request={request} onTransferred={onClose} />
-          <RequestOperations
-            organization={requestOrganization}
-            request={request}
-            onEdit={() => void reviewSafety.close(() => onEdit(request))} />
+          {!mobile && operations}
           {request.comment && <section className="request-detail-block">
             <h3>Комментарий</h3>
             <p>
@@ -285,6 +301,7 @@ export function RequestDrawer({ organization, requestId, scope, onEdit, onClose 
             canRemove={Boolean((own || request.isAuthor && canAccess(organization, 'requests.onBehalf')) && scope === 'mine' && ['PENDING', 'DRAFT', 'RETURNED'].includes(request.status) && canAccess(organization, 'requests.edit'))}
             organizationId={organization.id}
             requestId={requestId} />}
+          {mobile && operations}
           {!!detail.data?.absenceConflicts?.length && <section className="request-conflicts">
             <h3>Пересечение с другим отсутствием</h3>
             <p>В эти даты уже зарегистрировано отсутствие. Перед одобрением скорректируйте период заявки или существующее отсутствие.</p>

@@ -87,6 +87,27 @@ try {
                     permissions: [],
                   },
                 }
+              if (url.pathname.endsWith('/requests/mine')) {
+                if (locationId !== '0') throw new Error('Неверная точка заявки')
+                return {
+                  requests: [
+                    {
+                      id: 'request',
+                      creatorName: 'Ирина Белова',
+                      createdByMemberId: 'person',
+                      locationId: '0',
+                      locationName: 'Центр',
+                      typeNameSnapshot: 'Другое',
+                      createdAt: '2026-12-29T10:00:00Z',
+                      status: 'PENDING',
+                      comment: 'Обучение команды',
+                      systemCodeSnapshot: 'OTHER',
+                    },
+                  ],
+                  pagination: { page: 1, pages: 1, total: 1 },
+                }
+              }
+              if (url.pathname.endsWith('/request-types')) return { types: [] }
               if (url.pathname.endsWith('/schedule')) {
                 if (locationId !== '0') throw new Error('Неверная точка')
                 return { shifts: [], absences: [], timezone: 'Europe/Moscow' }
@@ -144,6 +165,7 @@ try {
                       ? [
                           'members.view',
                           'members.assign',
+                          'requests.own',
                           'schedule.view',
                           'schedule.create',
                           'reports.preview',
@@ -225,6 +247,16 @@ try {
     await page.getByText('Маяк').click()
     await expect(button('Настройки')).toBeVisible()
     await expect(page.locator('.workspace-line .brand')).toContainText('Staffly')
+    await button('Заявки').click()
+    await expect(page.locator('.request-row').filter({ hasText: 'Обучение команды' })).toContainText(
+      'Обучение команды',
+    )
+    await expect(button('Создать заявку')).toHaveCount(0)
+    await fits()
+    await button('Разделы заявок').click()
+    await expect(page.locator('.rq-sections')).not.toContainText('Настройки заявок')
+    await expect(page.locator('.rq-sections')).not.toContainText('На рассмотрении')
+    await page.locator('.rq-sections a').first().click()
     await button('Расписание').click()
     await expect(page.locator('.schedule-day')).toHaveCount(7)
     await expect(page.locator('.schedule-day--selected')).toHaveCount(1)

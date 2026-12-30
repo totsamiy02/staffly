@@ -1,9 +1,13 @@
+import { useContext } from 'react'
+import { RequestHeader } from './requests-workspace.tsx'
 import { withLocationScope } from '../../../app/organizations/location-scope.ts'
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import OperationStatus from '../../../component/ui/operation-status.tsx'
 import { useFormSafety } from '../../../app/forms/use-form-safety.ts'
 import RequestTypeChooser from './types/request-type-chooser.tsx'
 import RequestIcon from './request-icon.tsx'
+import { MAX_REQUEST_FILE_BYTES, MAX_REQUEST_FILES, requestAccept } from '../../../shared/request-files.ts'
+import { requestFileMime } from '../../../app/requests/files.ts'
 import FilePicker from '../../../component/ui/file-picker/file-picker.tsx'
 import VacationBalancePreview from './vacations/vacation-balance-card.tsx'
 import VacationWarning from './vacations/vacation-warning.tsx'
@@ -32,6 +36,7 @@ import './requests-redesign.scss'
 import { shiftWindow, absenceReasonLabels } from './request-format.ts'
 
 export function RequestForm({ organization, request, initialShiftId, initialProposal = false, initialProposalDate, initialSystemCode, onClose }: { organization: OrganizationSummary; request?: StaffRequest | null; initialShiftId?: string; initialProposal?: boolean; initialProposalDate?: string; initialSystemCode?: RequestSystemCode; onClose: () => void }) {
+  const mobile = !!useContext(RequestHeader)
   const formId = useId()
   const locationId = request?.locationId ?? organization.locationId
   const timezone = request?.timezone ?? organization.timezone
@@ -154,8 +159,8 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
     setError('')
     try {
       if (['SHIFT_CHANGE', 'SHIFT_PROPOSAL', 'STAFFING'].includes(type.systemCode ?? '') && Date.parse(`${proposedEndDate}T${proposedEndTime}:00Z`) <= Date.parse(`${proposedStartDate}T${proposedStartTime}:00Z`)) throw new Error('Окончание смены должно быть позже начала.')
-      if (files.length + (request?.attachments.length ?? 0) > 5) throw new Error('К заявке можно добавить не больше пяти файлов.')
-      if (files.some((file) => file.size > 10 * 1024 * 1024)) throw new Error('Каждый файл должен весить не больше 10 МБ.')
+      if (files.length + (request?.attachments.length ?? 0) > MAX_REQUEST_FILES) throw new Error('К заявке можно добавить не больше пяти файлов.')
+      files.forEach(requestFileMime)
       const result = await apiRequest<RequestMutationResponse>(requestPath(savedId ? `/${savedId}` : ''), {
         method: savedId ? 'PATCH' : 'POST',
         body: {
@@ -245,16 +250,17 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
           onClick={() => void typeQuery.refetch()}>Повторить</button>
       </div> : null}
       <div className="request-form-purpose">
-        <RequestIcon code={type?.systemCode} />
+        <RequestIcon code={mobile ? "DOCUMENT" : type?.systemCode} />
         <span>
           <strong>
             {type?.name}
           </strong>
-          {type?.description && <small>
+          {!mobile && type?.description && <small>
             {type.description}
           </small>}
         </span>
       </div>
+      {!request && organization.location?.name && <div className="request-form-point"><span>Точка заявки</span><strong>{organization.location.name}</strong></div>}
       {!request && canAccess(organization, 'requests.onBehalf') && (!type?.systemCode || type.systemCode === 'VACATION') && <EmployeePicker
         label="Оформить для сотрудника"
         emptyLabel="Для себя"
@@ -401,12 +407,13 @@ export function RequestForm({ organization, request, initialShiftId, initialProp
       </label>
       {type?.allowsAttachments && <FilePicker
         label="Вложения"
+        requestLayout={mobile}
         value={files}
         onChange={setFiles}
         multiple
-        accept="application/pdf,image/jpeg,image/png,image/webp"
-        maxFiles={Math.max(0, 5 - (request?.attachments.length ?? 0))}
-        maxBytes={10 * 1024 * 1024}
+        accept={requestAccept}
+        maxFiles={Math.max(0, MAX_REQUEST_FILES - (request?.attachments.length ?? 0))}
+        maxBytes={MAX_REQUEST_FILE_BYTES}
         disabled={busy}
         hint="До 5 файлов на заявку, каждый не больше 10 МБ. PDF, JPEG, PNG или WebP." />}
       {request && request.attachments.length > 0 && <p className="request-form-note">Вложений сейчас: {request.attachments.length}. Удалить существующие можно в карточке заявки.</p>}

@@ -1,0 +1,1983 @@
+#flow.work:has(.rq-app) {
+  max-width: 1120px;
+}
+#flow .rq-app {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0 0 24px;
+  color: var(--ink);
+}
+#flow .rq-app .requests-workspace {
+  display: block;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+#flow .rq-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 3px;
+}
+#flow .rq-heading h1 {
+  margin: 0 auto 0 0;
+  font-size: clamp(20px, 6.65vw, 25px);
+  letter-spacing: -0.9px;
+  font-weight: 730;
+  line-height: 1.15;
+}
+#flow .rq-heading button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  border: none;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--card);
+  color: var(--a);
+}
+#flow .rq-create button {
+  position: relative;
+  font-size: 0;
+  background: var(--ink);
+  color: var(--card);
+  gap: 0;
+  line-height: 0;
+}
+#flow .rq-create button svg {
+  display: none;
+}
+#flow .rq-create button::before {
+  content: '+';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1;
+}
+#flow .rq-app .request-list-toolbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--sub);
+}
+#flow .rq-app .request-list-toolbar button,
+#flow .rq-back {
+  background: transparent;
+  color: var(--a);
+  border: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  font-size: 15px;
+}
+#flow .rq-app .request-list-area {
+  order: -1;
+  flex-basis: 100%;
+}
+#flow .rq-app .requests-list {
+  display: grid;
+  gap: 10px;
+  overflow: visible;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+#flow .rq-app .request-table-header,
+#flow .rq-app .request-row__type .location-badge,
+#flow .rq-app .request-row__duration,
+#flow .rq-app .request-row time {
+  display: none;
+}
+#flow .rq-app .request-table-item {
+  background: var(--card);
+  border-radius: 18px;
+  position: relative;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+#flow .rq-app .request-table-item .document-actions-menu {
+  position: absolute;
+  top: 10px;
+  right: 6px;
+  transform: none;
+}
+#flow .rq-app .request-row {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  border-radius: 18px;
+  line-height: 1.3;
+}
+#flow .rq-app .request-row__person {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-right: 38px;
+  min-width: 0;
+}
+#flow .rq-app .request-row__person .app-avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+#flow .rq-app .request-row__person strong,
+#flow .rq-app .request-row__name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+#flow .rq-app .request-row__person small,
+#flow .rq-app .request-row__period strong,
+#flow .rq-app .request-card__comment {
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#flow .rq-app .request-row__period {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+#flow .rq-app .request-type-label {
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+  white-space: normal;
+}
+#flow .rq-app .request-status {
+  align-self: flex-start;
+  border-radius: 18px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#flow
+  .rq-app
+  :is(
+    .requests-empty,
+    .vacation-calendar,
+    .request-types-settings > section,
+    .vacation-overview,
+    .vacation-balances
+  ) {
+  border: 0;
+  border-radius: 18px;
+  background: var(--card);
+  min-width: 0;
+}
+#flow .rq-app .vacation-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+#flow .rq-app .vacation-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 12px;
+  gap: 6px;
+}
+#flow
+  .rq-app
+  :is(
+    .vacation-calendar,
+    .vacation-calendar-column,
+    .request-types-settings,
+    .request-offers,
+    .requests-subheading
+  ) {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+body.team-open:has(.rq-app) .rq-sections nav {
+  display: grid;
+  gap: 2px;
+}
+body.team-open:has(.rq-app) .rq-sections nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+  min-height: 48px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 16px;
+  border-radius: 14px;
+}
+body.team-open:has(.rq-app) .rq-sections nav a[aria-current] {
+  background: var(--tint);
+  color: var(--a);
+  font-weight: 600;
+}
+body.team-open:has(.rq-app) .rq-sections nav span {
+  color: var(--sub);
+  font-size: 21px;
+}
+body.team-open:has(.rq-app)
+  :is(.request-form-dialog, .request-detail-dialog, .request-filters-dialog, .request-review-dialog)
+  :is(.request-form-purpose, .request-summary-card, .request-detail-block, .request-attachment) {
+  border: none;
+  background: var(--card);
+  border-radius: 16px;
+  padding: 14px;
+}
+body.team-open:has(.rq-app)
+  :is(.request-detail-dialog, .request-form-dialog, .request-review-dialog, .request-filters-dialog)
+  :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  font-size: 16px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+@media (min-width: 720px) {
+  #flow .rq-app .requests-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) {
+  #flow .rq-app .vacation-layout {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+
+body.team-open:has(.rq-app) .request-preview .file-preview {
+  height: min(64dvh, 520px);
+}
+body.team-open:has(.rq-app) .request-preview .file-preview button {
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  body.team-open:has(.rq-app)
+    .request-modal.document-dialog:is(
+      .request-form-dialog,
+      .request-detail-dialog,
+      .request-type-choice-dialog,
+      .request-filters-dialog,
+      .rq-sections
+    ) {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--bg);
+    padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  body.team-open:has(.rq-app)
+    .schedule-modal:has(
+      :is(
+        .request-form-dialog,
+        .request-detail-dialog,
+        .request-type-choice-dialog,
+        .request-filters-dialog,
+        .rq-sections
+      )
+    ) {
+    padding: 0;
+  }
+  body.team-open:has(.rq-app)
+    .document-dialog:is(
+      .request-form-dialog,
+      .request-detail-dialog,
+      .request-type-choice-dialog,
+      .request-filters-dialog,
+      .rq-sections
+    )
+    > header {
+    background: var(--bg);
+    border: none;
+    margin: 0;
+    padding: 4px 0 14px;
+  }
+}
+#flow .rq-app .request-row .request-status {
+  max-width: 100%;
+  width: fit-content;
+  white-space: normal;
+  line-height: 1.25;
+}
+#flow .rq-app .request-row__person .app-avatar {
+  background: var(--tint);
+  color: var(--a);
+}
+#flow .rq-app .request-list-area {
+  padding: 8px 12px;
+  border-radius: 14px;
+}
+#flow .rq-app .request-row .request-row__period {
+  text-align: left;
+}
+#flow .rq-app .request-row .request-row__type {
+  text-align: left;
+}
+#flow .rq-app .members-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+#flow .rq-app .members-pagination span {
+  flex: 1;
+  min-width: 100px;
+  text-align: center;
+}
+
+#flow .rq-app .request-list-toolbar {
+  margin: 0 0 5px;
+  font-size: 13px;
+}
+#flow .rq-app .request-list-toolbar > button {
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 40px;
+}
+#flow .rq-app .request-list-toolbar .request-list-area {
+  background: none;
+  padding: 0;
+  min-height: 40px;
+  border-bottom: 1px solid var(--hair);
+  border-radius: 0;
+  font-size: 14px;
+}
+#flow .rq-app .request-list-area button:first-child {
+  margin-right: auto;
+  color: var(--sub);
+  padding: 0;
+  font-size: 14px;
+  text-align: left;
+}
+#flow .rq-app .request-table-item .request-row {
+  padding: 9px 14px 12px;
+  min-height: 170px;
+  gap: 4px;
+}
+#flow .rq-app .request-row__type {
+  margin-top: 1px;
+}
+#flow .rq-app .request-row__person .app-avatar {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  aspect-ratio: 1;
+  font-size: 13px;
+}
+#flow .rq-app .request-row__person > span:nth-child(2) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+#flow .rq-app .request-row__person .request-row__name {
+  font-size: 14px;
+}
+#flow .rq-app .request-row__person small {
+  display: block;
+  font-size: 12px;
+}
+#flow .rq-app .request-row .request-type-label {
+  font-size: 16px;
+  letter-spacing: -0.25px;
+}
+#flow .rq-app .request-row__period strong,
+#flow .rq-app .request-row__period .request-card__comment {
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.45;
+  color: var(--sub);
+}
+#flow .rq-app .request-row__period .request-card__comment {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#flow .rq-app .request-table-item .document-actions-menu > summary {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  width: 44px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--sub);
+}
+#flow .rq-app .actions-menu-icon {
+  transform: rotate(90deg);
+}
+#flow .rq-app .request-row .request-status,
+body.team-open:has(.rq-app) .rq-summary .request-status {
+  border: 0;
+  border-radius: 18px;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 4px 9px;
+  width: fit-content;
+}
+#flow .rq-app .request-row .request-status--pending {
+  background: #f8bc4529;
+  color: light-dark(#95610d, #ffd27a);
+}
+#flow .rq-app .request-row .request-status--approved {
+  background: #31bd8321;
+  color: light-dark(#16785a, #70e1b5);
+}
+#flow .rq-app .team-notice {
+  position: fixed;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: 85vw;
+  width: max-content;
+}
+#flow .rootScreen:has(.rq-top) :is(.workspace-line, nav.tabs) {
+  display: none;
+}
+#flow .rq-top,
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(
+    .request-form-dialog,
+    .request-detail-dialog,
+    .request-type-choice-dialog,
+    .request-filters-dialog,
+    .rq-sections
+  )
+  > header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 0;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  background: var(--bg);
+  border: none;
+  flex: none;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(
+    .request-form-dialog,
+    .request-detail-dialog,
+    .request-type-choice-dialog,
+    .request-filters-dialog,
+    .rq-sections
+  )
+  > header
+  > div,
+#flow .rq-top h1 {
+  grid-area: 1/2;
+  display: block;
+  text-align: center;
+  min-width: 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(
+    .request-form-dialog,
+    .request-detail-dialog,
+    .request-type-choice-dialog,
+    .request-filters-dialog,
+    .rq-sections
+  )
+  > header
+  h2,
+#flow .rq-top h1 {
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.2;
+  letter-spacing: -0.25px;
+  margin: 0;
+  color: var(--ink);
+  white-space: normal;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(
+    .request-form-dialog,
+    .request-detail-dialog,
+    .request-type-choice-dialog,
+    .request-filters-dialog,
+    .rq-sections
+  )
+  > header
+  > button,
+#flow .rq-top button {
+  grid-area: 1/1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  background: none;
+  border: 0;
+  color: var(--a);
+  font-size: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  position: static;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(
+    .request-form-dialog,
+    .request-detail-dialog,
+    .request-type-choice-dialog,
+    .request-filters-dialog,
+    .rq-sections
+  )
+  > header
+  > button::before,
+#flow .rq-top button::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  margin-left: 6px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(
+    .request-form-dialog,
+    .request-detail-dialog,
+    .request-type-choice-dialog,
+    .request-filters-dialog,
+    .rq-sections
+  ) {
+  background: var(--bg);
+  gap: 0;
+  padding: max(0px, env(safe-area-inset-top)) 17px max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  scroll-padding-bottom: 16px;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.document-dialog--scroll:is(.request-form-dialog, .request-detail-dialog)
+  > .document-dialog__body {
+  flex: none;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  width: 100%;
+  max-height: none;
+  display: block;
+  background: none;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(.request-form-dialog, .request-detail-dialog)
+  > .dialog-form-actions {
+  position: static;
+  flex: none;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0;
+  padding: 10px 0 0;
+  margin: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(.request-form-dialog, .request-detail-dialog)
+  > .dialog-form-actions
+  button {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 550;
+  margin: 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(.request-form-dialog, .request-detail-dialog)
+  > .dialog-form-actions
+  .app-primary {
+  background: var(--ink);
+  color: var(--bg);
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-form-dialog .document-dialog__body > form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-form-dialog .request-form-purpose {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--card);
+  margin: 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-form-dialog
+  .request-form-purpose:only-child,
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-form-dialog
+  .request-form-purpose:not(:has(+ .request-form-point)) {
+  border-radius: 18px;
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-form-dialog .request-form-purpose strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog .request-form-purpose > svg,
+body.team-open:has(.rq-app) .rq-upload button > svg {
+  box-sizing: border-box;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  padding: 9px;
+  background: var(--tint);
+  border-radius: 12px;
+  color: var(--a);
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-form-dialog .request-form-point {
+  margin: -10px 0 0;
+  border-radius: 0 0 18px 18px;
+  border-top: 1px solid var(--hair);
+  font-size: 14px;
+  color: var(--sub);
+  padding: 12px 14px;
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog .request-form-point strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-form-dialog form > label:has(textarea) {
+  display: grid;
+  gap: 4px;
+  background: var(--card);
+  padding: 11px 14px;
+  border-radius: 18px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--sub);
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-form-dialog form label textarea {
+  background: none;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.35;
+  min-height: 73px;
+  height: 73px;
+  padding: 0;
+  border: none;
+  resize: vertical;
+  box-shadow: none;
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog .staffly-file-picker {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+}
+body.team-open:has(.rq-app) .rq-upload {
+  display: grid;
+  font-size: 13px;
+  color: var(--sub);
+}
+body.team-open:has(.rq-app) .rq-upload > span {
+  padding: 4px 2px 8px;
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog .rq-upload button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: var(--card);
+  border-radius: 18px 18px 0 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  border: none;
+  width: 100%;
+}
+body.team-open:has(.rq-app) .rq-upload button small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sub);
+  margin-top: 3px;
+}
+body.team-open:has(.rq-app) .rq-upload button span:last-child {
+  margin-left: auto;
+  color: var(--a);
+  font-size: 22px;
+}
+body.team-open:has(.rq-app) .rq-upload > div {
+  display: flex;
+  justify-content: space-between;
+  background: var(--card);
+  border-top: 1px solid var(--hair);
+  border-radius: 0 0 18px 18px;
+  padding: 10px 14px;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-detail-dialog
+  :is(.request-summary-card, .request-detail-block, .request-timeline) {
+  display: block;
+  padding: 0 14px;
+  background: var(--card);
+  border-radius: 18px;
+  border: 0;
+  margin: 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-detail-dialog
+  .request-summary-card
+  .request-detail-person {
+  display: flex;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hair);
+  gap: 10px;
+}
+body.team-open:has(.rq-app) .request-summary-card .request-detail-person .app-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--a);
+  font-size: 13px;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-detail-person strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-detail-person > div > span,
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-detail-person > div > span span {
+  font-size: 13px;
+  font-weight: 450;
+  background: none;
+  padding: 0;
+  border: 0;
+  color: var(--sub);
+}
+body.team-open:has(.rq-app) .rq-summary {
+  display: grid;
+  gap: 6px;
+  padding: 14px 0 6px;
+  font-size: 15px;
+}
+body.team-open:has(.rq-app) .rq-summary small {
+  color: var(--sub);
+  font-size: 13px;
+}
+body.team-open:has(.rq-app) .rq-summary .request-status {
+  margin-top: 8px;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-detail-dialog
+  .request-summary-card
+  dl.request-detail-grid {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-detail-dialog
+  .request-summary-card
+  .request-detail-grid
+  > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair);
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-detail-dialog
+  .request-summary-card
+  .request-detail-grid
+  > div:last-child {
+  border: 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-detail-dialog
+  .request-summary-card
+  .request-detail-grid
+  :is(dt, dd) {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--sub);
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-detail-dialog
+  .request-summary-card
+  .request-detail-grid
+  dd {
+  font-weight: 550;
+  color: var(--ink);
+  text-align: right;
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-detail-dialog .request-detail-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 10px 0 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-detail-dialog
+  .request-detail-main
+  :is(.request-detail-block, .request-timeline) {
+  padding: 14px;
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-detail-dialog .request-detail-main h3 {
+  margin: 0 0 5px;
+  font-size: 15px;
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-detail-dialog .request-detail-main p {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.45;
+  margin: 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog.request-detail-dialog
+  .request-detail-block:has(.request-attachments) {
+  padding: 0;
+  background: none;
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-detail-dialog
+  .request-detail-block:has(.request-attachments)
+  > h3 {
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 500;
+  padding: 5px 2px;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-attachments {
+  background: var(--card);
+  border-radius: 18px;
+  gap: 0;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-attachments .request-attachment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px 14px;
+  gap: 6px;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-attachment + .request-attachment {
+  border-top: 1px solid var(--hair);
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-attachment strong {
+  font-size: 14px;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-attachment button {
+  font-size: 13px;
+  min-height: 40px;
+  color: var(--a);
+  border: 0;
+  background: none;
+}
+#flow .rq-app .request-types-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+#flow .rq-app .request-types-settings > header {
+  display: contents;
+}
+#flow .rq-app .request-types-settings > header > button {
+  order: 1;
+}
+#flow .rq-app .request-types-settings > header :is(h2, p) {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 4px 0;
+}
+#flow .rq-app .request-types-settings > section {
+  padding: 0;
+  display: block;
+}
+#flow .rq-app .request-types-settings > section:first-of-type h3 {
+  display: none;
+}
+#flow .rq-app .request-types-settings .request-type-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 12px 14px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  margin: 0;
+}
+#flow .rq-app .request-types-settings .request-type-row + .request-type-row {
+  border-top: 1px solid var(--hair);
+}
+#flow .rq-app .request-type-row > div strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+}
+#flow .rq-app .request-type-row > div span {
+  display: none;
+}
+#flow .rq-app .request-type-row > small {
+  font-size: 13px;
+  color: var(--sub);
+  grid-column: 1;
+}
+#flow .rq-app .request-types-settings > section:first-of-type .request-type-row button {
+  grid-area: 1/2/3/3;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: 0;
+  font-size: 0;
+  color: var(--a);
+}
+#flow .rq-app .request-types-settings > section:first-of-type .request-type-row button::after {
+  content: '✓';
+  font-size: 20px;
+}
+#flow .rq-app .request-types-settings > section:first-of-type .request-type-row.is-inactive button::after {
+  content: '＋';
+}
+#flow .rq-app .vacation-overview > span {
+  display: grid;
+  text-align: center;
+  gap: 5px;
+  padding: 9px 3px;
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 1.25;
+}
+#flow .rq-app .vacation-overview > span strong {
+  font-size: 18px;
+  color: var(--ink);
+}
+#flow .rq-app .vacation-balance-card {
+  border: 0;
+  border-radius: 18px;
+  background: var(--card);
+  padding: 14px;
+}
+#flow .rq-app .vacation-calendar {
+  padding: 10px;
+}
+#flow .rq-app .vacation-calendar button {
+  font-size: 14px;
+}
+body.team-open:has(.rq-app) .request-modal.request-type-choice-dialog .request-type-choice-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  border-radius: 18px;
+  background: var(--card);
+  padding: 0 14px;
+}
+body.team-open:has(.rq-app) .request-modal.request-type-choice-dialog .request-type-choice-list button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 14px 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-type-choice-dialog
+  .request-type-choice-list
+  button
+  + button {
+  border-top: 1px solid var(--hair);
+}
+body.team-open:has(.rq-app) .request-modal.request-type-choice-dialog .request-type-choice-list strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+body.team-open:has(.rq-app) .request-modal.request-type-choice-dialog .request-type-choice-list small {
+  display: block;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sub);
+}
+body.team-open:has(.rq-app) .rq-sections nav {
+  background: var(--card);
+  border-radius: 18px;
+  gap: 0;
+}
+body.team-open:has(.rq-app) .rq-sections nav a {
+  justify-content: flex-start;
+  gap: 12px;
+  border-radius: 0;
+  font-size: 15px;
+  min-height: 54px;
+}
+body.team-open:has(.rq-app) .rq-sections nav a + a {
+  border-top: 1px solid var(--hair);
+}
+body.team-open:has(.rq-app) .rq-sections nav a[aria-current] {
+  background: none;
+  color: var(--ink);
+}
+body.team-open:has(.rq-app) .rq-sections nav svg,
+body.team-open:has(.rq-app) .rq-sections nav span {
+  color: var(--a);
+  flex: none;
+}
+body.team-open:has(.rq-app) .rq-sections nav span {
+  margin-left: auto;
+}
+body.team-open:has(.rq-app) .rq-sections nav small {
+  display: block;
+  color: var(--sub);
+  margin-top: 4px;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-detail-person .app-avatar {
+  flex: 0 0 36px;
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-detail-dialog
+  .request-detail-main
+  .request-extra-operations:empty {
+  display: none;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-detail-main .reviewer-transfer {
+  border: 0;
+  background: var(--card);
+  border-radius: 18px;
+  padding: 6px 14px;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .reviewer-transfer > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 550;
+  min-height: 48px;
+  color: var(--ink);
+  gap: 10px;
+}
+body.team-open:has(.rq-app) .reviewer-transfer > button::before {
+  content: '⇄';
+  color: var(--a);
+  font-size: 20px;
+}
+body.team-open:has(.rq-app) .reviewer-transfer > button::after {
+  content: '›';
+  margin-left: auto;
+  color: var(--a);
+  font-size: 20px;
+}
+#flow .rq-app .vacation-planning .requests-subheading {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+#flow .rq-app .vacation-planning .requests-subheading > div {
+  order: -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+#flow .rq-app .vacation-planning .requests-subheading button.app-secondary,
+#flow .rq-app .vacation-planning .requests-subheading button.app-primary {
+  font-size: 15px;
+  padding: 0;
+  min-height: 44px;
+  background: none;
+  color: var(--a);
+  width: auto;
+  border: none;
+  flex: none;
+}
+#flow .rq-app .vacation-planning .requests-subheading h2 {
+  color: var(--a);
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  justify-content: space-between;
+  padding: 14px;
+  background: var(--card);
+  border-radius: 18px;
+  margin: 0;
+}
+#flow .rq-app .vacation-calendar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+#flow .rq-app .rq-periods {
+  display: flex;
+  flex: 1 0 100%;
+  background: var(--tint);
+  padding: 4px;
+  gap: 4px;
+  border-radius: 14px;
+}
+#flow .rq-app .vacation-calendar .rq-periods button {
+  flex: 1;
+  color: var(--sub);
+  font-weight: 550;
+  font-size: 13px;
+  border-radius: 11px;
+  padding: 4px;
+  min-height: 38px;
+  border: none;
+  background: none;
+}
+#flow .rq-app .vacation-calendar .rq-periods button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 1px 3px #0001;
+}
+#flow .rq-app .request-types-settings > section:first-of-type .request-type-row {
+  grid-template-columns: 20px minmax(0, 1fr) 44px;
+  column-gap: 12px;
+}
+#flow .rq-app .request-types-settings > section:first-of-type .request-type-row::before {
+  content: '';
+  grid-area: 1/1/3/2;
+  background: var(--a);
+  width: 20px;
+  height: 20px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h4'/%3E%3C/svg%3E");
+}
+#flow .rq-app .request-types-settings > section:first-of-type .request-type-row small {
+  grid-column: 2;
+}
+#flow .rq-app .request-types-settings > section:first-of-type .request-type-row button {
+  grid-area: 1/3/3/4;
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog .request-form-point {
+  background: var(--card);
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-detail-dialog
+  .request-attachments
+  details.request-attachment {
+  display: block;
+  padding: 0 14px;
+}
+body.team-open:has(.rq-app) .request-attachment summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  list-style: none;
+  color: var(--a);
+  cursor: pointer;
+}
+body.team-open:has(.rq-app) .request-attachment summary svg {
+  flex: none;
+}
+body.team-open:has(.rq-app) .request-attachment summary span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.team-open:has(.rq-app) .request-attachment summary strong {
+  color: var(--ink);
+  font-weight: 550;
+  white-space: normal;
+}
+body.team-open:has(.rq-app) .request-attachment summary small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  margin-top: 3px;
+}
+body.team-open:has(.rq-app) .request-attachment summary::after,
+body.team-open:has(.rq-app) .request-type-choice-list button::after {
+  content: '›';
+  font-size: 22px;
+  color: var(--a);
+  margin-left: auto;
+}
+body.team-open:has(.rq-app) .request-attachment[open] summary::after {
+  transform: rotate(90deg);
+}
+body.team-open:has(.rq-app) .request-attachment .rq-file-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-tools > label {
+  background: var(--card);
+  border-radius: 16px;
+  border: none;
+  min-height: 44px;
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-tools > nav {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-tools > nav button {
+  flex: none;
+  min-height: 39px;
+  background: var(--card);
+  font-size: 13px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--sub);
+}
+body.team-open:has(.rq-app)
+  .request-type-choice-dialog
+  .request-type-choice-tools
+  > nav
+  button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-body {
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-list button {
+  min-height: 73px;
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-icon {
+  flex: 0 0 20px;
+  width: 20px;
+  background: none;
+  border: none;
+  color: var(--a);
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-group h3 {
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 500;
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-group h3 span::before {
+  content: '· ';
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-group h3 span {
+  font-size: 13px;
+  background: none;
+  padding: 0;
+}
+#flow .rq-app .request-list-toolbar > button {
+  font-size: 13px;
+}
+#flow .rq-app .request-row__person {
+  min-height: 44px;
+}
+#flow .rq-app .request-row__person small {
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 420;
+}
+#flow .rq-app .request-row .request-status {
+  margin-top: 3px;
+  padding: 4px 8px;
+  line-height: 16px;
+  font-weight: 550;
+}
+#flow .rq-app .request-row__period {
+  gap: 4px;
+}
+#flow .rq-app .request-row__period strong {
+  line-height: 1.45;
+}
+#flow .rq-app .request-row__period .request-card__comment {
+  line-height: 1.28;
+}
+#flow .rq-app .request-types-settings .request-type-row {
+  min-height: 73px;
+}
+#flow .rq-app .request-types-settings .request-type-row > div strong {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+#flow .rq-app .request-types-settings .request-type-row > small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+#flow .rq-app .request-types-settings > header > button {
+  order: 0;
+}
+#flow .rq-app .request-types-settings > header > div,
+#flow .rq-app .request-types-settings > section:has(.request-type-row) {
+  order: -1;
+}
+#flow .rq-app .request-offers nav[aria-label='Разделы предложений'] {
+  padding: 4px;
+  gap: 4px;
+  border-radius: 14px;
+  background: var(--tint);
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#flow .rq-app .request-offers nav[aria-label='Разделы предложений'] > button {
+  font-size: 14px;
+  padding: 0 12px;
+  border-radius: 12px;
+  min-height: 40px;
+  flex: none;
+  white-space: nowrap;
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+}
+#flow .rq-app .vacation-planning {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#flow .rq-app .vacation-planning .requests-subheading,
+#flow .rq-app .vacation-planning .requests-subheading > div {
+  margin: 0;
+  padding: 0;
+}
+#flow .rq-app .vacation-planning .requests-subheading > div button {
+  font-size: 16px;
+  font-weight: 400;
+  min-height: 40px;
+}
+#flow .rq-app .rq-balance {
+  background: var(--card);
+  border-radius: 18px;
+}
+#flow .rq-app .rq-balance summary,
+#flow .rq-app .rq-balance > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--sub);
+  padding: 9px 14px;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+}
+#flow .rq-app .rq-balance details:first-child summary {
+  font-size: 16px;
+  color: var(--a);
+  font-weight: 520;
+}
+#flow .rq-app .rq-balance details:first-child summary::after {
+  content: '›';
+  font-size: 20px;
+  line-height: 22px;
+}
+#flow .rq-app .rq-balance summary strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+#flow .rq-app .rq-balance details p {
+  padding: 0 14px 12px;
+  font-size: 13px;
+  color: var(--sub);
+}
+#flow .rq-app .rq-balance > div {
+  padding: 0 14px;
+  justify-content: space-around;
+  flex-wrap: wrap;
+}
+#flow .rq-app .rq-balance > div button {
+  background: none;
+  border: 0;
+  color: var(--a);
+  min-height: 44px;
+  font-size: 15px;
+  padding: 0;
+}
+#flow .rq-app .vacation-overview {
+  padding: 14px 2px;
+  margin: 0;
+  gap: 0;
+}
+#flow .rq-app .vacation-overview strong {
+  line-height: 1.35;
+}
+#flow .rq-app .vacation-calendar {
+  display: grid;
+  grid-template-columns: 100%;
+  padding: 0;
+  background: none;
+  gap: 0;
+}
+#flow .rq-app .vacation-calendar > header,
+#flow .rq-app .vacation-calendar-filters,
+#flow .rq-app .vacation-calendar .planning-month {
+  display: contents;
+}
+#flow .rq-app .vacation-calendar > header h3 {
+  grid-area: 1/1;
+  align-self: center;
+  justify-self: start;
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 550;
+  color: var(--sub);
+}
+#flow .rq-app .vacation-calendar-filters > .staffly-select {
+  grid-area: 1/1;
+  justify-self: end;
+  width: 86px;
+}
+#flow .rq-app .vacation-calendar .planning-month > header {
+  grid-area: 2/1;
+  background: var(--card);
+  border-radius: 18px 18px 0 0;
+  min-height: 50px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  margin: 0;
+}
+#flow .rq-app .vacation-calendar .planning-month > header strong {
+  font-size: 16px;
+  font-weight: 630;
+}
+#flow .rq-app .vacation-calendar .planning-month > header button {
+  font-size: 22px;
+  width: 40px;
+  color: var(--a);
+}
+#flow .rq-app .vacation-calendar .rq-periods {
+  grid-area: 3/1;
+  min-width: 0;
+  gap: 2px;
+}
+#flow .rq-app .vacation-calendar .rq-periods button {
+  min-height: 36px;
+  font-size: 14px;
+}
+#flow .rq-app .vacation-calendar .planning-month__grid {
+  grid-area: 4/1;
+  padding: 20px 7px;
+  gap: 2px 1px;
+  background: var(--card);
+  border-radius: 0 0 18px 18px;
+}
+#flow .rq-app .vacation-calendar .planning-month__weekday {
+  font-size: 12px;
+  min-height: 23px;
+}
+#flow .rq-app .vacation-calendar .planning-month__grid button {
+  min-height: 45px;
+  height: 45px;
+  border: 0;
+  border-radius: 13px;
+  font-size: 15px;
+}
+#flow .rq-app .planning-month__number {
+  font-size: 15px;
+  font-weight: 550;
+}
+body.team-open:has(.rq-app) .request-type-choice-dialog .request-type-choice-list .request-type-choice-icon {
+  background: transparent;
+  color: var(--a);
+  border: none;
+  width: 20px;
+  height: 20px;
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-type-choice-dialog
+  .request-type-choice-list
+  button
+  strong {
+  font-weight: 500;
+  line-height: 21px;
+}
+body.team-open:has(.rq-app) .request-modal.request-type-choice-dialog .request-type-choice-list button small {
+  margin-top: 3px;
+  line-height: 1.45;
+  font-weight: 420;
+}
+body.team-open:has(.rq-app) .request-modal.request-type-choice-dialog .request-type-choice-tools {
+  gap: 10px;
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-detail-dialog
+  .request-summary-card
+  .request-detail-person {
+  min-height: 67px;
+  padding: 9px 0;
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-detail-dialog
+  .request-summary-card
+  .request-detail-grid
+  > div {
+  min-height: 44px;
+  padding: 8px 0;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .rq-summary {
+  min-height: 106px;
+  gap: 4px;
+  padding: 14px 0 8px;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .rq-summary .request-status {
+  margin-top: 10px;
+  line-height: 16px;
+  padding: 4px 8px;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-attachment summary {
+  min-height: 73px;
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog .request-form-point {
+  min-height: 44px;
+  line-height: 19px;
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog .rq-upload > div {
+  line-height: 18px;
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog .rq-upload > span {
+  padding: 3px 2px 6px;
+  font-weight: 550;
+  line-height: 18px;
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog form > label:has(textarea) {
+  min-height: 109px;
+  grid-template-rows: 16px 73px;
+  padding: 10px 15px;
+  gap: 0;
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog form > label:has(textarea) > span {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 550;
+  color: var(--sub);
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog form label textarea {
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 550;
+  resize: none;
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-filters-dialog > .document-dialog__body {
+  flex: none;
+  padding: 0;
+  overflow: visible;
+  margin: 0;
+  max-height: none;
+}
+body.team-open:has(.rq-app) .request-modal.request-filters-dialog .request-filter-dialog-fields {
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: var(--card);
+  padding: 0 15px;
+  gap: 0;
+}
+body.team-open:has(.rq-app) .request-modal.request-filters-dialog .request-filter-dialog-fields > label {
+  display: grid;
+  gap: 0;
+  padding: 10px 0;
+  min-height: 70px;
+  margin: 0;
+  width: 100%;
+  border: 0;
+}
+body.team-open:has(.rq-app) .request-filter-dialog-fields > label + label {
+  box-shadow: inset 0 1px var(--hair);
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-filters-dialog
+  .request-filter-dialog-fields
+  > label
+  > span {
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 550;
+  line-height: 16px;
+}
+body.team-open:has(.rq-app)
+  .request-modal.request-filters-dialog
+  .request-filter-dialog-fields
+  :is(.staffly-control, input:not([type='hidden'])) {
+  min-height: 34px;
+  padding: 0;
+  border: none;
+  font-size: 15px;
+  font-weight: 550;
+  background: transparent;
+  color: var(--ink);
+}
+body.team-open:has(.rq-app) .request-modal.document-dialog.request-filters-dialog > footer {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  padding: 10px 0 0;
+  margin: 0;
+  position: static;
+  background: none;
+  border: none;
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(.request-form-dialog, .request-filters-dialog)
+  > footer
+  button.app-primary {
+  width: 100%;
+  font-size: 16px;
+  border-radius: 16px;
+  min-height: 51px;
+  font-weight: 600;
+  background: var(--ink);
+  color: var(--bg);
+}
+body.team-open:has(.rq-app)
+  .request-modal.document-dialog:is(.request-form-dialog, .request-filters-dialog)
+  > footer
+  button.app-secondary {
+  width: 100%;
+  font-size: 14px;
+  min-height: 40px;
+  font-weight: 580;
+  background: none;
+  color: var(--a);
+}
+#flow .rq-app .rq-heading {
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+#flow .rq-app .rq-heading h1 {
+  font-size: 29px;
+  letter-spacing: -1px;
+}
+#flow .rq-app .rq-heading .rq-menu {
+  display: flex;
+  gap: 5px;
+  width: auto;
+  height: auto;
+  min-height: 34px;
+  background: none;
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 2px 0 3px;
+  text-align: left;
+}
+#flow .rq-app .request-list-toolbar .request-list-area {
+  display: flex;
+  gap: 5px;
+  min-height: 37px;
+  border: 0;
+}
+#flow .rq-app .request-list-area button:is(.rq-scope, .rq-clear) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 37px;
+  border-radius: 12px;
+  background: var(--card);
+  padding: 5px 10px;
+  color: var(--a);
+}
+#flow .rq-app .request-list-area button.rq-scope {
+  flex: 1;
+}
+#flow .rq-app .rq-scope span {
+  flex: 1;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+}
+#flow .rq-app .request-list-area button.rq-clear {
+  width: 40px;
+  font-size: 21px;
+}
+#flow .rq-app .requests-list {
+  gap: 9px;
+}
+#flow .rq-app .request-table-item {
+  border-radius: 16px;
+  border: 1px solid var(--hair);
+}
+#flow .rq-app .request-table-item .request-row {
+  display: flex;
+  box-shadow: none;
+  flex-flow: row wrap;
+  gap: 6px 8px;
+  align-items: start;
+  min-height: 0;
+  padding: 13px 13px 0;
+  border-radius: 16px;
+}
+#flow .rq-app .request-row .request-row__type {
+  order: -2;
+  margin: 0;
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 100%;
+  text-align: left;
+}
+#flow .rq-app .request-row .request-type-label {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+#flow .rq-app .request-row .request-row__period {
+  width: 100%;
+  gap: 6px;
+}
+#flow .rq-app .request-row__period strong {
+  line-height: 1.35;
+}
+#flow .rq-app .request-row .request-row__period .request-card__comment {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+#flow .rq-app .request-row .request-status {
+  order: -1;
+  margin: 0 0 0 auto;
+  align-self: start;
+}
+#flow .rq-app .request-row .request-status,
+body.team-open:has(.rq-app) .rq-summary .request-status {
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.25;
+  padding: 5px 8px;
+  border-radius: 9px;
+}
+#flow .rq-app .request-row .request-status--pending,
+body.team-open:has(.rq-app) .rq-summary .request-status--pending {
+  background: #f8eedb;
+  color: #916021;
+}
+#flow .rq-app .request-row .request-status--approved {
+  color: #297452;
+  background: #e4f2e9;
+}
+:root[data-theme='dark'] #flow .rq-app .request-row .request-status--approved {
+  color: #9bceb1;
+  background: #273e34;
+}
+:root[data-theme='dark'] #flow .rq-app .request-row .request-status--pending,
+:root[data-theme='dark'] body.team-open:has(.rq-app) .rq-summary .request-status--pending {
+  color: #ffd27a;
+  background: #453622;
+}
+#flow .rq-app .request-row .request-row__person {
+  order: 5;
+  flex: 0 0 calc(100% + 26px);
+  margin: 2px -13px 0;
+  min-height: 49px;
+  border-top: 1px solid var(--hair);
+  padding: 2px 50px 2px 12px;
+}
+#flow .rq-app .rq-mine .request-row__person .app-avatar {
+  width: 27px;
+  height: 27px;
+  min-width: 27px;
+  flex: 0 0 27px;
+  font-size: 11px;
+}
+#flow .rq-app .request-row__person .request-row__name {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.25;
+}
+#flow .rq-app .rq-mine .request-row__name {
+  color: var(--sub);
+}
+#flow .rq-app .request-row__person small {
+  font-size: 11px;
+  line-height: 1.25;
+}
+#flow .rq-app .request-table-item .document-actions-menu {
+  top: auto;
+  bottom: 2px;
+  right: 5px;
+}
+#flow .rq-app .request-row .request-unread {
+  position: static;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--a);
+}
+#flow .rq-app .rq-deadline,
+#flow .rq-app .rq-files {
+  width: 100%;
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 550;
+}
+#flow .rq-app .rq-deadline[data-late='true'] {
+  color: var(--red);
+}
+#flow .rq-app .rq-deadline::before {
+  content: '◷';
+  margin-right: 5px;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .request-summary-card .rq-summary {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  padding: 14px 0 7px;
+  min-height: 0;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .rq-summary strong {
+  font-size: 18px;
+}
+body.team-open:has(.rq-app) .request-modal.request-detail-dialog .rq-summary .request-status {
+  margin: 0;
+}
+body.team-open:has(.rq-app) .rq-summary small {
+  order: 1;
+  width: 100%;
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 600;
+}
+body.team-open:has(.rq-app) .rq-dates {
+  border-top: 1px solid var(--hair);
+}
+body.team-open:has(.rq-app) .rq-dates summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+  color: var(--a);
+  cursor: pointer;
+}
+body.team-open:has(.rq-app) .rq-dates summary::after {
+  content: '›';
+  font-size: 20px;
+}
+body.team-open:has(.rq-app) .rq-dates[open] summary::after {
+  transform: rotate(90deg);
+}
+body.team-open:has(.rq-app) .rq-late {
+  padding: 14px;
+  background: color-mix(in srgb, var(--red) 9%, var(--card));
+  border-radius: 16px;
+  color: var(--red);
+  margin-top: 9px;
+}
+body.team-open:has(.rq-app) .rq-late p {
+  font-size: 13px;
+  margin: 6px 0 0;
+  color: var(--sub);
+}
+body.team-open:has(.rq-app) .request-filter-dialog-fields > div:has(.employee-picker) {
+  grid-column: 1/-1;
+  width: 100%;
+  align-self: stretch;
+  padding: 10px 0;
+  min-height: 70px;
+}
+body.team-open:has(.rq-app) .request-filter-dialog-fields .employee-picker {
+  margin: 0;
+  gap: 0;
+}
+#flow .rq-app .request-offers .rq-offer-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--card);
+}
+body.team-open:has(.rq-app) .request-modal.request-form-dialog .rq-upload button {
+  min-height: 73px;
+}
+#flow .rq-app .rq-tags {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+#flow .rq-app .rq-tags button {
+  background: var(--tint);
+  color: var(--a);
+  font-size: 12px;
+  padding: 8px;
+  max-width: 100%;
+  border-radius: 10px;
+  border: none;
+  overflow-wrap: anywhere;
+}
+#flow .rq-app .rq-tags button:last-child {
+  background: none;
+}
+#flow .rq-app .rq-files {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#flow .rq-app .request-list-toolbar {
+  row-gap: 3px;
+  margin: 0 0 9px;
+}
+#flow .rq-app .request-list-toolbar > button {
+  min-height: 36px;
+}
+#flow .rq-app .request-types-settings > section:nth-of-type(2) > h3 {
+  font-size: 13px;
+  font-weight: 550;
+  text-transform: none;
+  background: var(--bg);
+  padding: 3px 2px 6px;
+}

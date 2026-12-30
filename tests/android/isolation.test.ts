@@ -1,3 +1,5 @@
+import { inboxTarget } from '../../src/mobile/features/notifications/target.ts'
+import type { HistoryNotification } from '../../src/app/organizations/types.ts'
 import { createOrganization } from '../../src/server/organizations/organization-service.ts'
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
@@ -152,5 +154,27 @@ test('Web and mobile reject stale edits to the same account in both directions',
     const merged = (await (await a()).json()).user
     assert.equal(merged.firstName, name)
     assert.equal(merged.bio, 'Описание ' + name)
+  }
+})
+
+test('Android inbox keeps request links inside the notification organization and point', () => {
+  const id = randomUUID(),
+    point = randomUUID(),
+    request = randomUUID()
+  const route = '/app/organizations/' + id + '/requests?tab=mine&request=' + request
+  const notice = { organization: { id }, locationId: point, href: route } as HistoryNotification
+  assert.deepEqual(inboxTarget(notice), {
+    org: id,
+    point,
+    module: 'requests',
+    url: route + '&location=' + point,
+  })
+  for (const href of [
+    route.replace(id, randomUUID()),
+    'https://example.test' + route,
+    route + '&location=' + randomUUID(),
+    route.replace('/requests', '/../requests'),
+  ]) {
+    assert.equal(inboxTarget({ ...notice, href }), null)
   }
 })

@@ -49,9 +49,11 @@ body:has(.entry) {
   }
 }
 #flow.entry .line {
-  margin-bottom: clamp(20px, 10dvh, 95px);
+  margin-bottom: clamp(12px, 3dvh, 28px);
 }
 #flow.entry .line button {
+  width: 44px;
+  justify-content: center;
   color: white;
 }
 #flow.entry .group {

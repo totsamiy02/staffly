@@ -202,9 +202,8 @@ export default function Auth({ notice, onSuccess }: Props) {
     <main id="flow" className="entry" key={step}>
       <AuthWave />
       <div className="line">
-        <button disabled={busy} onClick={back}>
+        <button aria-label="Назад" disabled={busy} onClick={back}>
           <Icon name="back" />
-          Назад
         </button>
         {step !== 'login' && step !== 'connect' && step !== 'provider' && (
           <small>Шаг {hasCode ? 2 : 1} из 2</small>

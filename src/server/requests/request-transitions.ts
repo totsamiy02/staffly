@@ -12,7 +12,7 @@ import { lockRequest } from './request-lock.ts'
 import { notifyStage } from './request-notifications.ts'
 import { ensureReviewers,stageReviewers } from './reviewers.ts'
 
-import { lockShift,reconcileShiftRequests } from './shift-conflicts.ts'
+import { lockShift, invalidReason } from './shift-conflicts.ts'
 
 import { ApiError, isTransactionConflict } from '../api-error.ts'
 import { prisma } from '../db.ts'
@@ -25,7 +25,6 @@ import { cancelStaffingResponses } from './staffing-service.ts'
 export async function resolveRequest(userId: string, organizationId: string, requestId: string, decision: 'APPROVED' | 'REJECTED', comment: string | null | undefined, cancelConflictingShifts = false, acknowledgeWorkload = false, acknowledgeAbsence = false,openingHoursConfirmation?:string) {
   const actor = await getMembership(userId, organizationId)
   if (!hasPermission(actor,'requests.resolve') && !hasPermission(actor,'staffing.resolve')&&!hasPermission(actor,'vacations.resolve')) requirePermission(actor,'requests.resolve')
-  await reconcileShiftRequests(organizationId)
   const current = await prisma.organizationRequest.findFirst({ where: { id: requestId, organizationId, ...locationWhere(organizationId) }, include: { creator: true } })
   if (!current) throw new ApiError(404, 'REQUEST_NOT_FOUND', 'Заявка не найдена.')
   const resolveKey = current.systemCodeSnapshot==='VACATION'?'vacations.resolve' as const:['STAFFING','STAFFING_RESPONSE'].includes(current.systemCodeSnapshot??'') ? 'staffing.resolve' as const : 'requests.resolve' as const
@@ -39,9 +38,14 @@ export async function resolveRequest(userId: string, organizationId: string, req
   const result = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${organizationId},1))::text`
     const liveActor=await getMembership(userId,organizationId,tx);requirePermission(liveActor,resolveKey,current.locationId)
+    if (current.relatedShiftId) await lockShift(tx, current.relatedShiftId)
     await lockRequest(tx,requestId)
-    const fresh=await tx.organizationRequest.findUniqueOrThrow({where:{id:requestId}})
+    const fresh=await tx.organizationRequest.findUniqueOrThrow({where:{id:requestId}, include:{relatedShift:true}})
     if(fresh.status!=='PENDING')throw new ApiError(409,'REQUEST_ALREADY_RESOLVED','Заявка уже была обработана.');if(fresh.updatedAt.getTime()!==current.updatedAt.getTime())throw new ApiError(409,'REQUEST_CHANGED','Обращение уже изменилось.')
+    if (fresh.systemCodeSnapshot === 'SHIFT_CHANGE') {
+      const reason = invalidReason(fresh)
+      if (reason) throw new ApiError(409, 'SHIFT_CHANGED', reason)
+    }
     const definition=definitionOf(current.formSnapshot)
     if(decision==='APPROVED'&&current.approvalStep+1<definition.stages.length){const next=await tx.organizationRequest.update({where:{id:requestId},data:{approvalStep:{increment:1}}});const nextReviewers=await ensureReviewers(tx,next);await tx.requestEvent.create({data:{requestId,actorMemberId:actor.id,type:'STAGE_APPROVED',comment,changes:{step:current.approvalStep}}});await tx.requestRead.deleteMany({where:{requestId}});await notifyStage(tx,next,nextReviewers);return next}
     if (scopedLocationId(organizationId)) { await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${organizationId}, 1))::text`; await requireLocationManager(tx, userId, organizationId, actor.locationId, resolveKey) }
@@ -54,7 +58,6 @@ export async function resolveRequest(userId: string, organizationId: string, req
     }
     const conflictIds = liveConflicts.map(shift => shift.id)
     if (conflictIds.length) await tx.$queryRaw`SELECT id FROM work_shifts WHERE organization_id = ${organizationId}::uuid AND id = ANY(${conflictIds}::uuid[]) ORDER BY id FOR UPDATE`
-    if (current.relatedShiftId) await lockShift(tx, current.relatedShiftId)
     const changed = await tx.organizationRequest.updateMany({ where: { id: requestId, organizationId, ...locationWhere(organizationId), updatedAt: current.updatedAt, status: 'PENDING' }, data: { status: decision, resolvedAt: new Date(), resolvedByMemberId: actor.id, resolutionComment: comment?.trim() || null } })
     if (!changed.count) throw new ApiError(409, 'REQUEST_ALREADY_RESOLVED', 'Заявка уже была обработана.')
     await applyRequestDecision({tx,current,actor,organizationId,requestId,decision,acknowledgeWorkload,acknowledgeAbsence,openingHoursConfirmation,cancelConflictingShifts,liveConflicts,definition})

@@ -1,3 +1,4 @@
+import { BackChevron } from '../../../../component/ui/back-chevron.tsx'
 import { useSubscription } from '../../../../app/subscriptions/context.ts'
 import { availabilityWarningFrom } from '../../../../shared/availability-warning.ts'
 import type { AvailabilityWarning, AvailabilityIssue } from '../../../../shared/availability.ts'
@@ -331,7 +332,7 @@ export default function ShiftFormModal({ mobile=false, organization, members, da
       }} onSubmit={event => void submit(event, close)}>
         <header className={mobile?'sc-form-heading':undefined}>
           <div><h2>{mobile&&!shift?'Добавление смен':title}</h2><p>{draft ? 'Предварительный график. Основной календарь пока не изменится.' : actual ? 'План сохранится без изменений. Укажите фактическое время и причину.' : batch ? 'Одно время для всех дат. Отдельные дни можно изменить.' : 'Выберите сотрудника и время его работы.'}</p></div>
-          <button type="button" disabled={busy} aria-label="Закрыть" onClick={close}>{mobile?"‹ Назад":"×"}</button>
+          <button type="button" disabled={busy} aria-label="Закрыть" onClick={close}>{mobile?<BackChevron />:"×"}</button>
         </header>
         <div className="shift-form__body" role="region" aria-label="Параметры смены" tabIndex={0}>
           <fieldset className="shift-form__fields" disabled={busy}>

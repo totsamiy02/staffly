@@ -114,7 +114,7 @@ function OfferCard({ offer, ownMemberId, detail = false, compact = false, busy, 
   </article>
 }
 
-export function ShiftOffersPanel({ organization, offerId, onClose, onOffer, embedded = false }: { organization: OrganizationSummary; offerId: string | null; onClose: () => void; onOffer: (id: string | null) => void; embedded?: boolean; tools?: ReactNode }) {
+export function ShiftOffersPanel({ organization, offerId, onClose, onOffer, embedded = false, scrollTabs = false }: { scrollTabs?: boolean; organization: OrganizationSummary; offerId: string | null; onClose: () => void; onOffer: (id: string | null) => void; embedded?: boolean; tools?: ReactNode }) {
   const { apiRequest, locationId } = useAuth(), cache = useQueryClient()
   const [openingToken, setOpeningToken] = useState<string>()
   const [acceptOpening, setAcceptOpening] = useState(false)
@@ -168,12 +168,13 @@ export function ShiftOffersPanel({ organization, offerId, onClose, onOffer, embe
     finally { setBusy(false) }
   }
   function selectOffer(id: string | null) { setOpeningToken(undefined);setAcceptOpening(false); setWorkloadWarning(false);setAcknowledgeWorkload(false);setError(''); onOffer(id) }
+  const tabs = ([['mine', 'Мне'], ['available', 'Доступные'], ['sent', 'Отправленные'], ...(canManage ? [['approval', 'Согласование']] : [])] as Array<[OfferTab, string]>).map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => { setTab(value); setPage(1) }}>{label}{value !== 'sent' && !!list.data?.counts[value as keyof typeof list.data.counts] && <span className="offer-count">{list.data.counts[value as keyof typeof list.data.counts]}</span>}</button>)
   const content = (close: () => void) => {
     const shiftLink = offer && offer.status === 'COMPLETED' && <Link className="app-secondary offer-open-shift" onClick={close} to={`/app/organizations/${organization.id}/schedule?location=${offer.location.id}&month=${zonedDateAndTime(offer.source.startAt, offer.source.timezone).date.slice(0, 7)}&shift=${offer.partial?.replacementShiftId ?? (offer.target && offer.initiator.id === ownMemberId ? offer.target.id : offer.source.id)}`}>Открыть смену</Link>
     return <>
     {openingToken && <OpeningHoursWarning checked={acceptOpening} onChange={setAcceptOpening} />}
     {offerId ? <><button type="button" className="app-back" disabled={busy} onClick={() => selectOffer(null)}>Все предложения</button>{query.isLoading ? <Skeleton label="Загружаем предложение…" /> : offer ? <><OfferCard offer={offer} ownMemberId={ownMemberId} detail shiftLink={embedded && shiftLink} busy={busy} onAction={v => void action(v)} />{offer.partial?.prepared && canAccess(organization, 'schedule.actual') && canAccess(organization, 'schedule.edit') && ['CANCELLED', 'REJECTED', 'INVALID'].includes(offer.status) && <button className="app-secondary" disabled={busy} onClick={() => void action('repeat')}>Повторить поиск замены</button>}{!embedded && shiftLink}</> : <div className="app-state" role="alert">{query.error?.message ?? 'Предложение недоступно.'}<button className="app-secondary" onClick={() => void query.refetch()}>Повторить</button></div>}</> : <>
-      <SegmentedNav label="Разделы предложений">{([['mine', 'Мне'], ['available', 'Доступные'], ['sent', 'Отправленные'], ...(canManage ? [['approval', 'Согласование']] : [])] as Array<[OfferTab, string]>).map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => { setTab(value); setPage(1) }}>{label}{value !== 'sent' && !!list.data?.counts[value as keyof typeof list.data.counts] && <span className="offer-count">{list.data.counts[value as keyof typeof list.data.counts]}</span>}</button>)}</SegmentedNav>
+      {scrollTabs ? <nav className="rq-offer-tabs" aria-label="Разделы предложений">{tabs}</nav> : <SegmentedNav label="Разделы предложений">{tabs}</SegmentedNav>}
       {pages > 1 && <nav className="members-pagination" aria-label="Страницы предложений">
         <button type="button" className="app-secondary" disabled={list.isFetching || page <= 1} onClick={() => changePage(page - 1)}>Назад</button>
         <span aria-live="polite">{page} / {pages} · Всего: {list.data?.pagination.total}</span>

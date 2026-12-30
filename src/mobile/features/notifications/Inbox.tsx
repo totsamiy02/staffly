@@ -4,7 +4,17 @@ import { Load } from '../../components/Load'
 import { Row } from '../../components/Fields'
 import { useAction } from '../../hooks/useAction'
 
-export function Inbox({ join, alerts }: { join: () => void; alerts: () => void }) {
+import { inboxTarget, type InboxTarget } from './target'
+
+export function Inbox({
+  join,
+  alerts,
+  follow,
+}: {
+  follow: (target: InboxTarget) => void
+  join: () => void
+  alerts: () => void
+}) {
   const [revision, refresh] = useState(0)
   const [pages, set] = useState<string[]>([''])
   const { busy, run, error } = useAction()
@@ -30,33 +40,37 @@ export function Inbox({ join, alerts }: { join: () => void; alerts: () => void }
               </Row>
             )}
             {data.notifications.length === 0 && <p>Пока ничего нет</p>}
-            {data.notifications.map((n) => (
-              <div key={n.id} className="group">
-                <small>
-                  {n.organization.name} · {new Date(n.createdAt).toLocaleString('ru')}
-                </small>
-                <p>
-                  <strong>
-                    {!n.readAt && '● '}
-                    {n.title}
-                  </strong>
-                </p>
-                <p>{n.message}</p>
-                <Row
-                  click={() =>
-                    run(async () => {
-                      await perform('mark', {
-                        id: n.id,
-                        body: { unread: !!n.readAt, organizationId: n.organization.id },
+            {data.notifications.map((n) => {
+              const target = inboxTarget(n)
+              return (
+                <div key={n.id} className="group">
+                  <small>
+                    {n.organization.name} · {new Date(n.createdAt).toLocaleString('ru')}
+                  </small>
+                  <p>
+                    <strong>
+                      {!n.readAt && '● '}
+                      {n.title}
+                    </strong>
+                  </p>
+                  <p>{n.message}</p>
+                  {target && <Row click={() => follow(target)}>Открыть</Row>}
+                  <Row
+                    click={() =>
+                      run(async () => {
+                        await perform('mark', {
+                          id: n.id,
+                          body: { unread: !!n.readAt, organizationId: n.organization.id },
+                        })
+                        refresh(revision + 1)
                       })
-                      refresh(revision + 1)
-                    })
-                  }
-                >
-                  {n.readAt ? 'Отметить непрочитанным' : 'Прочитано'}
-                </Row>
-              </div>
-            ))}
+                    }
+                  >
+                    {n.readAt ? 'Отметить непрочитанным' : 'Прочитано'}
+                  </Row>
+                </div>
+              )
+            })}
             {pages.length > 1 && <Row click={() => set(pages.slice(0, -1))}>Предыдущие</Row>}
             {data.nextCursor && <Row click={() => set([...pages, data.nextCursor!])}>Следующие</Row>}
           </>

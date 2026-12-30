@@ -1,3 +1,4 @@
+import type { InboxTarget } from '../features/notifications/target'
 import { Brand, Icon, LegalLink } from '../components/controls'
 import { useEffect, useRef } from 'react'
 import { plans } from '../../app/subscriptions/plans'
@@ -153,6 +154,7 @@ function WorkspaceDialog({
   )
 }
 export function Workspace({
+  destination,
   id,
   user,
   list,
@@ -160,6 +162,7 @@ export function Workspace({
   point,
   choose,
 }: {
+  destination?: InboxTarget
   id: string
   user: Identity
   list: () => void
@@ -167,8 +170,8 @@ export function Workspace({
   point?: string
   choose: (p: string) => void
 }) {
-  const [target, setTarget] = useState('')
-  const [page, set] = useState<Item>(''),
+  const [target, setTarget] = useState(destination?.url ?? '')
+  const [page, set] = useState<Item>(destination?.module ?? ''),
     [popup, show] = useState<'more' | 'plan'>(),
     [expanded, expand] = useState(false)
   function close() {
@@ -310,7 +313,7 @@ export function Workspace({
               </WorkspaceDialog>
             )}
             <div className="scene" key={active}>
-              {active === 'employees' || active === 'schedule' ? (
+              {active === 'employees' || active === 'schedule' || active === 'requests' ? (
                 <Suspense fallback={<p role="status">Загрузка…</p>}>
                   <Employees
                     key={org.id + org.locationId}
@@ -318,8 +321,8 @@ export function Workspace({
                     user={user}
                     section={active}
                     target={target}
-                    choose={(id) => {
-                      setTarget('')
+                    choose={(id, url) => {
+                      setTarget(url)
                       choose(id)
                     }}
                     go={(next, url) => {

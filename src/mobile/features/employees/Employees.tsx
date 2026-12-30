@@ -1,5 +1,5 @@
 import { ToastContext } from '../../../component/ui/toast/toast-context'
-import AnimatedOverlay from '../../../component/ui/modal/animated-overlay'
+import { attachment, uploadAttachment } from '../requests/files'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   createMemoryRouter,
@@ -28,17 +28,15 @@ import '../../../pages/app/app.scss'
 import './employees.css'
 
 const Availability = lazy(() => import('../../../pages/app/schedule/availability/availability-workspace'))
-const Request = lazy(() =>
-  import('../../../pages/app/requests/request-drawer').then((module) => ({ default: module.RequestDrawer })),
-)
+const Requests = lazy(() => import('../requests/Requests'))
 const SelfExitWorkspace = lazy(() => import('../../../pages/app/organizations/self-exit-work'))
 const Schedule = lazy(() => import('../schedule/Schedule'))
 type Props = {
   user: Identity
   organization: OrganizationSummary
-  section: 'schedule' | 'employees'
+  section: 'schedule' | 'employees' | 'requests'
   target: string
-  choose: (id: string) => void
+  choose: (id: string, url: string) => void
   go: (item: 'schedule' | 'employees' | 'requests' | 'settings' | 'documents' | 'events', url: string) => void
 }
 async function unavailable(): Promise<never> {
@@ -67,7 +65,7 @@ export default function Employees({ user, organization, section, target, choose,
           target ||
             '/app/organizations/' +
               org +
-              (section === 'schedule' ? '/schedule' : '/members') +
+              (section === 'employees' ? '/members' : '/' + section) +
               (organization.locationId ? '?location=' + organization.locationId : ''),
         ],
       },
@@ -77,6 +75,7 @@ export default function Employees({ user, organization, section, target, choose,
     document.body.classList.add('team-open')
     return () => {
       document.body.classList.remove('team-open')
+      void client.cancelQueries()
       client.clear()
       router.dispose()
     }
@@ -101,8 +100,19 @@ export default function Employees({ user, organization, section, target, choose,
           completeYandex: unavailable,
           logout: unavailable,
           uploadImage: unavailable,
-          uploadFile: unavailable,
+          uploadFile: <T,>(path: string, file: File) => uploadAttachment<T>(org, path, file),
           async previewFile(path, method, signal) {
+            if (attachment(org, path) && (!method || method === 'GET')) {
+              signal?.throwIfAborted()
+              const { src } = (await perform('team', { resource: path.slice(1), verb: 'PREVIEW' })) as {
+                src: string
+              }
+              signal?.throwIfAborted()
+              const [header, data] = src.split(',')
+              return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], {
+                type: header.slice(5).split(';')[0],
+              })
+            }
             const id = path.match(/^\/media\/v2\/([a-f0-9-]+)$/i)?.[1]
             if (!id || (method && method !== 'GET')) return unavailable()
             signal?.throwIfAborted()
@@ -116,6 +126,10 @@ export default function Employees({ user, organization, section, target, choose,
           async downloadFile(path, name, method) {
             if (!path.startsWith('/organizations/' + org + '/') || (method && method !== 'GET'))
               return unavailable()
+            if (attachment(org, path)) {
+              await perform('saveAttachment', { resource: path.slice(1), name })
+              return
+            }
             await perform('saveWorkbook', { resource: path.slice(1), name })
           },
           updateUser: unavailable,
@@ -163,9 +177,9 @@ function Directory({
   const [params] = useSearchParams()
   const route = useLocation(),
     navigate = useNavigate()
-  const request = params.get('request')
+  const requests = section === 'requests'
   const availability = params.get('availability')
-  const scope = params.get('tab')
+
   const [notice, setNotice] = useState('')
   useEffect(() => {
     if (!notice) return
@@ -179,7 +193,7 @@ function Directory({
   const url = route.pathname + route.search
   useEffect(() => {
     if (pendingPoint) {
-      choose(point)
+      choose(point, url)
       return
     }
     if (!point && data.locationId) {
@@ -189,21 +203,30 @@ function Directory({
       return
     }
     if (page === 'schedule' && !calendar && !availability) go('schedule', url)
-    else if ((page === 'employees' || page === 'members') && calendar) go('employees', url)
+    else if ((page === 'employees' || page === 'members') && section !== 'employees') go('employees', url)
     else if (page === 'settings' && params.get('section') === 'schedule' && calendar)
       navigate('/app/organizations/' + data.id + '/schedule/settings' + route.search, { replace: true })
-    else if (page === 'requests' || page === 'settings' || page === 'documents' || page === 'events')
+    else if (page === 'settings' && params.get('section') === 'requests')
+      navigate('/app/organizations/' + data.id + '/requests/settings' + route.search, { replace: true })
+    else if (
+      (page === 'requests' && !requests) ||
+      page === 'settings' ||
+      page === 'documents' ||
+      page === 'events'
+    )
       go(page, url)
   }, [url])
   if (pendingPoint || (!point && data.locationId)) return <p role="status">Загрузка точки…</p>
   return (
-    <section className={calendar ? 'sc-app workspace-content' : 'team-app'}>
+    <section
+      className={calendar ? 'sc-app workspace-content' : requests ? 'rq-app workspace-content' : 'team-app'}
+    >
       {notice && (
         <button className="team-notice" onClick={() => setNotice('')}>
           {notice} ×
         </button>
       )}
-      {!calendar && !canAccess(data, 'members.view') ? (
+      {section === 'employees' && !canAccess(data, 'members.view') ? (
         <p>Нет доступа к сотрудникам этой точки.</p>
       ) : (
         <SubscriptionContext.Provider
@@ -218,7 +241,9 @@ function Directory({
             <TimeCorrectionProvider organization={data}>
               <MemberProfileProvider mobile organization={data}>
                 <Suspense fallback={<p role="status">Загрузка…</p>}>
-                  {calendar ? (
+                  {requests ? (
+                    <Requests organization={data} notify={setNotice} />
+                  ) : calendar ? (
                     <>
                       <Schedule organization={data} />
                       {params.has('selfExit') && <SelfExitWorkspace organization={data} shiftsOnly />}
@@ -230,22 +255,6 @@ function Directory({
                     <Availability
                       organization={{ ...data, locationId: params.get('location') ?? data.locationId }}
                     />
-                  )}
-                  {!calendar && request && (
-                    <AnimatedOverlay variant="modal" onClose={() => navigate(-1)}>
-                      {(close) => (
-                        <Request
-                          organization={data}
-                          requestId={request}
-                          scope={scope === 'mine' || scope === 'incoming' ? scope : 'history'}
-                          onClose={close}
-                          onEdit={() => {
-                            setNotice('Редактирование заявки доступно на сайте Staffly.')
-                            close()
-                          }}
-                        />
-                      )}
-                    </AnimatedOverlay>
                   )}
                 </Suspense>
               </MemberProfileProvider>

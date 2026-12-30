@@ -15,7 +15,6 @@ import { ApiError } from '../api-error.ts'
 import { prisma } from '../db.ts'
 import { getMembership } from '../organizations/access/permissions.ts'
 import { addCalendarDays,startOfZonedDate } from '../schedule/timezone.ts'
-import { reconcileShiftRequests } from './shift-conflicts.ts'
 
 import { requestForAccess } from './request-access.ts'
 import { conflictsFor } from './request-conflicts.ts'
@@ -32,7 +31,6 @@ export async function listRequests(userId: string, organizationId: string, scope
   const pointScope = scope === 'staffing' ? { location: { archivedAt: null }, ...(options.pointId && options.pointId !== 'all' ? { locationId: options.pointId } : {}) } : options.pointId ? { ...(scope === 'mine' || actor.organizationRole === 'OWNER' ? {} : { locationId: { in: locationsFor(actor, 'requests.view') } }), ...(options.pointId !== 'all' ? { locationId: options.pointId } : {}) } : locationWhere(organizationId)
   if (scope !== 'mine' && scope !== 'staffing' && options.pointId && options.pointId !== 'all') await requireLocationManager(prisma, userId, organizationId, options.pointId, 'requests.view')
   if (scope !== 'mine' && scope !== 'staffing' && !selfProfile && !options.pointId) requirePermission(actor, 'requests.view')
-  await reconcileShiftRequests(organizationId)
   const selectedRole=options.roleId?await prisma.accessRole.findFirst({where:{organizationId,id:options.roleId},select:{systemCode:true}}):null
   const dateFilters: Prisma.OrganizationRequestWhereInput[] = []
   if (options.from || options.to) {

@@ -1,4 +1,4 @@
-import { isCurrentTabRecord, readTabValue, writeTabValue, removeTabValue, tabKeys } from '../workspace/tab-storage.ts'
+import { bindTabOwner, privatePrefixes, isCurrentTabRecord, readTabValue, writeTabValue, removeTabValue, tabKeys } from '../workspace/tab-storage.ts'
 const prefix = 'staffly:form-draft:'
 const maxBytes = 256 * 1024
 export type FormDraft<T> = { schema: 1; scope: string; savedAt: number; revision?: number; value: T }
@@ -31,7 +31,10 @@ export function compatibleDraft(value: unknown, template: unknown, depth = 0): b
   return typeof value === typeof template
 }
 const reportPrefix = 'staffly:report-job:'
-const privatePrefixes = [prefix, 'staffly:module-filters:', 'staffly:module-route:', reportPrefix]
+export function changeTabSession(userId: string | null) {
+  bindTabOwner(userId)
+  clearFormDrafts(userId ?? undefined)
+}
 
 export function clearFormDrafts(exceptUserId?: string) {
   for (const key of tabKeys()) {

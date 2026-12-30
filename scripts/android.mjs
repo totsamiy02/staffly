@@ -1,5 +1,6 @@
+import { cleanSource, releaseContext } from './android-release.mjs'
 import { packageAndroid } from './android-package.mjs'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, copyFileSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -19,22 +20,12 @@ function run(command, args, cwd = '.') {
 const mode = process.argv[2]
 const release = mode === 'release' || mode === 'draft'
 if (release) {
+  cleanSource(env.GITHUB_SHA)
+  releaseContext(env)
+  if (mode === 'draft') throw new Error('Local drafts are disabled')
   const origin = env.ORG_GRADLE_PROJECT_stafflyOrigin
   if (!origin || !origin.startsWith('https://') || new URL(origin).origin !== origin)
     throw new Error('Укажите HTTPS-адрес Staffly без пути в ORG_GRADLE_PROJECT_stafflyOrigin.')
-  for (const key of [
-    'STAFFLY_KEYSTORE',
-    'STAFFLY_KEY_ALIAS',
-    'STAFFLY_STORE_PASSWORD',
-    'STAFFLY_KEY_PASSWORD',
-  ]) {
-    if (!env[key]) throw new Error('Не настроена подпись: ' + key)
-  }
-  if (
-    mode === 'draft' &&
-    execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).trim()
-  )
-    throw new Error('Сначала сохраните изменения в Git.')
 }
 run('npm', ['run', 'android:web'])
 run('npx', ['cap', 'sync', 'android'])
@@ -52,7 +43,8 @@ if (cloud) args.push('--project-cache-dir', join(cache, 'gradle'), '-PstafflyBui
 run('./gradlew', args, 'android')
 const variant = release ? 'release' : 'debug'
 const directory = join(cloud ? join(cache, 'app') : 'android/app/build', 'outputs/apk', variant)
-packageAndroid({ directory, release, sdk, env, draft: mode === 'draft' })
+if (release) cleanSource(env.GITHUB_SHA)
+packageAndroid({ directory, release })
 const output = 'android/app/build/outputs/apk/debug'
 if (cloud && !release) {
   mkdirSync(output, { recursive: true })

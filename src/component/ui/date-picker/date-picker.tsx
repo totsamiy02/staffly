@@ -104,7 +104,7 @@ export default function DatePicker({ value, onChange, min, max, disabled, readOn
       // dismissing the popup before the same click toggles it closed.
       onMouseDown={event => { if (open && event.button === 0) event.preventDefault() }}
       onClick={event => { event.preventDefault(); event.stopPropagation(); if (open) { setOpen(false); trigger.current?.focus() } else openCalendar() }}>
-      {text ? parse(text).toLocaleDateString('ru-RU', { timeZone: 'UTC' }) : 'Выберите дату'}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v12H4zM7 3v4m6-4v4M4 9h12" /></svg>
+      {text ? parse(text).toLocaleDateString('ru-RU', { timeZone: 'UTC' }) : (props.placeholder || 'Выберите дату')}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v12H4zM7 3v4m6-4v4M4 9h12" /></svg>
     </button>
     {open && createPortal(<div ref={popup} style={popupStyle} id={panelId} role="dialog" aria-label="Выбор даты" className="staffly-calendar staffly-calendar--floating">
       <header><button type="button" aria-label="Предыдущий месяц" disabled={!!min && iso(calendarDate(month.getUTCFullYear(), month.getUTCMonth(), 0)) < String(min)} onClick={() => moveMonth(-1)}>‹</button><strong aria-live="polite">{month.toLocaleDateString('ru-RU', { timeZone: 'UTC', month: 'long', year: 'numeric' })}</strong><button type="button" aria-label="Следующий месяц" disabled={!!max && iso(calendarDate(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)) > String(max)} onClick={() => moveMonth(1)}>›</button></header>

@@ -144,14 +144,20 @@ class StafflyPlugin : Plugin() {
     fun perform(call: PluginCall) {
         val action = call.getString("action")
         val payload = call.getObject("payload") ?: JSObject()
-        if (action == "saveWorkbook") {
+        if (action == "saveWorkbook" || action == "saveAttachment") {
             val name = payload.optString("name")
-            if (!name.matches(Regex("Staffly[-_a-zA-Z0-9]{1,90}[.]xlsx"))) {
+            val attachment = action == "saveAttachment"
+            val type = if (attachment) attachmentTypes[name.substringAfterLast('.').lowercase()] else XLSX_TYPE
+            if (attachment && (type == null || name.length !in 1..240 || name.any { it == '/' || it == '\\' || it.isISOControl() })) {
+                call.reject("Недопустимое имя файла.")
+                return
+            }
+            if (!attachment && !name.matches(Regex("Staffly[-_a-zA-Z0-9]{1,90}[.]xlsx"))) {
                 call.reject("Недопустимое имя файла.")
                 return
             }
             val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType(XLSX_TYPE).putExtra(Intent.EXTRA_TITLE, name)
+                .setType(type).putExtra(Intent.EXTRA_TITLE, name)
             startActivityForResult(call, picker, "saveWorkbookResult")
             return
         }
@@ -212,7 +218,7 @@ class StafflyPlugin : Plugin() {
         queue.execute {
             respond(call) {
                 val path = call.getObject("payload")?.getString("resource") ?: throw ApiFailure(400, "Не выбран отчёт.")
-                validateTeamRoute("XLSX", path)
+                validateTeamRoute(if (call.getString("action") == "saveAttachment") "PREVIEW" else "XLSX", path)
                 authorized(path, output = { context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException() })
             }
         }

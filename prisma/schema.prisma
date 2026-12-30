@@ -754,6 +754,7 @@ model OrganizationRequest {
   @@unique([organizationId, id])
   @@unique([organizationId, submissionKey])
   @@index([staffingRequestId, createdByMemberId])
+  @@index([organizationId, systemCodeSnapshot, status, id], map: "requests_reconcile_idx")
   @@map("requests")
   @@index([organizationId, locationId])
 }

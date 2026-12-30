@@ -8,6 +8,23 @@ class TeamOperationTest {
     private val base = "organizations/$id/members/$id"
 
     @Test
+    fun requestFilesAndWorkflowsAreScopedByResourceAndVerb() {
+        val root = "organizations/$id"
+        val files = "$root/requests/$id/attachments"
+        validateTeamRoute("GET", "$root/requests/mine?page=1&locationId=$id")
+        validateTeamRoute("POST", "$root/requests")
+        validateTeamRoute("PUT", files)
+        validateTeamRoute("PREVIEW", "$files/$id?locationId=$id")
+        validateTeamRoute("DELETE", "$files/$id")
+        validateTeamRoute("POST", "$root/vacation-campaigns/$id/answer")
+        validateTeamRoute("PUT", "$root/vacation-settings")
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("PREVIEW", "$root/members/$id") }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("PUT", "$files/$id") }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("DELETE", "$root/requests/$id") }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("PREVIEW", "$files/../$id") }
+    }
+
+    @Test
     fun acceptsOnlySupportedOperations() {
         validateTeamRoute("GET", "$base/profile?locationId=$id&month=2026-12")
         validateTeamRoute("PUT", "$base/positions")
