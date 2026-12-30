@@ -33,6 +33,7 @@ jobs:
       - run: npm run lint
       - run: npm run audit:code
       - run: node --test tests/operations/android-release.test.mjs
+      - run: node --test tests/operations/visual-base.test.mjs
       - run: npm run build
       - run: node node_modules/typescript/bin/tsc -p tsconfig.test.json --pretty false
       - name: Validate migration history
@@ -150,6 +151,9 @@ jobs:
           if-no-files-found: warn
 
   layout:
+    permissions:
+      contents: read
+      actions: read
     name: Admin layout / ${{ matrix.browser }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.engine == 'webkit' && 35 || 25 }}
@@ -207,11 +211,21 @@ jobs:
         run: npm run lint:styles
         env:
           PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
+      - name: Find the latest successful visual reference on this branch
+        id: visual-base
+        if: matrix.browser == 'chrome' && github.event_name == 'push' && github.ref_type == 'branch' && !github.event.created && !github.event.forced
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=$(node scripts/ci/visual-base.mjs)
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
       - name: Compare desktop and mobile screenshots with the base revision
         if: matrix.browser == 'chrome'
         env:
           PLAYWRIGHT_BROWSERS_PATH: artifacts/browser-binaries
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || steps.visual-base.outputs.sha || github.event.before }}
         run: |
           if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             BASE_SHA=HEAD^
