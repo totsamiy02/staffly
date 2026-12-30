@@ -313,7 +313,7 @@ export function Workspace({
               </WorkspaceDialog>
             )}
             <div className="scene" key={active}>
-              {active === 'employees' || active === 'schedule' || active === 'requests' ? (
+              {active === 'employees' || active === 'schedule' || active === 'requests' || active === 'events' || (active === '' && allowed('events')) ? (
                 <Suspense fallback={<p role="status">Загрузка…</p>}>
                   <Employees
                     key={org.id + org.locationId}

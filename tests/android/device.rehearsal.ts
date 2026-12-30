@@ -1,3 +1,4 @@
+import { captureEvent } from './capture-event.ts'
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { _android } from 'playwright'
@@ -138,10 +139,156 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     await prisma.organizationLocation.create({
       data: { organizationId: org.id, name: 'Набережная', city: '', address: '', timezone: 'Europe/Moscow' },
     })
+    const login = await fetch(base + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    assert.equal(login.status, 200)
+    const web = await login.json()
+    const endpoint = base + '/organizations/' + org.id + '/events'
+    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + web.accessToken }
+    const published = await fetch(endpoint + '?locationId=' + location.id, {
+      method:'POST', headers, body: JSON.stringify({
+        title:'Инвентаризация', description:'Сверка остатков на складе', typeLabel:'Проверка', place:'Склад',
+        startDate:new Date(Date.now()+86400000*2).toISOString().slice(0,10), startTime:'09:00',
+        endDate:new Date(Date.now()+86400000*2).toISOString().slice(0,10), endTime:'10:30',
+        shared:false, locationIds:[location.id], audienceMode:'ALL',
+      }),
+    })
+    assert.equal(published.status,201)
+    const publishedId = (await published.json()).event.id
     await page.getByText('Маяк').click()
     await button('Настройки').waitFor()
     await page.locator('.workspace-line .brand').filter({ hasText: 'Staffly' }).waitFor()
+    const eventShot = (id:string) => captureEvent(page,adb,id)
+    await eventShot('evDash')
     await snap('dashboard')
+    await page.getByText('Все события',{exact:true}).click()
+    const card = page.locator('.ev-card').filter({hasText:'Инвентаризация'})
+    await card.waitFor()
+    await eventShot('events')
+    await button('Фильтры').click()
+    await page.getByText('Все даты',{exact:true}).filter({visible:true}).first().waitFor()
+    await eventShot('evFilter')
+    await page.getByRole('dialog',{name:'Фильтры'}).getByRole('button',{name:'Сбросить'}).click()
+    await button('Календарь').click()
+    await page.locator('.ev-calendar button[data-marked=true]').first().click()
+    await page.locator('.ev-count').filter({hasText:'Фильтры · 1'}).waitFor()
+    await eventShot('evCalendar')
+    await page.locator('.ev-count button').filter({hasText:'Фильтры'}).click()
+    await eventShot('filter-date')
+    await page.getByRole('dialog',{name:'Фильтры'}).getByRole('button',{name:'Сбросить'}).click()
+    await button('Фильтры').waitFor()
+    await button('Календарь').click()
+    await card.click()
+    await button('Действия события').waitFor()
+    await eventShot('evDetail')
+    await button('История события').click()
+    await eventShot('evHistory')
+    await page.locator('.ev-history-row').first().waitFor()
+    await page.locator('.ev-history header button').click()
+    await page.locator('.ev-history').waitFor({state:'hidden'})
+    await button('Действия события').click()
+    await button('Редактировать').click()
+    const title = page.locator('.ev-screen input[name=title]')
+    await title.fill('Проверка склада')
+    await eventShot('evEdit')
+    await button('Сохранить изменения').click()
+    await button('Действия события').waitFor()
+    const fromWeb = async () => (await (await fetch(endpoint+'/'+publishedId+'?locationId='+location.id,{headers})).json()).event
+    assert.equal((await fromWeb()).title,'Проверка склада')
+    await button('Действия события').click()
+    await button('Отменить событие').click()
+    await eventShot('evCancel')
+    const updated = await fromWeb()
+    const changed = await fetch(endpoint+'/'+publishedId+'?locationId='+location.id,{
+      method:'PATCH', headers, body:JSON.stringify({
+        title:'Проверка склада после сверки', startDate:new Date(Date.now()+86400000*2).toISOString().slice(0,10),
+        startTime:'09:00', shared:false, locationIds:[location.id], audienceMode:'ALL', revision:updated.revision,
+      }),
+    })
+    assert.equal(changed.status,200)
+    await page.locator('.ev-confirm .ev-submit').click()
+    await page.locator('.ev-confirm [role=alert]').waitFor()
+    await eventShot('evCancelError')
+    assert.equal((await fromWeb()).status,'UPCOMING')
+    await button('Вернуться').click()
+    await page.locator('.ev-summary').filter({hasText:'Проверка склада после сверки'}).waitFor()
+    await button('Действия события').click()
+    await button('Отменить событие').click()
+    await page.locator('.ev-confirm .ev-submit').click()
+    await page.locator('.ev-screen [data-state=CANCELLED]').waitFor()
+    await eventShot('evCancelled')
+    assert.equal((await fromWeb()).status,'CANCELLED')
+    await page.locator('.ev-bar button').first().click()
+    await button('Прошедшие').click()
+    await eventShot('evPast')
+    await button('Предстоящие').click()
+    await eventShot('evEmpty')
+    await page.locator('.ev-empty button').filter({hasText:'Создать событие'}).click()
+    await eventShot('evCreate')
+    if (process.env.STAFFLY_EVENT_SIZES === '1') {
+      await title.click()
+      await page.waitForTimeout(600)
+      await snap('event-keyboard')
+      if (adb('shell', 'dumpsys', 'input_method').toString().includes('mInputShown=true')) {
+        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+        await page.waitForTimeout(350)
+      }
+    }
+    await title.fill('Планёрка с телефона')
+    await page.locator('.ev-bar button').first().click()
+    await button('Сохранить черновик и выйти').click()
+    await page.locator('.ev-title button').click()
+    await button('Восстановить').waitFor()
+    await eventShot('evDraft')
+    await button('Восстановить').click()
+    assert.equal(await title.inputValue(),'Планёрка с телефона')
+    await page.locator('.ev-group button').filter({hasText:'Область события'}).click()
+    await eventShot('evScope')
+    await button('Готово').click()
+    await page.locator('.ev-group button').filter({hasText:'Получатели'}).click()
+    await eventShot('evAudience')
+    await button('По ролям').click()
+    await page.locator('.ev-role').first().waitFor()
+    await eventShot('evRoles')
+    await button('Готово · 0').click()
+    await page.locator('.ev-group button').filter({hasText:'Получатели'}).click()
+    await button('Конкретные сотрудники').click()
+    await page.getByPlaceholder('Найти сотрудника').waitFor()
+    await eventShot('evPeople')
+    await page.getByPlaceholder('Найти сотрудника').fill('Ирина')
+    await page.locator('.ev-sheet input[type=checkbox]').first().check()
+    await eventShot('selected-people')
+    await page.locator('.ev-sheet .ev-submit').click()
+    await button('Опубликовать').click()
+    await button('Действия события').waitFor()
+    assert.equal(await prisma.organizationEvent.count({where:{organizationId:org.id,title:'Планёрка с телефона'}}),1)
+    await page.locator('.ev-bar button').first().click()
+    const searchEvents = page.getByPlaceholder('Поиск событий')
+    await searchEvents.fill('Планёрка с телефона')
+    await page.locator('.ev-card').filter({ hasText: 'Планёрка с телефона' }).waitFor()
+    const fromPhone = await fetch(endpoint + '?locationId=' + location.id + '&search=' + encodeURIComponent('Планёрка с телефона'), { headers })
+    assert.equal((await fromPhone.json()).events[0].title, 'Планёрка с телефона')
+    for (let day = 10; day <= 20; day++) {
+      const result = await fetch(endpoint + '?locationId=' + location.id, {
+        method: 'POST', headers, body: JSON.stringify({
+          title: 'Проверка страниц ' + day, startDate: '2038-05-' + day, startTime: '10:00',
+          shared: false, locationIds: [location.id], audienceMode: 'ALL',
+        }),
+      })
+      assert.equal(result.status, 201)
+    }
+    await searchEvents.fill('Проверка страниц')
+    const paging = page.locator('nav.ev-count')
+    await paging.getByText('Далее').click()
+    await page.locator('.ev-card').filter({ hasText: 'Проверка страниц 20' }).waitFor()
+    assert.equal(await page.locator('.ev-card').count(), 1)
+    await paging.getByText('Назад').click()
+    await page.locator('.ev-card').filter({ hasText: 'Проверка страниц 10' }).waitFor()
+    assert.equal(await page.locator('.ev-card').count(), 10)
+    await searchEvents.fill('')
     await button('Заявки').click()
     await page.locator('.rq-create button').click()
     await page.locator('.request-type-choice-group').first().waitFor()
@@ -252,13 +399,6 @@ test('Installed debug APK on a dedicated test emulator', async (t) => {
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
     await page.locator('.rq-back').waitFor({ state: 'detached' })
     // Resolve the APK submission from an independent browser session.
-    const login = await fetch(base + '/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    })
-    assert.equal(login.status, 200)
-    const web = await login.json()
     const result = await fetch(
       base +
         '/organizations/' +

@@ -163,6 +163,18 @@ test('Android inbox keeps request links inside the notification organization and
     request = randomUUID()
   const route = '/app/organizations/' + id + '/requests?tab=mine&request=' + request
   const notice = { organization: { id }, locationId: point, href: route } as HistoryNotification
+  const eventUrl = '/app/organizations/' + id + '/events?event=' + randomUUID()
+  assert.deepEqual(inboxTarget({...notice,href:eventUrl}), {
+    org:id, point, module:'events', url:eventUrl+'&location='+point,
+  })
+  const scoped = eventUrl+'&location='+point
+  assert.equal(inboxTarget({...notice,href:scoped})?.url, scoped)
+  assert.equal(inboxTarget({...notice,href:scoped,eventId:randomUUID()}),null)
+  assert.equal(inboxTarget({...notice,href:scoped.replace(point,randomUUID())}),null)
+  assert.equal(inboxTarget({...notice,href:scoped+'&location='+point}),null)
+  for (const href of [eventUrl + '&event=' + randomUUID(), eventUrl.replace(id, randomUUID()), eventUrl.replace('event=', 'request=')]) {
+    assert.equal(inboxTarget({...notice,href}), null)
+  }
   assert.deepEqual(inboxTarget(notice), {
     org: id,
     point,

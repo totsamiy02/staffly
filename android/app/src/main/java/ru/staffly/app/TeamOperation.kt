@@ -20,6 +20,32 @@ internal class TeamOperation(input: JSONObject) {
 internal fun validateTeamRoute(verb: String, path: String) {
     val id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
     val org = "organizations/$id"
+    val eventRoot = "$org/events"
+    if (path.length <= 6400 && Regex("$eventRoot(?:[/?].*)?").matches(path)) {
+        // AuthContext appends the active location independently of the point filter.
+        val params = path.substringAfter('?', "")
+        val scoped = when {
+            params.matches(Regex("locationId=$id")) -> path.substringBefore('?')
+            params.contains('&') -> path.replace(Regex("&locationId=$id$"), "")
+            else -> path
+        }
+        if (scoped.endsWith('?')) throw ApiFailure(400, "Некорректные параметры события.")
+        val route = scoped.substringBefore('?')
+        val query = scoped.substringAfter('?', "")
+        val allowed = when (verb) {
+            "GET" -> when {
+                Regex("$eventRoot/$id").matches(scoped) -> true
+                route.matches(Regex("$eventRoot/members")) -> Regex("shared=(?:true&locationIds=|false&locationIds=$id(?:%2C$id){0,49})").matches(query)
+                route.matches(Regex(eventRoot)) -> validEventFilters(query, id)
+                else -> false
+            }
+            "POST" -> Regex("$eventRoot(?:/$id/cancel)?").matches(scoped)
+            "PATCH" -> Regex("$eventRoot/$id").matches(scoped)
+            else -> false
+        }
+        if (allowed) return
+        throw ApiFailure(400, "Недоступная операция с событием.")
+    }
     val attachment = "requests/$id/attachments"
     val requestRoute = when (verb) {
         "GET" -> "requests/(?:mine|staffing|incoming|history)|request-types|vacation-balance|vacation-balances(?:/$id/history)?|vacation-settings|vacation-warnings|vacations"
@@ -59,5 +85,24 @@ internal fun validateTeamRoute(verb: String, path: String) {
     }
     if (!Regex("$org(?:$suffix|/(?:$schedule))(?:[?][a-zA-Z0-9%&=+_.~*-]*)?").matches(path)) {
         throw ApiFailure(400, "Недоступная операция.")
+    }
+}
+
+private fun validEventFilters(query: String, id: String): Boolean {
+    if (query.isEmpty()) return true
+    val keys = mutableSetOf<String>()
+    return query.split('&').all { pair ->
+        val key = pair.substringBefore('=')
+        val value = pair.substringAfter('=', "")
+        keys.add(key) && when (key) {
+            "tab" -> value == "upcoming" || value == "past"
+            "pointId" -> value == "all" || Regex(id).matches(value)
+            "page", "pageSize" -> value.all { it in '0'..'9' } &&
+                value.toIntOrNull()?.let { it in 1..(if (key == "page") 100000 else 50) } == true
+            "search" -> value.length in 1..1920 && Regex("[a-zA-Z0-9%+_.~*-]+").matches(value) &&
+                runCatching { java.net.URLDecoder.decode(value, "UTF-8").length <= 160 }.getOrDefault(false)
+            "from", "to" -> Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}").matches(value)
+            else -> false
+        }
     }
 }

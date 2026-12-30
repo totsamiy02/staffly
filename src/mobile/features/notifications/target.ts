@@ -27,6 +27,16 @@ export function inboxTarget(n: HistoryNotification): InboxTarget | null {
   )
     return null
   const params = new URLSearchParams(query)
+  if (module === 'events') {
+    // Point-scoped event notifications already include the selected location.
+    if (params.has('location')) {
+      if (params.getAll('location').length !== 1 || params.get('location') !== n.locationId) return null
+      params.delete('location')
+    }
+    const eventId = params.get('event')
+    if (!eventId || !uuid.test(eventId) || Array.from(params).length !== 1) return null
+    if (n.eventId && eventId !== n.eventId) return null
+  }
   for (const [key, value] of params) {
     if (key === 'tab' && ['mine', 'history', 'incoming', 'staffing', 'offers', 'vacations'].includes(value))
       continue

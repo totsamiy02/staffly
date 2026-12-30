@@ -28,13 +28,14 @@ import '../../../pages/app/app.scss'
 import './employees.css'
 
 const Availability = lazy(() => import('../../../pages/app/schedule/availability/availability-workspace'))
+const Events = lazy(() => import('../events/Events'))
 const Requests = lazy(() => import('../requests/Requests'))
 const SelfExitWorkspace = lazy(() => import('../../../pages/app/organizations/self-exit-work'))
 const Schedule = lazy(() => import('../schedule/Schedule'))
 type Props = {
   user: Identity
   organization: OrganizationSummary
-  section: 'schedule' | 'employees' | 'requests'
+  section: 'schedule' | 'employees' | 'requests' | 'events' | ''
   target: string
   choose: (id: string, url: string) => void
   go: (item: 'schedule' | 'employees' | 'requests' | 'settings' | 'documents' | 'events', url: string) => void
@@ -65,7 +66,7 @@ export default function Employees({ user, organization, section, target, choose,
           target ||
             '/app/organizations/' +
               org +
-              (section === 'employees' ? '/members' : '/' + section) +
+              (section === 'employees' ? '/members' : '/' + (section || 'home')) +
               (organization.locationId ? '?location=' + organization.locationId : ''),
         ],
       },
@@ -143,14 +144,14 @@ export default function Employees({ user, organization, section, target, choose,
               path.split('?')[0] !== '/organizations/' + org
             )
               return unavailable()
-            options.signal?.throwIfAborted()
+            if (options.signal?.aborted) throw new DOMException('Запрос отменён', 'AbortError')
             try {
               const result = await perform('team', {
                 resource: path.slice(1),
                 verb: options.method ?? 'GET',
                 body: options.body,
               })
-              options.signal?.throwIfAborted()
+              if (options.signal?.aborted) throw new DOMException('Запрос отменён', 'AbortError')
               return result as T
             } catch (e) {
               if (codeOf(e) === '401') onExit('Сессия завершена. Войдите снова.')
@@ -212,14 +213,14 @@ function Directory({
       (page === 'requests' && !requests) ||
       page === 'settings' ||
       page === 'documents' ||
-      page === 'events'
+      (page === 'events' && section !== 'events')
     )
       go(page, url)
   }, [url])
   if (pendingPoint || (!point && data.locationId)) return <p role="status">Загрузка точки…</p>
   return (
     <section
-      className={calendar ? 'sc-app workspace-content' : requests ? 'rq-app workspace-content' : 'team-app'}
+      className={section === 'events' || section === '' ? 'ev-app workspace-content' : calendar ? 'sc-app workspace-content' : requests ? 'rq-app workspace-content' : 'team-app'}
     >
       {notice && (
         <button className="team-notice" onClick={() => setNotice('')}>
@@ -241,7 +242,9 @@ function Directory({
             <TimeCorrectionProvider organization={data}>
               <MemberProfileProvider mobile organization={data}>
                 <Suspense fallback={<p role="status">Загрузка…</p>}>
-                  {requests ? (
+                  {section === 'events' || section === '' ? (
+                    <Events organization={data} home={!section} />
+                  ) : requests ? (
                     <Requests organization={data} notify={setNotice} />
                   ) : calendar ? (
                     <>

@@ -101,7 +101,7 @@ export default function WorkspaceShell({ user: initial, onExit }: Props) {
               return
             }
             const home = document.querySelector<HTMLButtonElement>(
-              '.rootScreen:has(.team-app,.sc-app,.rq-app) nav button[aria-label="Главная"]',
+              '.rootScreen:has(.team-app,.sc-app,.rq-app,.ev-app:has(.ev-tabs)) nav button[aria-label="Главная"]',
             )
             if (home) home.click()
             else list()

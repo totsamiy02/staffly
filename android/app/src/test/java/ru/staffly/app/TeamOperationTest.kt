@@ -8,6 +8,30 @@ class TeamOperationTest {
     private val base = "organizations/$id/members/$id"
 
     @Test
+    fun eventRoutesRequireScopedResourcesAndKnownFilters() {
+        val root = "organizations/$id/events"
+        validateTeamRoute("GET", "$root?tab=upcoming&pointId=all&page=1&pageSize=10&locationId=$id")
+        validateTeamRoute("GET", "$root/members?shared=false&locationIds=$id&locationId=$id")
+        validateTeamRoute("POST", "$root/$id/cancel?locationId=$id")
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("GET", "$root?locationId=$id&locationId=$id") }
+        validateTeamRoute("GET", "$root?tab=past&pointId=all&page=1&search=%D0%90")
+        validateTeamRoute("GET", "$root/members?shared=false&locationIds=$id%2C$id")
+        validateTeamRoute("GET", "$root/members?shared=true&locationIds=")
+        validateTeamRoute("GET", "$root/$id")
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("PATCH", "$root/$id&locationId=$id") }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("GET", "$root?&locationId=$id") }
+        validateTeamRoute("POST", root)
+        validateTeamRoute("PATCH", "$root/$id")
+        validateTeamRoute("POST", "$root/$id/cancel")
+        for (path in listOf("$root?role=OWNER", "$root?page=0", "$root?pointId=all&pointId=$id",
+            "$root/$id/cancel", "$root/members?shared=true&locationIds=$id", "$root/../members")) {
+            assertThrows(ApiFailure::class.java) { validateTeamRoute("GET", path) }
+        }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("DELETE", "$root/$id") }
+        assertThrows(ApiFailure::class.java) { validateTeamRoute("PATCH", root) }
+    }
+
+    @Test
     fun requestFilesAndWorkflowsAreScopedByResourceAndVerb() {
         val root = "organizations/$id"
         val files = "$root/requests/$id/attachments"

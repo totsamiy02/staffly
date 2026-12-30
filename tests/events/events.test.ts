@@ -1,3 +1,6 @@
+import { inboxTarget } from '../../src/mobile/features/notifications/target.ts'
+import type { HistoryNotification } from '../../src/app/organizations/types.ts'
+import { saveAccessRole, saveMemberAccess } from '../../src/server/organizations/access/access-service.ts'
 import assert from 'node:assert/strict'
 import { before, after, describe, it } from 'node:test'
 import { randomUUID } from 'node:crypto'
@@ -46,6 +49,13 @@ after(async () => {
 })
 
 describe('event scopes, recipients and notification delivery', { concurrency: false }, () => {
+  it('rejects attempts to edit and cancel an event from another organization', async () => {
+    const event = await createEvent(accounts.owner.id, orgId, input({title:'Чужая организация'}))
+    await assert.rejects(getEvent(accounts.outsider.id, foreignOrgId, event.id), code('EVENT_NOT_FOUND'))
+    await assert.rejects(updateEvent(accounts.outsider.id, foreignOrgId, event.id, input({revision:event.revision, locationIds:[foreignPoint]})), code('EVENT_NOT_FOUND'))
+    await assert.rejects(cancelEvent(accounts.outsider.id, foreignOrgId, event.id, event.revision), code('EVENT_NOT_FOUND'))
+    assert.equal((await getEvent(accounts.owner.id,orgId,event.id)).revision, event.revision)
+  })
   it('validates dates, end fields and meeting URL schemes', () => {
     assert.equal(eventBody.safeParse({ ...input(), startDate: '2038-02-30' }).success, false)
     assert.equal(eventBody.safeParse({ ...input(), endTime: null }).success, false)
@@ -136,6 +146,7 @@ describe('event scopes, recipients and notification delivery', { concurrency: fa
       const history = await listNotificationHistory(accounts.both.id, accounts.both.email, { organizationId: orgId, locationId, category: 'EVENT', limit: 50 })
       const item = history.notifications.find(row => row.eventId === event.id)
       assert.ok(item); assert.ok(item.href?.includes(`/events?event=${event.id}`)); assert.ok(item.href?.includes(`location=${locationId}`))
+      assert.equal(inboxTarget(JSON.parse(JSON.stringify(item)) as HistoryNotification)?.url, item.href)
       assert.ok(history.notifications.some(row => row.eventId === shared.id)); assert.ok(history.unreadCount > 0)
     }
     const other = await listNotificationHistory(accounts.both.id, accounts.both.email, { organizationId: orgId, locationId: point3, category: 'EVENT', limit: 50 })
@@ -193,5 +204,34 @@ describe('event scopes, recipients and notification delivery', { concurrency: fa
       const history = await listNotificationHistory(accounts.employee.id, accounts.employee.email, { category: 'EVENT', limit: 50 })
       assert.equal(history.notifications.length, 0)
     } finally { await prisma.organizationMember.update({ where: { id: accounts.employee.memberId }, data: { leftAt: null } }) }
+  })
+  it('keeps event editing and cancellation independent for custom point roles', async () => {
+    const plan = { plan:'BUSINESS', periodStart:new Date(), periodEnd:new Date(Date.now()+86400000*30) }
+    await prisma.organizationSubscription.upsert({where:{organizationId:orgId}, create:{organizationId:orgId,...plan},update:plan})
+    const owner = accounts.owner.id
+    const actor = accounts.employee
+    const grant = async (permission: 'events.edit'|'events.cancel') => {
+      const role = await saveAccessRole(owner, orgId, null, {
+        name:permission === 'events.edit'?'Редактор событий':'Отмена событий',
+        description:'', permissions:['events.view',permission],
+      })
+      await saveMemberAccess(owner,orgId,actor.memberId,{organizationRoleId:null,assignments:[{locationId:point1,roleId:role.id}]})
+    }
+    await locationContext.run({organizationId:orgId, locationId:point1},async()=>{
+      await grant('events.edit')
+      const created = await createEvent(owner,orgId,input())
+      const editor = await getEvent(actor.id,orgId,created.id)
+      assert.equal(editor.canManage,true)
+      assert.equal(editor.canCancel,false)
+      await assert.rejects(cancelEvent(actor.id,orgId,created.id,editor.revision),code('INSUFFICIENT_PERMISSIONS'))
+      const edited = await updateEvent(actor.id,orgId,created.id,editing(created,{title:'Новая повестка'}))
+      await grant('events.cancel')
+      const reviewer = await getEvent(actor.id,orgId,created.id)
+      assert.equal(reviewer.canManage,false)
+      assert.equal(reviewer.canCancel,true)
+      await assert.rejects(updateEvent(actor.id,orgId,created.id,editing(edited)),code('INSUFFICIENT_PERMISSIONS'))
+      await cancelEvent(actor.id,orgId,created.id,reviewer.revision)
+      assert.equal((await getEvent(owner,orgId,created.id)).status,'CANCELLED')
+    })
   })
 })

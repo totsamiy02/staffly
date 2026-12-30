@@ -1,61 +1,19 @@
 import Skeleton from '../../../component/ui/skeleton.tsx'
 import MemberProfileLink from '../../../component/ui/member-profile-link.tsx'
-import { useFormSafety } from '../../../app/forms/use-form-safety.ts'
 import FormDraftNotice from '../../../component/ui/form-draft-notice.tsx'
 import MemberAvatar from '../../../component/ui/member-avatar.tsx'
-import { canAccess } from '../../../app/access/catalog.ts'
-import { useAccessRoles } from '../../../app/access/queries.ts'
-import { useId, useState, type FormEvent } from 'react'
-import { useLocations } from '../../../app/organizations/queries.ts'
 import type { OrganizationSummary } from '../../../app/organizations/types.ts'
-import { useEventActions, useEventMembers } from '../../../app/events/queries.ts'
 import type { EventFormInput, StaffEvent } from '../../../app/events/types.ts'
-import { zonedDateAndTime } from '../../../app/schedule/date-utils.ts'
-import { useLocationAccent } from '../../../app/organizations/location-tones.ts'
 import DatePicker, { TimeInput } from '../../../component/ui/date-picker/date-picker.tsx'
 import Select from '../../../component/ui/select/select.tsx'
 import SegmentedNav from '../../../component/ui/segmented-nav/segmented-nav.tsx'
-import { useToast } from '../../../component/ui/toast/toast-context.ts'
 import DocumentDialog from '../../../component/ui/modal/document-dialog.tsx'
 import AnimatedOverlay from '../../../component/ui/modal/animated-overlay.tsx'
 import { EventIcon } from './event-elements.tsx'
 import { eventTimezoneLabel } from '../../../app/events/format.ts'
-function initial(organization: OrganizationSummary, event?: StaffEvent): EventFormInput {
-  const start = zonedDateAndTime(event?.startAt ?? new Date(Date.now() + 3600000).toISOString(), event?.timezone ?? organization.timezone)
-  const end = event?.endAt ? zonedDateAndTime(event.endAt, event.timezone) : null
-  return { submissionKey: event?.id ?? crypto.randomUUID(), important: event?.important ?? false, title: event?.title ?? '', description: event?.description ?? '', typeLabel: event?.typeLabel ?? '', startDate: start.date, startTime: start.time, endDate: end?.date ?? null, endTime: end?.time ?? null, place: event?.place ?? '', meetingUrl: event?.meetingUrl ?? '', shared: event?.shared ?? false, locationIds: event?.locations.map(point => point.id) ?? (canAccess(organization,'events.create') && organization.locationId ? [organization.locationId] : []), audienceMode: event?.audienceMode ?? 'ALL', audienceRoles: event?.audienceRoles ?? [], audienceAccessRoleIds:event?.audienceAccessRoleIds??[], memberIds: event?.recipients.map(member => member.id) ?? [], refreshRecipients: false, ...(event ? { revision: event.revision } : {}) }
-}
+import { useEventEditor } from './use-event-editor.ts'
 export default function EventForm({ organization, event, onClose, onSaved }: { organization: OrganizationSummary; event?: StaffEvent; onClose: () => void; onSaved: (event: StaffEvent) => void }) {
-  const formId = useId()
-  const locationAccent = useLocationAccent()
-  const [form, setForm] = useState(() => initial(organization, event))
-  const [withEnd, setWithEnd] = useState(Boolean(event?.endAt)), [memberSearch, setMemberSearch] = useState(''), [error, setError] = useState('')
-  const locations = useLocations(organization.id), actions = useEventActions(organization.id), toast = useToast()
-  const owner = !!organization.owner
-  const roles = useAccessRoles(organization.id)
-  const sharedAllowed = owner || !!organization.organizationPermissions?.includes('events.shared')
-  const points = (locations.data?.locations ?? []).filter(point => !point.archivedAt && (owner || point.permissions?.includes(event ? 'events.edit' : 'events.create')))
-  const members = useEventMembers(organization.id, form.shared, form.locationIds)
-  const timezone = members.data?.timezone ?? (form.shared || form.locationIds.length !== 1 ? organization.organizationTimezone ?? organization.timezone : points.find(point => point.id === form.locationIds[0])?.timezone ?? event?.timezone ?? organization.timezone)
-  const candidates = members.data?.members ?? []
-  const preview = form.audienceMode === 'SELECTED' ? candidates.filter(member => form.memberIds.includes(member.id)) : form.audienceMode === 'ROLES' ? candidates.filter(member => form.audienceAccessRoleIds?.length ? member.accessRoleIds.some(role => form.audienceAccessRoleIds!.includes(role)) : member.locationRoles.some(role => form.audienceRoles.includes(role))) : candidates
-  const sameSet = (left: string[], right: string[]) => [...left].sort().join() === [...right].sort().join()
-  const keepsSnapshot = event && !form.refreshRecipients && form.shared === event.shared && sameSet(form.locationIds, event.locations.map(point => point.id)) && form.audienceMode === event.audienceMode && sameSet(form.audienceRoles, event.audienceRoles) && sameSet(form.audienceAccessRoleIds??[],event.audienceAccessRoleIds??[]) && (form.audienceMode !== 'SELECTED' || sameSet(form.memberIds, event.recipients.map(member => member.id)))
-  const safety = useFormSafety({ scope: 'event-v1:' + organization.id + ':' + organization.locationId + ':' + (event?.id ?? 'new'), value: { form, withEnd }, dirtyValue: { form: { ...form, submissionKey: undefined, revision: undefined }, withEnd }, busy: actions.save.isPending, draft: true, revision: event?.revision,
-    onRestore: value => { setForm(value.form); setWithEnd(value.withEnd) } })
-  function field<K extends keyof EventFormInput>(key: K, value: EventFormInput[K]) { setForm(previous => ({ ...previous, [key]: value })); setError('') }
-  function togglePoint(id: string) { setForm(previous => ({ ...previous, locationIds: previous.locationIds.includes(id) ? previous.locationIds.filter(point => point !== id) : [...previous.locationIds, id], memberIds: [], refreshRecipients: true })); setError('') }
-  function changeScope(shared: boolean) {
-    setForm(previous => ({ ...previous, shared, locationIds: shared ? [] : points.filter(point => point.id === organization.locationId).map(point => point.id), memberIds: [], refreshRecipients: true }))
-    setError('')
-  }
-  async function submit(action: FormEvent) {
-    action.preventDefault(); setError('')
-    if (!form.shared && !form.locationIds.length) { setError('Выберите хотя бы одну точку.'); return }
-    if (form.audienceMode === 'ROLES' && !form.audienceRoles.length && !form.audienceAccessRoleIds?.length) { setError('Выберите роль получателей.'); return }
-    if (form.audienceMode === 'SELECTED' && !form.memberIds.length) { setError('Выберите сотрудников.'); return }
-    try { const result = await actions.save.mutateAsync({ eventId: event?.id, input: { ...form, endDate: withEnd ? form.endDate : null, endTime: withEnd ? form.endTime : null } }); safety.markSaved(); toast(event ? 'Событие обновлено' : 'Событие опубликовано', 'success'); onSaved(result.event) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Не удалось сохранить событие.') }
-  }
+  const { formId, locationAccent, form, setForm, withEnd, setWithEnd, memberSearch, setMemberSearch, error, locations, actions, roles, sharedAllowed, points, members, timezone, candidates, preview, keepsSnapshot, safety, field, togglePoint, changeScope, submit } = useEventEditor(organization,event,onSaved)
   return <AnimatedOverlay variant="modal" onClose={onClose} beforeClose={safety.confirmClose} dismissible={!actions.save.isPending}>{close => <DocumentDialog title={event ? 'Редактировать событие' : 'Новое событие'} eyebrow="События" onClose={close} busy={actions.save.isPending} className="event-form-dialog" scrollBody footer={<footer className="dialog-form-actions"><button type="button" className="app-secondary" disabled={actions.save.isPending} onClick={close}>Закрыть</button><button type="submit" form={formId} aria-label={!event && !actions.save.isPending ? 'Опубликовать событие' : undefined} className="app-primary" disabled={actions.save.isPending || members.isFetching || members.isError || locations.isError}>{actions.save.isPending ? 'Сохраняем…' : event ? 'Сохранить изменения' : 'Опубликовать'}</button></footer>}>
     <FormDraftNotice form={safety} />
     <form id={formId} className="event-form" onSubmit={action => void submit(action)}>
@@ -77,7 +35,7 @@ export default function EventForm({ organization, event, onClose, onSaved }: { o
       <fieldset className="event-form-audience"><legend>Получатели</legend><Select aria-label="Выбор получателей" value={form.audienceMode} onChange={action => field('audienceMode', action.target.value as EventFormInput['audienceMode'])}><option value="ALL">Все сотрудники выбранной области</option><option value="ROLES">По роли в точке</option><option value="SELECTED">Конкретные сотрудники</option></Select>
         {form.audienceMode === 'ROLES' && <div className="event-role-picker">{roles.data?.roles.map(role => <label className="event-check" key={role.id}><input type="checkbox" name="audienceAccessRoleIds" value={role.id} checked={form.audienceAccessRoleIds?.includes(role.id) ?? false} onChange={() => {field('audienceRoles',[]);field('audienceAccessRoleIds', form.audienceAccessRoleIds?.includes(role.id) ? form.audienceAccessRoleIds.filter(value=>value!==role.id) : [...(form.audienceAccessRoleIds??[]),role.id])}} /><span>{role.name}</span></label>)}</div>}
         {form.audienceMode === 'SELECTED' && <><input name="recipientSearch" aria-label="Поиск получателей" placeholder="Найти сотрудника" value={memberSearch} onChange={action => setMemberSearch(action.target.value)} /><div className="event-member-picker">{candidates.filter(member => member.name.toLocaleLowerCase().includes(memberSearch.toLocaleLowerCase())).map(member => <div className="event-check" key={member.id}><input aria-label={`Выбрать: ${member.name}`} type="checkbox" name="memberIds" value={member.id} checked={form.memberIds.includes(member.id)} onChange={() => field('memberIds', form.memberIds.includes(member.id) ? form.memberIds.filter(id => id !== member.id) : [...form.memberIds, member.id])} /><MemberAvatar memberId={member.id} className="app-avatar" name={member.name} url={member.avatarUrl} /><MemberProfileLink memberId={member.id}><span>{member.name}</span></MemberProfileLink></div>)}</div></>}
-        {members.isFetching ? <Skeleton label="Загружаем получателей…" className="event-muted" /> : members.isError ? <p className="form-inline-error">Не удалось загрузить получателей. <button type="button" onClick={() => void members.refetch()}>Повторить</button></p> : <p className="event-muted">{keepsSnapshot ? `Сохранённый состав: ${event.recipientCount}` : `В выбранном составе: ${preview.length}`}</p>}
+        {members.isFetching ? <Skeleton label="Загружаем получателей…" className="event-muted" /> : members.isError ? <p className="form-inline-error">Не удалось загрузить получателей. <button type="button" onClick={() => void members.refetch()}>Повторить</button></p> : <p className="event-muted">{keepsSnapshot && event ? `Сохранённый состав: ${event.recipientCount}` : `В выбранном составе: ${preview.length}`}</p>}
         {event && <label className="event-check"><input type="checkbox" name="refreshRecipients" checked={form.refreshRecipients} onChange={action => field('refreshRecipients', action.target.checked)} /><span>Обновить состав по текущим назначениям</span></label>}
         <p className="event-muted">Состав фиксируется при публикации.</p>
       </fieldset>

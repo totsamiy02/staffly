@@ -4,6 +4,7 @@ import reportRouter from '../../src/server/schedule/reports/report-routes.ts'
 import timesheetRouter from '../../src/server/schedule/timesheets/routes.ts'
 import teamPlanningRouter from '../../src/server/schedule/planning/team-planning-routes.ts'
 import profile from '../../src/server/profile/routes.ts'
+import eventsRouter from '../../src/server/events/routes.ts'
 import requestsRouter from '../../src/server/requests/routes.ts'
 import availabilityRouter from '../../src/server/schedule/availability/routes.ts'
 import { selectLocation } from '../../src/server/organizations/location-context.ts'
@@ -18,11 +19,12 @@ import { ApiError } from '../../src/server/api-error.ts'
 import organizations from '../../src/server/organizations/routes.ts'
 import { publicContentRouter } from '../../src/server/public-content.ts'
 
-export async function testServer(port = 0, providerEmail?: string) {
+export async function testServer(port = 0, providerEmail?: string, beforeApi?: express.RequestHandler) {
   if (process.env.ISOLATED_TEST_CLUSTER !== 'true') throw new Error('Disposable database required')
   const mail = new Map<string, string>()
   const app = express()
   app.use(express.json(), cookieParser())
+  if (beforeApi) app.use('/api', beforeApi)
   if (providerEmail) {
     // Keep every redirect inside the emulator. Only the provider is simulated.
     app.use('/api/auth/yandex/android/start', (_req, res, next) => {
@@ -79,6 +81,7 @@ export async function testServer(port = 0, providerEmail?: string) {
     memberBulkRouter,
     selfExitWorkRouter,
     availabilityRouter,
+    eventsRouter,
     requestsRouter,
   )
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

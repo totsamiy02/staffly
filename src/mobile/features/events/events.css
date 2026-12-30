@@ -1,0 +1,934 @@
+#flow.work:has(.ev-app) {
+  max-width: 1120px;
+}
+#flow .ev-app {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0 0 24px;
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+#flow .ev-app svg,
+.ev-screen svg,
+.ev-sheet svg,
+.ev-confirm svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.ev-title,
+.ev-tools,
+.ev-count,
+.ev-point,
+.ev-calendar > div,
+.ev-sheet > header,
+.ev-confirm > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#flow .ev-title h1,
+.team-open .ev-screen h1 {
+  font-size: 28px;
+  line-height: 1.16;
+  font-weight: 720;
+  letter-spacing: -1px;
+  margin: 0;
+}
+#flow .ev-title button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--solid);
+  color: var(--on);
+}
+#flow .ev-app h2,
+.team-open .ev-screen h3 {
+  margin: 14px 4px 8px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ev-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 14px;
+  padding: 4px;
+  background: var(--hair);
+  margin: 4px 0 10px;
+}
+#flow .ev-tabs button,
+.team-open .ev-sheet .ev-tabs button {
+  min-height: 36px;
+  font-size: 13px;
+  color: var(--sub);
+  border-radius: 11px;
+  font-weight: 600;
+}
+#flow .ev-tabs button[aria-pressed='true'],
+.team-open .ev-sheet .ev-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 1px 5px #0000000a;
+}
+.ev-tools label,
+.ev-point {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  background: var(--card);
+  padding: 0 12px;
+  border-radius: 14px;
+  color: var(--sub);
+  min-height: 44px;
+}
+#flow .ev-tools input,
+.ev-point select {
+  background: transparent;
+  color: var(--ink);
+  width: 100%;
+  font-size: 14px;
+  border: 0;
+  min-width: 0;
+}
+.ev-point {
+  margin-top: 6px;
+  min-height: 38px;
+  color: var(--a);
+}
+.ev-point select {
+  font-size: 13px;
+  min-height: 38px;
+}
+.ev-point option {
+  background: var(--card);
+}
+#flow .ev-count button,
+#flow .ev-tools button,
+#flow .ev-calendar button {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-weight: 600;
+  min-height: 44px;
+  border-radius: 12px;
+}
+#flow .ev-tools button[aria-expanded='true'] {
+  background: var(--tint);
+  padding: 0 6px;
+}
+#flow .ev-app :is(.ev-count, .ev-tools button, .ev-point, .ev-card) > svg,
+#flow .ev-count button svg {
+  width: 15px;
+  height: 15px;
+}
+.ev-count {
+  font-size: 13px;
+  color: var(--sub);
+  min-height: 44px;
+  margin: 0 2px 7px;
+}
+.ev-layout > * {
+  min-width: 0;
+}
+#flow button.ev-card {
+  display: grid;
+  grid-template-columns: 41px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  width: 100%;
+  border-radius: 17px;
+  border: 1px solid var(--hair);
+  background: var(--card);
+  padding: 11px 12px;
+  margin-bottom: 8px;
+  color: var(--sub);
+}
+#flow .ev-card .event-date-tile {
+  width: 100%;
+  height: 49px;
+  background: var(--tint);
+  color: var(--a);
+  border-radius: 11px;
+  display: grid;
+  align-self: start;
+  text-align: center;
+  padding: 5px 0;
+}
+#flow .ev-card .event-date-tile strong {
+  font-size: 19px;
+}
+#flow .ev-card .event-date-tile small {
+  font-size: 11px;
+}
+.ev-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 450;
+}
+.ev-info strong,
+.ev-info > span:nth-child(3) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+}
+.ev-info strong {
+  -webkit-line-clamp: 3;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 1px 0;
+  font-size: 16px;
+  letter-spacing: -0.3px;
+  color: var(--ink);
+}
+.ev-info > span:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ev-info b,
+.ev-summary b {
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--a);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 8px;
+}
+:is(.ev-info, .ev-summary) b[data-state='ONGOING'] {
+  background: #269d701c;
+  color: light-dark(#197553, #73dcaf);
+}
+:is(.ev-info, .ev-summary) b[data-state='important'] {
+  background: #e2a53e29;
+  color: light-dark(#905805, #ffd488);
+}
+:is(.ev-info, .ev-summary) b[data-state='CANCELLED'] {
+  background: #c1305414;
+  color: var(--red);
+}
+.ev-loading {
+  padding: 14px;
+  background: var(--card);
+  border-radius: 18px;
+}
+.ev-loading > div {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+}
+.ev-loading i {
+  width: 44px;
+  height: 52px;
+  border-radius: 13px;
+  background: var(--hair);
+}
+.ev-loading span {
+  flex: 1;
+}
+.ev-loading b {
+  display: block;
+  width: 85%;
+  height: 12px;
+  margin: 7px 0;
+  border-radius: 5px;
+  background: var(--hair);
+}
+.ev-loading b + b {
+  width: 65%;
+}
+.ev-message {
+  padding: 12px 14px;
+  background: var(--tint);
+  color: var(--a);
+  border-radius: 14px;
+  font-size: 13px;
+}
+#flow.work .ev-app .ev-empty,
+.team-open .ev-screen .ev-empty {
+  background: var(--card);
+  border-radius: 18px;
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--ink);
+  font-size: 16px;
+}
+#flow .ev-app .ev-empty svg,
+.team-open .ev-screen .ev-empty svg {
+  display: block;
+  color: var(--a);
+  margin: 0 auto 8px;
+  width: 30px;
+  height: 30px;
+}
+#flow.work .ev-app .ev-empty p,
+.ev-empty p,
+.ev-confirm .ev-hint,
+.ev-screen .form-draft-notice p {
+  margin: 6px 0 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+}
+#flow.work .ev-app .ev-empty button,
+.team-open .ev-screen .ev-empty button {
+  display: block;
+  background: var(--solid);
+  color: var(--on);
+  width: 100%;
+  min-height: 51px;
+  font-size: 16px;
+  font-weight: 650;
+  border-radius: 16px;
+  margin: 14px auto 0;
+  padding-inline: 18px;
+}
+.ev-calendar {
+  border-radius: 18px;
+  background: var(--card);
+  padding: 0 7px 6px;
+}
+.ev-calendar[data-open='false'] {
+  display: none;
+}
+.ev-calendar > section {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px 1px;
+  padding: 8px 0;
+  text-align: center;
+}
+.ev-calendar small {
+  font-size: 12px;
+  padding: 2px 0 4px;
+  color: var(--sub);
+}
+#flow .ev-calendar > section button {
+  position: relative;
+  color: var(--ink);
+  font-size: 15px;
+  min-height: 45px;
+  padding-bottom: 12px;
+  font-weight: 550;
+  border-radius: 13px;
+  width: 100%;
+}
+#flow .ev-calendar > div button {
+  padding: 0 10px;
+}
+#flow .ev-calendar small:nth-child(n+6) {
+  color: var(--a);
+}
+#flow .ev-calendar > div:last-child button:first-child {
+  background: var(--tint);
+}
+#flow .ev-calendar button[data-out='true']:not([aria-pressed='true']) {
+  opacity: 0.42;
+}
+#flow .ev-calendar button[aria-current='date'] {
+  box-shadow: inset 0 0 0 1.5px var(--a);
+}
+#flow .ev-calendar button[aria-pressed='true'] {
+  background: var(--a);
+  color: var(--card);
+}
+.ev-calendar button[data-marked='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 8px;
+  width: 5px;
+  height: 5px;
+  background: var(--a);
+  border-radius: 50%;
+}
+.ev-calendar button[aria-pressed='true']::after {
+  background: var(--card);
+}
+@container (min-width:680px) {
+  .ev-layout:has(aside) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 16px;
+    align-items: start;
+  }
+  .ev-layout .ev-calendar {
+    grid-area: 1/2;
+    display: block;
+  }
+  #flow .ev-tools button {
+    display: none;
+  }
+}
+.team-open :is(.ev-screen, .ev-sheet, .ev-confirm) {
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  padding: 0 17px calc(24px + env(safe-area-inset-bottom));
+  width: 100%;
+  max-height: 100dvh;
+}
+.team-open .ev-screen {
+  position: fixed;
+  inset: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-inline: max(17px, calc((100vw - 720px) / 2));
+}
+.team-open .ev-sheet {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  max-width: 520px;
+  border-radius: 26px 26px 0 0;
+  max-height: 92dvh;
+}
+.team-open .ev-sheet::before {
+  content: '';
+  display: block;
+  border-radius: 4px;
+  margin: 10px auto 0;
+  background: var(--hair);
+  width: 40px;
+  height: 5px;
+}
+.team-open .ev-confirm {
+  max-width: 370px;
+  width: min(100%, calc(100vw - 36px));
+  background: var(--card);
+  border-radius: 18px;
+  padding: 10px 15px 16px;
+}
+.team-open :is(.ev-screen, .ev-sheet, .ev-confirm) button {
+  font: inherit;
+  border: 0;
+  color: var(--a);
+  padding: 0;
+  min-height: 44px;
+  background: transparent;
+}
+.team-open :is(.ev-sheet, .ev-confirm) > header {
+  font-size: 18px;
+  min-height: 56px;
+  line-height: 1.2;
+}
+.team-open :is(.ev-sheet, .ev-confirm) > header strong {
+  min-width: 0;
+  letter-spacing: -0.4px;
+  overflow-wrap: anywhere;
+}
+.team-open :is(.ev-sheet, .ev-confirm) > header button {
+  flex: 0 0 44px;
+  min-width: 44px;
+  width: 44px;
+}
+.ev-bar {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto 1fr;
+  min-height: 54px;
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.ev-bar button:first-child {
+  justify-self: start;
+  width: 44px;
+}
+.ev-bar button:last-child {
+  justify-self: end;
+}
+.ev-group {
+  background: var(--card);
+  border-radius: 18px;
+  margin-bottom: 12px;
+}
+.team-open .ev-group > :is(div, label, button, a, p) {
+  width: 100%;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--ink);
+  box-sizing: border-box;
+  margin: 0;
+}
+.team-open .ev-screen .ev-group > button:has(> strong) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.team-open .ev-screen .ev-group > button > strong {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  color: var(--a);
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.ev-group > div strong {
+  text-align: right;
+  font-weight: 550;
+}
+.ev-group > div.ev-summary {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 14px;
+}
+.ev-group .ev-summary strong {
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 700;
+  text-align: left;
+}
+.ev-group > p {
+  white-space: pre-wrap;
+}
+.team-open .ev-group > :is(div, label, button, a, p) + :is(div, label, button, a, p) {
+  border-top: 1px solid var(--hair);
+}
+.ev-screen fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: none;
+}
+.ev-screen .ev-group label:not(.ev-switch) {
+  display: grid;
+  gap: 1px;
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 550;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+.team-open .ev-group :is(input:not([type='checkbox']), textarea, select),
+.team-open .ev-people-search input {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  min-height: 34px;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+.team-open .ev-people-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sub);
+  padding: 6px 12px;
+  background: var(--card);
+  margin-bottom: 10px;
+  border-radius: 14px;
+}
+.team-open .ev-group .ev-person {
+  justify-content: flex-start;
+  min-height: 55px;
+}
+.ev-person small {
+  display: block;
+  color: var(--sub);
+}
+.ev-person input {
+  margin-left: auto;
+  accent-color: var(--a);
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.team-open .ev-group .ev-person .app-avatar {
+  min-height: 34px;
+  padding: 0;
+  height: 34px;
+  width: 34px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--a);
+  background: var(--tint);
+  overflow: hidden;
+}
+.ev-person img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ev-switch input {
+  appearance: none;
+  flex: none;
+  margin: 0;
+  width: 46px;
+  height: 28px;
+  background: var(--hair);
+  border-radius: 18px;
+  padding: 3px;
+}
+.ev-switch input:checked {
+  background: var(--a);
+}
+.ev-switch input::after {
+  display: block;
+  content: '';
+  width: 22px;
+  height: 22px;
+  background: white;
+  border-radius: 50%;
+}
+.ev-switch input:checked::after {
+  margin-left: auto;
+}
+.team-open .ev-group .ev-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-block: 0;
+  padding-inline: 0;
+}
+.team-open .ev-group button[aria-pressed='true'] {
+  color: var(--a);
+}
+.team-open .ev-group button.ev-danger,
+.ev-screen [role='alert']:not(.ev-empty),
+.ev-confirm [role='alert'] {
+  color: var(--red);
+}
+.team-open button.ev-submit {
+  background: var(--solid);
+  color: var(--on);
+  border-radius: 16px;
+  min-height: 51px;
+  font-weight: 650;
+  width: 100%;
+  margin-top: 12px;
+}
+.team-open .ev-confirm button.ev-destructive {
+  background: var(--red);
+  color: var(--card);
+}
+.team-open .ev-sheet button.ev-submit {
+  position: sticky;
+  bottom: 0;
+}
+.team-open .ev-clear {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+  color: var(--a);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.team-open .ev-sheet .ev-group button[aria-pressed] {
+  justify-content: flex-start;
+}
+.team-open .ev-sheet .ev-group button[aria-pressed] svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.team-open .ev-group .ev-person button:not(.app-avatar) {
+  font-weight: 550;
+  text-align: left;
+  color: var(--ink);
+}
+.ev-summary .ev-tags {
+  display: flex;
+  flex-basis: 100%;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ev-summary b[data-state='type'],
+.ev-info b[data-state='PAST'] {
+  background: var(--bg);
+  color: var(--sub);
+}
+.ev-group > div:not(.ev-summary) > strong {
+  color: var(--sub);
+}
+.team-open .ev-history .ev-group > .ev-history-row {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 5px 11px;
+  padding: 14px;
+}
+.ev-history-row::before {
+  content: '';
+  grid-row: 1/3;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin: 5px 4px 0;
+  align-self: start;
+  background: var(--a);
+}
+.team-open .ev-history-row > strong {
+  text-align: left;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+}
+.ev-history-row small {
+  font-size: 13px;
+  color: var(--sub);
+}
+.team-open .ev-group button.staffly-control {
+  font-size: 14px;
+  color: var(--ink);
+  min-height: 34px;
+}
+.team-open .ev-group textarea {
+  resize: none;
+}
+.team-open .ev-screen .ev-group > p {
+  font-size: 16px;
+}
+.team-open .schedule-modal:has(> .ev-sheet, .ev-screen, .ev-confirm) {
+  backdrop-filter: none;
+  background: #15101d55;
+}
+#flow.work .rootScreen:has(.ev-app) > .scene {
+  padding-top: 0;
+}
+#flow .ev-app .ev-title {
+  min-height: 44px;
+}
+#flow .ev-card .event-date-tile small {
+  text-transform: none;
+}
+.ev-sheet button:disabled,
+.ev-screen button:disabled {
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-open .schedule-modal:has(.ev-screen, .ev-sheet, .ev-confirm),
+  .team-open :is(.ev-screen, .ev-sheet, .ev-confirm) {
+    animation-duration: 1ms;
+  }
+}
+
+.team-open .ev-screen .ev-dates > label {
+  padding: 10px 14px;
+  box-sizing: border-box;
+}
+.team-open .ev-screen .ev-dates > label + label {
+  border-top: none;
+}
+.ev-screen .ev-group label:focus-within:not(.ev-switch) {
+  box-shadow: inset 3px 0 var(--a);
+}
+.ev-screen .ev-group input:not([type='checkbox']):focus,
+.ev-screen .ev-group textarea:focus {
+  outline: none;
+}
+.team-open .ev-screen .ev-group textarea {
+  min-height: 54px;
+  padding: 6px 0;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.team-open .ev-screen .ev-group > label:not(.ev-switch) + label {
+  border-top: 1px solid var(--hair);
+}
+.ev-bar strong {
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+}
+.team-open .ev-bar button:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+.team-open .ev-bar button svg {
+  width: 18px;
+}
+.team-open .ev-sheet > header button,
+.team-open .ev-confirm > header button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  outline-offset: -4px;
+}
+.team-open :is(.ev-sheet, .ev-confirm) > header button:focus:not(:focus-visible) {
+  outline: none;
+}
+.team-open .ev-confirm p {
+  line-height: 1.4;
+  margin: 8px 3px 12px;
+}
+.team-open .ev-confirm p.ev-conflict {
+  color: var(--ink);
+  font-size: 16px;
+}
+.team-open :is(.ev-screen, .ev-sheet, .ev-confirm) button.ev-submit {
+  font-size: 16px;
+  margin-bottom: 5px;
+}
+.team-open .ev-confirm button.ev-clear {
+  font-weight: 600;
+  font-size: 14px;
+}
+.team-open .ev-confirm [role='alert']:not(.ev-conflict),
+#flow.work .ev-app .ev-inline-error,
+.team-open .ev-group button.ev-inline-error {
+  color: var(--red);
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 8px 13px;
+  text-align: center;
+}
+.team-open .ev-screen .form-draft-notice {
+  display: block;
+  padding: 14px;
+  background: var(--card);
+  border-radius: 18px;
+  margin: 8px 0 14px;
+}
+.team-open .ev-screen .form-draft-notice__actions {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+}
+.team-open .ev-screen .form-draft-notice__actions button {
+  color: var(--a);
+  font-size: 14px;
+  font-weight: 600;
+}
+.team-open .ev-screen .form-draft-notice__actions button:last-child {
+  color: var(--red);
+}
+.ev-screen .form-draft-status {
+  font-size: 13px;
+  margin: 8px 4px;
+  color: var(--a);
+}
+@container (max-width:345px) {
+  #flow button.ev-card {
+    gap: 7px;
+    padding: 11px 10px;
+    grid-template-columns: 38px minmax(0, 1fr) 15px;
+  }
+}
+@media (max-width: 360px) {
+  .team-open .ev-screen .ev-dates > label {
+    padding-inline: 9px;
+  }
+  .team-open .ev-bar button {
+    font-size: 13px;
+  }
+  .ev-bar strong {
+    font-size: 14px;
+  }
+}
+
+.ev-time {
+  position: relative;
+  display: block;
+}
+.ev-time > svg {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  top: 9px;
+  right: 5px;
+  color: var(--ink);
+  pointer-events: none;
+}
+.team-open .ev-screen .ev-time input {
+  padding: 0 24px 0 6px;
+  font-size: 14px;
+}
+.team-open .ev-screen .ev-group > .ev-history-row strong {
+  color: var(--ink);
+}
+
+.team-open .ev-sheet .ev-person {
+  font-size: 16px;
+  line-height: 1.26;
+  font-weight: 600;
+  padding: 7px 14px;
+}
+.team-open .ev-sheet .ev-person small {
+  font-size: 13px;
+  font-weight: 450;
+  margin-top: 3px;
+}
+.team-open .ev-sheet .ev-role {
+  min-height: 71px;
+}
+.team-open .ev-sheet .ev-group > button {
+  min-height: 52px;
+  font-weight: 500;
+  font-size: 15px;
+}
+.team-open .ev-sheet .ev-group > button svg,
+.team-open .ev-sheet .ev-role svg {
+  color: var(--a);
+}
+.team-open .ev-sheet .ev-group {
+  margin-bottom: 0;
+}
+.team-open .ev-sheet {
+  padding: 0 16px calc(20px + env(safe-area-inset-bottom));
+}
+.team-open .ev-sheet > header {
+  min-height: 44px;
+  margin-bottom: 10px;
+}
+.team-open .ev-sheet .ev-tabs {
+  margin-top: 0;
+}
+.team-open .ev-sheet .ev-group > label + label {
+  border-top: 1px solid var(--hair);
+}
+.team-open .ev-screen .ev-group > label:not(.ev-switch) {
+  padding: 9px 14px;
+}
+.team-open .ev-screen .ev-group > label:not(.ev-switch):has(textarea) {
+  padding-block: 9px;
+}
+.team-open .ev-screen .ev-group > label:not(.ev-switch) {
+  font-size: 12px;
+}
+.team-open .ev-screen .ev-group > label:not(.ev-switch) input::placeholder {
+  font-weight: 550;
+  color: var(--sub);
+}
+.ev-screen .ev-group:has(+ button.ev-submit) {
+  margin-bottom: 3px;
+}
+.ev-screen .ev-time > svg {
+  width: 15px;
+  height: 15px;
+}
