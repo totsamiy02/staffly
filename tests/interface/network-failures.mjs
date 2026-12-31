@@ -194,15 +194,24 @@ export async function checkNetworkFailures({ browser, page, context, origin, bas
     await dialog.getByRole('textbox', { name: /^Название/ }).fill(title)
     const submit = dialog.getByRole('button', { name: 'Опубликовать событие', exact: true })
     await expect(submit).toBeEnabled()
+    const isPublish = request => request.method() === 'POST' && new URL(request.url()).pathname === '/api' + apiBase + '/events'
+    const attempts = []
+    const recordPublish = request => { if (isPublish(request)) attempts.push(request) }
+    page.on('request', recordPublish)
     try {
       await context.setOffline(true)
       await submit.click()
-      await expect(dialog).toContainText('подтверждение')
+      await expect(dialog.getByRole('alert')).toHaveText('Нет подключения. Изменения не отправлены.')
       await expect(submit).toBeEnabled()
       await expect(dialog.getByRole('textbox', { name: /^Название/ })).toHaveValue(title)
-    } finally { await context.setOffline(false) }
-    // A paused TanStack mutation used to resume automatically on the online event.
-    await assert.rejects(page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api' + apiBase + '/events', { timeout: 1000 }))
+      await context.setOffline(false)
+      // Include synchronous retries during reconnect, before waitForRequest subscribes.
+      await assert.rejects(page.waitForRequest(isPublish, { timeout: 1000 }), { name: 'TimeoutError' })
+      assert.equal(attempts.length, 0, 'Offline submission must not send or queue a publish request')
+    } finally {
+      page.off('request', recordPublish)
+      await context.setOffline(false)
+    }
     assert.equal(await prisma.organizationEvent.count({ where: { organizationId: fixture.org.id, title } }), 0)
     await submit.click()
     await expect(dialog).toBeHidden({ timeout: 20000 })

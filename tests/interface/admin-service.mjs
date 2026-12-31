@@ -13,7 +13,20 @@ export async function checkService({page,check,expect,prisma,databasePool,user,o
   await page.getByLabel('Пароль вашего аккаунта',{exact:true}).fill(password);await page.getByRole('button',{name:'Получить код',exact:true}).click();await expect(page.getByRole('textbox',{name:'Код из письма',exact:true})).toBeVisible();await page.getByRole('textbox',{name:'Код из письма',exact:true}).fill(codes.get(email));await page.getByRole('button',{name:'Подтвердить действие',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0)
  }
  const tomorrow=new Date(Date.now()+10800000+86400000).toISOString().slice(0,10)
- const date=async(label,day,time)=>{await page.getByRole('button',{name:new RegExp('^'+label+' дата')}).click();const calendar=page.getByRole('dialog',{name:'Выбор даты',exact:true});await expect(calendar).toBeVisible();await calendar.locator('[data-date="'+day+'"]').click();await page.getByRole('textbox',{name:label+' время',exact:true}).fill(time)}
+ const date = async (label, day, time) => {
+  await page.getByRole('button', { name: new RegExp('^' + label + ' дата') }).click()
+  const calendar = page.getByRole('dialog', { name: 'Выбор даты', exact: true })
+  await expect(calendar).toBeVisible()
+  const firstDay = await calendar.locator('[data-date]').first().getAttribute('data-date')
+  const visibleMonth = firstDay.slice(0, 7)
+  const targetMonth = day.slice(0, 7)
+  if (visibleMonth !== targetMonth) {
+   const name = visibleMonth < targetMonth ? 'Следующий месяц' : 'Предыдущий месяц'
+   await calendar.getByRole('button', { name, exact: true }).click()
+  }
+  await calendar.locator('[data-date="' + day + '"]').click()
+  await page.getByRole('textbox', { name: label + ' время', exact: true }).fill(time)
+ }
  await check('service UI: account state and selected ordinary-session revocation use a preview and fresh confirmation',async()=>{
   await open('/users/'+target.id+'/service');await expect(page.getByRole('heading',{name:'Обслуживание аккаунта',exact:true})).toBeVisible();await expect(page.locator('.admin-main')).toContainText(target.email);await page.getByRole('button',{name:'Завершить этот сеанс',exact:true}).click();await reason('Пользователь попросил завершить этот сеанс');await confirm();await expect(page.locator('.admin-main')).toContainText('Действующих сеансов нет.');assert((await prisma.authSession.findUnique({where:{id:session.id}})).revokedAt);await shot('service-account')
  })
